@@ -375,8 +375,8 @@ def render_paper_input():
         st.caption(selected["paper"]["title"])
         st.markdown(f"[论文]({selected['paper']['url']}) · [作者代码]({selected['repository']['url']})")
         if selected.get("adapter_id") in {"siren", "neural_ode"}:
-            st.selectbox("实验操作", ["运行实验", "准备实验环境", "仅准备源码和命令"], key="method_action")
-            st.caption('自动安装运行依赖，直接执行作者实验。')
+            st.selectbox("实验操作", ["运行实验", "仅评估资源", "按预算验证候选",
+                                     "准备实验环境", "仅准备源码和命令"], key="method_action")
             return
         st.checkbox("仅准备代码、数据和命令（不训练）", key="repository_prepare_only")
         st.caption('直接执行作者实验，首次运行会安装隔离依赖。')
@@ -411,10 +411,7 @@ with st.sidebar:
             st.caption("作者仓库和固定预设使用本地受控进程，依赖安装在隔离目录；"
                        "依赖隔离不等于容器沙箱。")
 
-        # 预留可选入口；当前版本不执行优化，也不消耗优化预算。
         st.session_state.enable_optimization = False
-        st.checkbox("启用智能优化（预留）", key="enable_optimization", disabled=True)
-        st.caption("当前所有流程均未开放智能优化；固定预设也只执行所选作者实验。")
 
     render_llm_settings()
     base_url = st.session_state.llm_base_url
@@ -486,8 +483,38 @@ with st.sidebar:
     source_repair_editable = []
     intelligent_recovery = False
     intelligent_recovery_mode = 'collaborative'
+    resource_options = None
+    reproducibility_weights = None
+    if method_selected and not st.session_state.mock_mode:
+        method_action = st.session_state.get('method_action')
+        if method_action in ('仅评估资源', '按预算验证候选'):
+            tune = method_action == '按预算验证候选'
+            resource_options = {'mode': 'explore' if tune else 'assess'}
+            if tune:
+                resource_options['budget_seconds'] = st.number_input(
+                    '探索时间预算（秒）', 15, 7200, 900, step=15, key='resource_budget_seconds')
+                resource_options['max_candidates'] = st.number_input(
+                    '最多候选数', 1, 3, 3, key='resource_candidates')
+            else:
+                resource_options['probe'] = st.checkbox('运行短程资源探针', key='method_resource_probe')
+            if get_profile(experiment_profile)['parameters'].get('device') == 'cuda':
+                mib = st.number_input('显存上限（MiB，0 使用当前可用显存）', 0, 262144, 0,
+                                      step=128, key='resource_vram_cap')
+                resource_options['vram_mib'] = mib or None
+    if input_mode == '上传PDF' and uploaded_file and experiment_profile and not st.session_state.mock_mode:
+        if st.checkbox('仅评估资源', key='preset_pdf_resource_only', disabled=st.session_state.running):
+            resource_options = {'mode': 'assess'}
     if (input_mode == "上传PDF" and uploaded_file and not st.session_state.mock_mode
             and not experiment_profile and not corpus_paper):
+        resource_only = st.checkbox('仅评估资源', key='pdf_resource_only', disabled=st.session_state.running,
+                                    help='冻结作者源码和命令，给出资源估算与本机可行性。')
+        if resource_only:
+            resource_options = {'mode': 'assess'}
+        with st.expander('可复现性评分权重'):
+            if st.checkbox('自定义评分权重', key='custom_reproducibility_weights'):
+                reproducibility_weights = {name: st.number_input(label, 0, 100, default, key=f'weight_{name}')
+                    for name, label, default in (('environment', '环境匹配', 30), ('metrics', '指标偏差', 40),
+                                                  ('code', '代码完整性', 30))}
         requested_method = st.text_input(
             "实验方法 / 模型（可选）", key="pdf_requested_method", max_chars=128,
             disabled=st.session_state.running,
@@ -612,6 +639,8 @@ if start_btn and not st.session_state.running:
         st.sidebar.error("官方仓库预设需要关闭 Mock 模式，才能执行真实论文代码。")
     elif manual_repo_error:
         st.sidebar.error(manual_repo_error)
+    elif reproducibility_weights is not None and sum(reproducibility_weights.values()) != 100:
+        st.sidebar.error('环境、指标和代码的评分权重合计应为 100。')
     elif not experiment_profile and not pt and not uploaded_file:
         st.sidebar.error("请先上传PDF文件" if input_mode == "上传PDF"
                          else "请先输入论文标题")
@@ -656,6 +685,8 @@ if start_btn and not st.session_state.running:
                 source_repair_editable=source_repair_editable,
                 intelligent_recovery=intelligent_recovery,
                 intelligent_recovery_mode=intelligent_recovery_mode,
+                **({"resource_options": resource_options} if resource_options is not None else {}),
+                **({"reproducibility_weights": reproducibility_weights} if reproducibility_weights is not None else {}),
                 **({"preferred_repo_url": manual_repo_url} if manual_repo_url else {}),
                 corpus_paper=corpus_paper,
                 experiment_profile=experiment_profile,
@@ -1090,7 +1121,8 @@ with tab1:
                                     for row in optimization.get("confirmation", []))
                     st.caption(f"候选训练：已尝试 {tried} 个、已完成 {completed} 个；"
                                f"两种子留出确认：已完成 {confirmed}/2。上方指标来自基线，不能据此判断优化有效。")
-                    st.info("此为历史优化记录；当前版本未开放参数优化，重新运行只执行所选作者实验。")
+                    if not data.get("study_resource_assessment"):
+                        st.info("此为旧版优化记录。")
                 elif optimization.get("status") == "suggested":
                     st.info("智能建议已生成，尚未通过训练验证。")
                 elif optimization.get("mode") in {"suggest", "validate"}:

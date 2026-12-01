@@ -128,7 +128,7 @@ def test_new_progress_does_not_inherit_previous_result_or_status(app, tmp_path):
     assert "旧任务报告" not in " ".join(item.value for item in app.markdown)
 
 
-def test_live_log_is_scrollable_and_optimization_entry_is_reserved(app, tmp_path):
+def test_live_log_is_scrollable_and_generic_tasks_have_no_optimization_control(app, tmp_path):
     path = tmp_path / "output.jsonl"
     store = ProgressStore(str(path))
     output = "\n".join(f"Epoch: {index}" for index in range(300))
@@ -137,8 +137,7 @@ def test_live_log_is_scrollable_and_optimization_entry_is_reserved(app, tmp_path
     assert app.text[0].value == output
     containers = app.get("flex_container")
     assert any(row.proto.height_config.pixel_height == 240 for row in containers)
-    option = app.sidebar.checkbox(key="enable_optimization")
-    assert option.disabled is True and option.value is False
+    assert not any(option.key in ('enable_optimization', 'resource_candidates') for option in app.sidebar.checkbox)
     assert not app.sidebar.slider
 
 

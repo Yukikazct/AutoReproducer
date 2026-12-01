@@ -71,6 +71,25 @@ def use_preinstalled_cache(monkeypatch, runner, cache):
     monkeypatch.setattr(runner.runner, "cached_environment", lambda _config: cache)
 
 
+def test_pdf_resource_only_returns_before_data_preparation(tmp_path, monkeypatch):
+    _, runner, request, _ = setup_service(tmp_path, monkeypatch)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Resource-only PDF must not prepare datasets or launch the runner")
+
+    monkeypatch.setattr(service, "prepare_plan_datasets", forbidden)
+    monkeypatch.setattr(runner.runner, "run", forbidden)
+    result = runner.run({**request, "resource_options": {"mode": "assess"}})
+    assert result["state"] == "COMPLETED", result["error"]
+    data = result["data"]
+    directory = Path(data["run_dir"])
+    assert data["execution"]["executed"] is False
+    assert data["resource_assessment"]["spec_sha256"] == data["spec_sha256"]
+    assert read_json(directory / "resource_assessment.json") == data["resource_assessment"]
+    assert not (directory / "dataset.json").exists()
+    assert "## 资源评估" in data["report"] and "## 可复现性评分" in data["report"]
+
+
 @pytest.mark.parametrize("family,steps", [("signals", 40), ("pairs", 60)])
 def test_two_actual_author_entrypoints_complete_service_and_report(tmp_path, monkeypatch, cpu_dependency_cache, family, steps):
     fixture, runner, request, llm = setup_service(tmp_path, monkeypatch, family)

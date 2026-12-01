@@ -61,11 +61,18 @@ for item in step.get('output_directories', []):
             raise ValueError('Author output parent contains a link or junction')
     target.mkdir(parents=True, exist_ok=True)
 updates = 0
+parameter_context = set()
+observed_optimizers = set()
 
 
 def after_step(optimizer, args, kwargs):
     global updates
     updates += 1
+    if id(optimizer) not in observed_optimizers:
+        observed_optimizers.add(id(optimizer))
+        parameter_context.update((parameter.device.type, str(parameter.dtype).removeprefix('torch.'))
+                                 for group in optimizer.param_groups for parameter in group['params']
+                                 if isinstance(parameter, torch.Tensor) and parameter.is_floating_point())
 
 
 handle = register_optimizer_step_post_hook(after_step)
@@ -137,8 +144,12 @@ finally:
     datasets.close()
     legacy_pyg.close()
 # Failed exits, exceptions and interrupted processes never create a receipt.
+devices = sorted({device for device, _ in parameter_context})
+# Parameter dtype is not evidence of the operation precision under AMP/TF32.
+runtime_settings = {'device': devices[0]} if len(devices) == 1 else {}
 receipt = {'spec_sha256': config['spec_sha256'], 'step': step,
            'natural_return': True, 'optimizer_steps': updates,
+           'runtime_settings': runtime_settings, 'parameter_dtypes': sorted({dtype for _, dtype in parameter_context}),
            'torch_version': torch.__version__, 'native_datasets': native_data,
            'output_files': output_files,
            'numeric_compatibility': config.get('numeric_compatibility', []),

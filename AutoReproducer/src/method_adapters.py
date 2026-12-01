@@ -81,9 +81,11 @@ class SirenAdapter:
     def _write_runtime(self, root, profile, spec_hash, additional=()):
         for source, target in [(self.runtime, "run_experiment.py"), (self.evaluator, "evaluate.py")]:
             shutil.copyfile(RUNTIMES / source, root / target)
+        shutil.copyfile(RUNTIMES / "method_telemetry.py", root / "method_telemetry.py")
         write_json(root / "experiment.json", {"parameters": profile["parameters"],
-                   "dataset_sha256": profile["dataset"].get("sha256"), "spec_sha256": spec_hash})
-        files = ["run_experiment.py", "evaluate.py", "experiment.json", *additional]
+                   "dataset_sha256": profile["dataset"].get("sha256"), "spec_sha256": spec_hash,
+                   **({"resource_probe": True} if profile.get("resource_probe") else {})})
+        files = ["run_experiment.py", "evaluate.py", "method_telemetry.py", "experiment.json", *additional]
         manifest = {"files": {name: digest(root / name) for name in files},
                     "source": profile["paper"]["reference_source"],
                     "note": "保留官方模型、初始化与训练算法；增加固定种子、参数与产物记录，绘图移至独立评估。"}
@@ -121,7 +123,8 @@ class SirenAdapter:
             steps.append(evaluate)
         for step in steps:
             step["env"] = {"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "MPLBACKEND": "Agg",
-                           "PYTHONHASHSEED": str(profile["parameters"]["seed"]), "CUBLAS_WORKSPACE_CONFIG": ":4096:8"}
+                           "PYTHONHASHSEED": str(profile["parameters"]["seed"]), "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+                           "AUTOREPRO_METHOD_VRAM_BYTES": ""}
             if device == "cpu":
                 step["env"]["CUDA_VISIBLE_DEVICES"] = ""
         return steps

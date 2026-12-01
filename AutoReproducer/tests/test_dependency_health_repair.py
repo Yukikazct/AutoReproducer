@@ -490,6 +490,8 @@ def test_preset_entrypoints_probe_ready_cache_before_any_author_step(monkeypatch
     import src.repository_reproduction as fixed
     import src.method_reproduction as method
 
+    monkeypatch.setattr('src.resource_assessment.probe_host_capacity',
+                        lambda: {'gpus': [], 'gpu_status': 'none', 'available_ram_bytes': 8 * 1024**3})
     monkeypatch.setattr(repository, 'DEPS_CACHE_ROOT', ce.DEPS_CACHE_ROOT)
     directory = ce.DEPS_CACHE_ROOT / 'repository' / runtime_fingerprint() / ce.reqs_digest(REQUIREMENTS)
     installs = fake_installer(monkeypatch, lambda *args: pytest.fail('offline preset must never install packages'))

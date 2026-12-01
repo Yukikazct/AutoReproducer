@@ -53,6 +53,19 @@ def test_valid_budget_or_environment_preparation_can_start(app, monkeypatch, act
     assert start.call_args.kwargs["prepare_environment"] is (action == "准备实验环境")
 
 
+def test_budgeted_exploration_has_an_explicit_web_request(app, monkeypatch):
+    start = Mock()
+    monkeypatch.setattr(backend_pipeline, "run_pipeline_background", start)
+    app.sidebar.selectbox(key="method_action").set_value("按预算验证候选").run()
+    app.sidebar.number_input(key="resource_budget_seconds").set_value(180)
+    app.sidebar.number_input(key="resource_candidates").set_value(1)
+    app.sidebar.number_input(key="resource_vram_cap").set_value(4096)
+    start_button(app).click().run()
+    assert not app.exception
+    assert start.call_args.kwargs["resource_options"] == {
+        "mode": "explore", "budget_seconds": 180, "max_candidates": 1, "vram_mib": 4096}
+
+
 def test_old_budget_limited_result_distinguishes_baseline_from_optimization(app):
     app.session_state["result"] = {"state": "COMPLETED", "data": {
         "validation": {"status": "method_experiment_completed", "metric_records": [

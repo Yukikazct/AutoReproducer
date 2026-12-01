@@ -31,6 +31,12 @@ def main(argv=None):
     parser.add_argument("--max-candidates", type=int, choices=[1, 2, 3], default=3)
     parser.add_argument("--budget-seconds", type=int, default=7200,
                         help="旧版参数，仅保留调用兼容；不限制作者代码运行时间")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--assess-resources", action="store_true", help="评估资源，跳过完整训练")
+    actions.add_argument("--explore", action="store_true", help="完成原作者基线后，按资源预算尝试验证候选")
+    parser.add_argument("--resource-probe", action="store_true", help="采样实际训练步校准资源估算")
+    parser.add_argument("--resource-budget-seconds", type=int, default=900, help="探索总时间预算（15–7200 秒）")
+    parser.add_argument("--vram-mib", type=int, help="探针和探索的 PyTorch 显存分配限额（MiB）")
     parser.add_argument("--offline", action="store_true", help="准备时只复用经版本/哈希校验的本地代码与数据；缺失即失败")
     parser.add_argument("--llm-review", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--analysis-mode", choices=["multi_agent", "public_protocol"], default="multi_agent", help=argparse.SUPPRESS)
@@ -40,6 +46,19 @@ def main(argv=None):
         parser.error("--prepare-only and --prepare-environment are mutually exclusive")
     if args.prepare_environment and args.profile.startswith("dlinear"):
         parser.error("--prepare-environment is available for method experiment profiles")
+    resource_options = None
+    if args.assess_resources or args.resource_probe or args.explore or args.vram_mib is not None:
+        from src.resource_assessment import normalize_resource_request
+        if args.profile not in ('neural_ode_spiral', 'siren_camera_quick'):
+            parser.error('资源评估和调优入口目前支持 Neural ODE 与 SIREN 预设')
+        try:
+            resource_options = normalize_resource_request({
+                'prepare_only': args.prepare_only, 'prepare_environment': args.prepare_environment,
+                'resource_options': {'mode': 'assess' if args.assess_resources else 'explore' if args.explore else 'run',
+                    'probe': args.resource_probe, 'budget_seconds': args.resource_budget_seconds,
+                    'max_candidates': args.max_candidates, 'vram_mib': args.vram_mib}})
+        except ValueError as exc:
+            parser.error(str(exc))
 
 
     # Resolve hidden input before handing control to a noninteractive worker.
@@ -121,6 +140,7 @@ def main(argv=None):
         del token, cfg
     result = Orchestrator(mock_mode=False, llm_client=llm).run({"experiment_profile": args.profile,
         "prepare_only": args.prepare_only, "offline": args.offline,
+        **({"resource_options": resource_options} if resource_options is not None else {}),
         **({"prepare_environment": args.prepare_environment, "optimization_mode": args.optimization,
             "max_candidates": args.max_candidates, "budget_seconds": args.budget_seconds}
            if not args.profile.startswith("dlinear") else {}),
@@ -128,7 +148,10 @@ def main(argv=None):
         "allow_result_summary_review": args.result_review and use_llm_review}, on_event=progress)
     data = result["data"]
     print(json.dumps({"state": result["state"], "error": result.get("error"),
-                      "validation": data.get("validation"), "run_dir": data.get("run_dir")},
+                      "validation": data.get("validation"), "run_dir": data.get("run_dir"),
+                      **({"resource_method": (data.get('resource_assessment') or {}).get('method'),
+                          "resource_estimate": (data.get('resource_assessment') or {}).get('estimate'),
+                          "optimization_status": (data.get('optimization') or {}).get('status')} if resource_options else {})},
                      ensure_ascii=False, indent=2))
     return 0 if result["state"] == "COMPLETED" and (
         data.get("validation") or {}).get("result_level") != "failed" else 1

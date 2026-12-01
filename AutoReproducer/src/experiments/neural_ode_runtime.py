@@ -9,6 +9,7 @@ import torch
 from torch import nn
 from torchdiffeq import odeint
 from author_model import ODEFunc
+from method_telemetry import Measurements
 
 
 class CountedODE(ODEFunc):
@@ -23,6 +24,7 @@ class CountedODE(ODEFunc):
 
 def main():
     cfg = json.loads(Path("experiment.json").read_text(encoding="utf-8")); p = cfg["parameters"]
+    measurements = Measurements("cpu")
     random.seed(p["seed"]); np.random.seed(p["seed"]); torch.manual_seed(p["seed"])
     torch.set_num_threads(2)
     y0 = torch.tensor([[2., 0.]])
@@ -41,6 +43,7 @@ def main():
     optimizer = torch.optim.RMSprop(model.parameters(), lr=p["learning_rate"])
     losses, fit_curve = [], []
     started = time.monotonic()
+    measurements.start()
     eval_nfe = 0
     for step in range(1, p["steps"] + 1):
         s = torch.from_numpy(np.random.choice(np.arange(p["data_size"]-p["batch_time"], dtype=np.int64), p["batch_size"], replace=False))
@@ -59,6 +62,7 @@ def main():
             eval_nfe += model.nfe-before
             fit_curve.append({"step": step, "mae": fit})
             print(f"Iter {step:04d} | Total Loss {fit:.6f}", flush=True)
+        measurements.step()
     before = model.nfe
     with torch.no_grad():
         prediction = solve(y0, t).numpy().reshape(-1, 2)
@@ -73,6 +77,7 @@ def main():
                 "prediction_sha256": digest(out / "prediction.npy"), "checkpoint_sha256": digest(out / "checkpoint.pt"),
                 "spec_sha256": cfg["spec_sha256"], "torch": torch.__version__, "device": "cpu", "seed": p["seed"]}
     (out / "training.json").write_text(json.dumps(training, allow_nan=False), encoding="utf-8")
+    measurements.save(out, cfg["spec_sha256"], probe=cfg.get("resource_probe") is True)
 
 
 if __name__ == "__main__":

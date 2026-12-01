@@ -17,6 +17,7 @@ from src.dependency_cache import AUTO_PREPARATION_LOCK_TIMEOUT
 from src.process_lifecycle import termination_signals
 from src.optimization_recovery import recover_interrupted_optimizations, persist_interrupted_run
 from src.environment_lifecycle import bind_environment_run, release_run_environment
+from src.resource_assessment import apply_probe, assess_resources, normalize_resource_request, study_recommendation
 
 
 def method_review_project_sources(workspace, manifest, *, environment_verified=False):
@@ -60,6 +61,7 @@ class MethodReproduction:
     def run(self, request, on_event=None):
         from src.run_lifecycle import cancellation_signals
         request = {**request, "use_llm_review": False, "optimization_mode": "off", "enable_optimization": False}
+        request['resource_options'] = normalize_resource_request(request)
         # Reject impossible requests and recover abandoned studies before this run
         # claims any record, so a refused request leaves no run directory behind.
         prepare_only, prepare_env = bool(request.get("prepare_only")), bool(request.get("prepare_environment"))
@@ -69,6 +71,8 @@ class MethodReproduction:
         if mode not in {"off", "suggest", "validate"}:
             raise ValueError("未知优化模式")
         profile = get_profile(request["experiment_profile"])
+        if request['resource_options']['mode'] == 'explore' and profile['adapter_id'] not in ('siren', 'neural_ode'):
+            raise ValueError('自动调优目前支持 Neural ODE 和 SIREN 预设')
         if mode not in profile.get("optimization_modes", ("off", "suggest", "validate")):
             raise ValueError("本论文实验只允许冻结协议运行（optimization_mode=off）")
         budget = request.get("budget_seconds", MAX_OPTIMIZATION_SECONDS)
@@ -113,6 +117,10 @@ class MethodReproduction:
         budget = request.get("budget_seconds", MAX_OPTIMIZATION_SECONDS)
         workspace = run_dir / "repo"
         spec_hash = spec_digest(profile)
+        options = request['resource_options']
+        assessment = assess_resources(options, spec_sha256=spec_hash, profile=profile)
+        resource_only = options['mode'] == 'assess'
+        exploring = options['mode'] == 'explore'
         data = {"run_dir": str(run_dir.resolve()), "report_path": str((run_dir / "report.md").resolve()),
                 "paper_info": profile["paper"], "paper_title": profile["paper"]["title"],
                 "experiment_spec": profile, "spec_sha256": spec_hash, "verifications": [], "fix_records": [],
@@ -120,6 +128,11 @@ class MethodReproduction:
                                  "available": any(value != "off" for value in profile.get(
                                      "optimization_modes", ("off", "suggest", "validate"))), "mode": mode},
                 "analysis_status": "frozen_protocol", "total_llm_calls": 0}
+        data['resource_assessment'] = assessment
+        if exploring:
+            from src.reproducibility_analysis import analysis_config
+            data['reproducibility_analysis_config'] = analysis_config()
+        write_json(run_dir / 'resource_assessment.json', assessment)
         if request.get("title_resolution"):
             data["title_resolution"] = deepcopy(request["title_resolution"])
         if request.get("pdf_resolution"):
@@ -127,12 +140,17 @@ class MethodReproduction:
         before_calls = self.llm.get_call_count() if self.llm else 0
         stages = [("prepare_repository", "FIND_RESOURCES", "ResourceFinder", "准备源码与数据"),
                   ("prepare_environment", "BUILD_ENV", "EnvBuilder", "安装运行依赖"),
+                  ("resource_probe", "BUILD_ENV", "CodeExecutor", "运行短程训练探针"),
                   ("execute_repository", "EXECUTE_CODE", "CodeExecutor", "运行作者实验"),
                   ("finish_execution", "EXECUTE_CODE", "CodeExecutor", "记录命令退出与进程结束"),
+                  ("adaptive_optimization", "OPTIMIZING", "Optimizer", "在资源预算内验证候选"),
                   ("generate_report", "GENERATE_REPORT", "ReportGenerator", "生成运行报告")]
         emit({"type": "pipeline_plan", "pipeline": "repository", "stages": [
             {"id": i, "agent": a, "title": title, "description": title,
-             "status": "skipped" if ((prepare_only or prepare_env) and i in {"execute_repository", "finish_execution"})
+             "status": "skipped" if (((prepare_only or prepare_env or resource_only)
+                                      and i in {"execute_repository", "finish_execution"})
+                                     or (i == 'resource_probe' and not options['probe'])
+                                     or (i == 'adaptive_optimization' and not exploring))
                            else "waiting"}
             for i, s, a, title in stages]})
         def event(identifier, status, reason=""):
@@ -147,6 +165,63 @@ class MethodReproduction:
         phase, error = "prepare_repository", None
         execution_started = None
         write_json(run_dir / "experiment_spec.json", {"spec": profile, "sha256": spec_hash})
+
+        def prepared_assessment():
+            reason = '资源评估已保存，完整作者实验尚未执行。'
+            data["execution"] = {"mode": "repository", "executed": False, "not_runnable": True, "reason": reason}
+            data["validation"] = {"status": "prepared", "result_level": "prepared", "is_reproduced": None, "reason": reason}
+
+        def run_probe(current, estimate, path, *, deadline=None, study=False):
+            from src.method_resource_probe import method_probe
+            try:
+                observation = method_probe(self, current, run_dir / path, env, estimate,
+                    lambda item: emit({**item, 'phase_id': phase}), deadline=deadline, study=study)
+                apply_probe(estimate, observation)
+                if observation['status'] == 'cleanup_unconfirmed':
+                    error = RuntimeError(observation['reason'])
+                    error.process_cleanup_confirmed = False
+                    raise error
+            finally:
+                write_json(run_dir / (path + '_assessment.json' if study else 'resource_assessment.json'), estimate)
+
+        probe_allowed = (options['probe'] and assessment['probe']['status'] != 'unsupported'
+                         and assessment['recommendation']['status'] not in ('unavailable', 'insufficient_memory'))
+        if options['probe'] and not probe_allowed and assessment['probe']['status'] != 'unsupported':
+            assessment['probe'] = {'status': 'skipped', 'reason': assessment['recommendation']['reason']}
+            write_json(run_dir / 'resource_assessment.json', assessment)
+
+        def finalize():
+            data["total_llm_calls"] = (self.llm.get_call_count() if self.llm else 0) - before_calls
+            self.logger.add_llm_calls(data["total_llm_calls"])
+            data["audit_stats"] = self.logger.get_stats()
+            data["run_elapsed_s"] = time.monotonic() - started
+            data["execution_elapsed_s"] = data.get('baseline_elapsed_s', 0)
+            data["quick_target"] = {"limit_s": profile["budget"]["total_s"], "validated_on_this_run": False,
+                                    "scope": "prepared_environment_to_report", "elapsed_s": data["execution_elapsed_s"]}
+            event("generate_report", "running")
+            report_error = None
+            try:
+                data.update(ReportGeneratorAgent(self.logger).run(data, report_path=data["report_path"]))
+                (run_dir / "report.md").write_text(data["report"], encoding="utf-8")
+            except Exception as exc:
+                report_error = f'报告生成失败（{type(exc).__name__}）'
+                data['report_error'] = {'phase': 'generate_report', 'reason': report_error}
+            data["run_elapsed_s"] = time.monotonic() - started
+            terminal_error = error or report_error
+            state = "ERROR" if terminal_error else "COMPLETED"
+            write_json(run_dir / "result.json", {"data": data, "error": terminal_error})
+            event("generate_report", "error" if report_error else "success", report_error or "")
+            self.logger.log_experiment("FINISH", "固定协议实验完成", outputs={"title": data["paper_title"]},
+                                       result={"state": state, "run_dir": str(run_dir),
+                                               "duration_sec": data["run_elapsed_s"], "llm_calls": data["total_llm_calls"]})
+            return {"state": state, "data": data, "error": terminal_error}
+
+        if resource_only and not probe_allowed:
+            prepared_assessment()
+            for identifier in ('prepare_repository', 'prepare_environment', 'resource_probe'):
+                event(identifier, 'skipped', assessment['recommendation']['reason'])
+            return finalize()
+
         try:
             # Reviewed presets fetch and prepare automatically unless the user
             # explicitly requests offline operation. Preparation has its own
@@ -232,6 +307,14 @@ class MethodReproduction:
                     env[name] = deepcopy(preparation.get("environment", {}).get(name, []))
                 data["preparation_elapsed_s"] = time.monotonic() - started
                 event(phase, "success")
+                if probe_allowed:
+                    phase = 'resource_probe'; event(phase, 'running')
+                    run_probe(profile, assessment, 'resource_probe')
+                    event(phase, 'success' if assessment['probe']['status'] == 'completed' else 'skipped',
+                          assessment['recommendation']['reason'])
+                if resource_only:
+                    prepared_assessment()
+                    return finalize()
                 if not prepare_env:
                     execution_started = time.monotonic()
                     env.update(require_prepared=True, deadline_monotonic=None)
@@ -261,6 +344,12 @@ class MethodReproduction:
                     from src.execution_completion import completed_execution
                     data["validation"] = completed_execution(execution)
                     data["baseline_elapsed_s"] = time.monotonic() - execution_started
+                    observations = workspace / 'artifacts' / 'resource_measurements.json'
+                    if observations.is_file():
+                        measurement = read_json(observations)
+                        if measurement.get('spec_sha256') == spec_hash and measurement.get('probe') is False:
+                            assessment['actual'] = {**measurement, 'elapsed_s': data["baseline_elapsed_s"]}
+                            write_json(run_dir / 'resource_assessment.json', assessment)
                     from src.author_claim_comparison import collect_author_metrics
                     try:
                         data['validation']['metric_records'], data['metric_parse_errors'] = collect_author_metrics(execution)
@@ -268,11 +357,39 @@ class MethodReproduction:
                         data['metric_parse_errors'] = [str(exc)]
                     write_json(run_dir / "validation.json", data["validation"])
                     event(phase, "success")
+                    if exploring:
+                        phase = 'adaptive_optimization'; event(phase, 'running')
+                        from src.method_optimization import validate_candidates
+                        from src.method_resource_probe import study_profile
+                        study_started = time.monotonic()
+                        study = study_profile(profile)
+                        study_estimate = assess_resources(options, spec_sha256=spec_digest(study), profile=study)
+                        data['study_resource_assessment'] = study_estimate
+                        if study_estimate['recommendation']['status'] not in ('unavailable', 'insufficient_memory'):
+                            run_probe(study, study_estimate, 'study_probe', deadline=study_started + options['budget_seconds'],
+                                      study=True)
+                        recommendation = study_recommendation(study_estimate, profile, elapsed=time.monotonic()-study_started)
+                        recommendation['vram_limit_bytes'] = study_estimate['recommendation']['available_vram_bytes']
+                        study_estimate['study'] = recommendation
+                        write_json(run_dir / 'study_probe_assessment.json', study_estimate)
+                        if recommendation['status'] == 'ready':
+                            data['optimization'] = validate_candidates(self, profile, data, options, study_started,
+                                lambda item: emit({**item, 'phase_id': phase}), adaptive=recommendation)
+                        else:
+                            data['optimization'] = {'mode': 'validate', 'available': True, 'optimized': False,
+                                'status': recommendation['status'], 'reason': recommendation['reason']}
+                            write_json(run_dir / 'optimization.json', data['optimization'])
+                        event(phase, 'success', data['optimization']['reason'])
         except (KeyboardInterrupt, SystemExit) as exc:
             # Preserve a verified baseline and the study's partial evidence,
             # while keeping the whole run explicitly incomplete.
             # run_status.json / recover_run classify an interrupted run from this flag.
             data["interrupted"] = True
+            if phase in ('resource_probe', 'adaptive_optimization') and (
+                    getattr(exc, 'process_cleanup_confirmed', True) is False
+                    or assessment['probe']['status'] == 'cleanup_unconfirmed'
+                    or data.get('study_resource_assessment', {}).get('probe', {}).get('status') == 'cleanup_unconfirmed'):
+                data['cleanup_unconfirmed'] = True
             optimization_path = run_dir / "optimization.json"
             if optimization_path.is_file():
                 data["optimization"] = read_json(optimization_path)
@@ -280,7 +397,8 @@ class MethodReproduction:
                 data["optimization"].update(status="interrupted", requested=True,
                                             reason="运行已中断，尚未完成建议或优化确认")
                 write_json(optimization_path, data["optimization"])
-            if getattr(exc, "execution", None) is not None and phase != "method_advice":
+            if getattr(exc, "execution", None) is not None and phase not in (
+                    "method_advice", "resource_probe", "adaptive_optimization"):
                 data["execution"] = exc.execution
                 if phase == "prepare_environment":
                     data["environment_preparation_execution"] = exc.execution
@@ -294,38 +412,17 @@ class MethodReproduction:
             raise
         except Exception as exc:
             error = str(exc)
+            if getattr(exc, 'process_cleanup_confirmed', True) is False:
+                data['cleanup_unconfirmed'] = True
             analysis = getattr(exc, "analysis", None)
             if isinstance(analysis, dict):
                 data["method_analysis"] = analysis
                 data["analysis_status"] = "public_readiness_rejected"
                 write_json(run_dir / "method_analysis.json", analysis)
-            data["validation"] = {"status": "execution_failed",
+            if phase != 'adaptive_optimization':
+                data["validation"] = {"status": "execution_failed",
                                   "failure_phase": phase, "result_level": "failed", "is_reproduced": None,
                                   "optimization_eligible": False, "reason": error}
             data.setdefault("execution", {"mode": "repository", "executed": False, "success": False})
             event(phase, "error", error)
-        data["total_llm_calls"] = (self.llm.get_call_count() if self.llm else 0) - before_calls
-        self.logger.add_llm_calls(data["total_llm_calls"])
-        data["audit_stats"] = self.logger.get_stats()
-        data["run_elapsed_s"] = time.monotonic() - started
-        data["execution_elapsed_s"] = (time.monotonic() - execution_started
-                                       if execution_started is not None else 0)
-        data["quick_target"] = {"limit_s": profile["budget"]["total_s"], "validated_on_this_run": False,
-                                "scope": "prepared_environment_to_report", "elapsed_s": data["execution_elapsed_s"]}
-        event("generate_report", "running")
-        data.update(ReportGeneratorAgent(self.logger).run(data, report_path=data["report_path"]))
-        (run_dir / "report.md").write_text(data["report"], encoding="utf-8")
-        data["run_elapsed_s"] = time.monotonic() - started
-        data["execution_elapsed_s"] = (time.monotonic() - execution_started
-                                       if execution_started is not None else 0)
-        data["quick_target"]["elapsed_s"] = data["execution_elapsed_s"]
-        data["quick_target"]["validated_on_this_run"] = bool(
-            not error and profile["adapter_id"] == "siren" and not (prepare_env or prepare_only) and mode == "suggest"
-            and data["execution_elapsed_s"] <= 300 and data["validation"].get("quality_pass")
-            and data["optimization"]["status"] == "suggested")
-        write_json(run_dir / "result.json", {"data": data, "error": error})
-        event("generate_report", "success")
-        self.logger.log_experiment("FINISH", "固定协议实验完成", outputs={"title": data["paper_title"]},
-                                   result={"state": "ERROR" if error else "COMPLETED", "run_dir": str(run_dir),
-                                           "duration_sec": data["run_elapsed_s"], "llm_calls": data["total_llm_calls"]})
-        return {"state": "ERROR" if error else "COMPLETED", "data": data, "error": error}
+        return finalize()
