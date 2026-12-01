@@ -1,6 +1,7 @@
 """Legacy resource fetching must use isolated exports of real fixed Git objects."""
 import hashlib
 import json
+import os
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock
@@ -62,13 +63,14 @@ def test_different_commits_and_reruns_have_independent_clean_workspaces(tmp_path
 def test_source_export_bytes_are_independent_of_host_git_line_endings(tmp_path, source, monkeypatch):
     repo, first, _ = source
     manager = ResourceManager(data_root=tmp_path / "data")
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "2")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
-    monkeypatch.setenv("GIT_CONFIG_KEY_1", "core.eol")
+    first_slot = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+    monkeypatch.setenv("GIT_CONFIG_COUNT", str(first_slot + 2))
+    monkeypatch.setenv(f"GIT_CONFIG_KEY_{first_slot}", "core.autocrlf")
+    monkeypatch.setenv(f"GIT_CONFIG_KEY_{first_slot + 1}", "core.eol")
     exported = []
     for autocrlf, eol in (("false", "lf"), ("true", "crlf")):
-        monkeypatch.setenv("GIT_CONFIG_VALUE_0", autocrlf)
-        monkeypatch.setenv("GIT_CONFIG_VALUE_1", eol)
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{first_slot}", autocrlf)
+        monkeypatch.setenv(f"GIT_CONFIG_VALUE_{first_slot + 1}", eol)
         snapshot = manager.fetch_code("paper", str(repo), revision=first)
         assert snapshot["commit"] == first
         assert (Path(snapshot["path"]) / "model.py").read_bytes() == b"VERSION = 1\n"

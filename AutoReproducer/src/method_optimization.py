@@ -19,6 +19,12 @@ class InsufficientBudget(ValueError):
 
 def check_execution(execution):
     final = execution.get("final") or {}
+    if any(row.get('cleanup_unconfirmed') or row.get('process_cleanup_confirmed') is False
+           for row in (execution, final)):
+        error = RuntimeError('探索实验的进程清理未确认')
+        error.process_cleanup_confirmed = False
+        error.execution = execution
+        raise error
     if execution.get("cancelled") or final.get("cancelled"):
         interruption = KeyboardInterrupt("实验执行已取消")
         interruption.execution = execution
@@ -37,9 +43,10 @@ def confirmed_gain(method, baseline, candidate):
 
 
 class Study:
-    def __init__(self, service, profile, parent, started, budget_s, emit):
+    def __init__(self, service, profile, parent, started, budget_s, emit, *, adaptive=None):
         self.service, self.profile, self.parent = service, deepcopy(profile), Path(parent)
         self.started, self.deadline, self.emit = started, started + budget_s, emit
+        self.adaptive = deepcopy(adaptive)
         self.adapter = get_adapter(profile)
         self.profile["parameters"]["protocol"] = "pixel_holdout" if profile["adapter_id"] == "siren" else "initial_condition_holdout"
         self.metric = "psnr" if profile["adapter_id"] == "siren" else "mae"
@@ -50,9 +57,13 @@ class Study:
                          "ode_validation_initials": [[1.5,0.],[0.,1.5]], "ode_holdout_initials": [[1.75,0.],[0.,1.75]],
                          "metric": self.metric, "min_delta": .1 if self.metric == "psnr" else .01,
                          "min_delta_unit": "dB" if self.metric == "psnr" else "relative_reduction",
-                         "budget_seconds": budget_s, "reserved_confirmation_s": CONFIRMATION_RESERVE_SECONDS,
+                         "budget_seconds": budget_s, "reserved_confirmation_s": (
+                             adaptive['reserve_s'] if adaptive else CONFIRMATION_RESERVE_SECONDS),
                          "runtime_sha256": digest(RUNTIMES / self.adapter.runtime),
                          "evaluator_sha256": digest(RUNTIMES / self.adapter.evaluator)}
+        if adaptive:
+            self.contract.update(resource_plan=self.adaptive,
+                                 telemetry_sha256=digest(RUNTIMES / "method_telemetry.py"))
         from src.repository_reproduction import spec_digest
         self.contract_hash = spec_digest(self.contract)
         write_json(self.parent / "optimization_spec.json", {"spec": self.contract, "sha256": self.contract_hash})
@@ -66,7 +77,8 @@ class Study:
         from src.repository_reproduction import spec_digest
         if (spec_digest(self.contract) != self.contract_hash
                 or digest(RUNTIMES / self.adapter.runtime) != self.contract["runtime_sha256"]
-                or digest(RUNTIMES / self.adapter.evaluator) != self.contract["evaluator_sha256"]):
+                or digest(RUNTIMES / self.adapter.evaluator) != self.contract["evaluator_sha256"]
+                or self.adaptive and digest(RUNTIMES / "method_telemetry.py") != self.contract["telemetry_sha256"]):
             raise ValueError("冻结优化协议或评估器发生变化")
 
     def train(self, label, *, seed=2021, candidate=None, reserve_s=0):
@@ -101,7 +113,11 @@ class Study:
             manifest = self.adapter.materialize(workspace,profile,spec_hash)
             record.update(snapshot=snapshot, manifest=manifest)
             write_json(directory / "trial.json", record)
-            execution = self.service.runner.run(workspace,self.adapter.steps(profile,split="validation"),env,on_event=self.emit)
+            steps = self.adapter.steps(profile, split="validation")
+            limit = (self.adaptive or {}).get('vram_limit_bytes')
+            if profile['parameters']['device'] == 'cuda' and type(limit) is int and limit > 0:
+                next(step for step in steps if step['kind'] == 'train')['env']['AUTOREPRO_METHOD_VRAM_BYTES'] = str(limit)
+            execution = self.service.runner.run(workspace, steps, env, on_event=self.emit)
             record["execution"] = execution
             check_execution(execution)
             record["validation"] = self.adapter.verify(profile,execution,workspace,snapshot,manifest,spec_hash,split="validation")
@@ -116,6 +132,10 @@ class Study:
             raise
         except TimeoutError as exc:
             record.update(status="timed_out", error=str(exc))
+            raise
+        except RuntimeError as exc:
+            record.update(status='cleanup_unconfirmed' if getattr(exc, 'process_cleanup_confirmed', True) is False
+                          else 'failed', error=str(exc))
             raise
         except (ValueError, OSError, KeyError) as exc:
             record.update(status="failed", error=str(exc))
@@ -164,23 +184,26 @@ class Study:
 
 
 @termination_signals()
-def validate_candidates(service, profile, data, request, started, emit):
+def validate_candidates(service, profile, data, request, started, emit, *, adaptive=None):
     with FileLock(str(Path(data["run_dir"]) / ".optimization.lock"), timeout=0):
-        return _validate_candidates(service, profile, data, request, started, emit)
+        return _validate_candidates(service, profile, data, request, started, emit, adaptive=adaptive)
 
 
-def _validate_candidates(service, profile, data, request, started, emit):
+def _validate_candidates(service, profile, data, request, started, emit, *, adaptive=None):
     max_candidates, budget = request.get("max_candidates",3), request.get("budget_seconds", MAX_OPTIMIZATION_SECONDS)
     if isinstance(max_candidates,bool) or not isinstance(max_candidates,int) or not 1 <= max_candidates <= 3:
         raise ValueError("候选数量必须为1至3")
-    budget_error = optimization_budget_error(budget)
+    budget_error = optimization_budget_error(budget) if adaptive is None else None
     if budget_error:
         raise ValueError(budget_error)
-    study = Study(service,profile,data["run_dir"],started,budget,emit)
+    reserve = adaptive['reserve_s'] if adaptive else CONFIRMATION_RESERVE_SECONDS
+    study = Study(service, profile, data["run_dir"], started, budget, emit, **({'adaptive': adaptive} if adaptive else {}))
     result = {"mode": "validate", "optimized": False, "available": True, "requested": True,
               "status": "running", "trials": [], "suggestions": [], "confirmation": [], "confirmation_training": [],
               "study_sha256": study.contract_hash, "baseline_run_id": Path(data["run_dir"]).name,
               "budget_seconds": budget, "max_candidates": max_candidates, "reason": "优化实验进行中，尚未完成候选确认"}
+    if adaptive:
+        result['resource_plan'] = deepcopy(adaptive)
     # The caller retains the same object even when cancellation unwinds this stack.
     data["optimization"] = result
     def checkpoint(phase=None, label=None):
@@ -191,7 +214,7 @@ def _validate_candidates(service, profile, data, request, started, emit):
     def finish(status, reason):
         if status == "budget_insufficient":
             reason = (f"{reason}；剩余预算 {max(0, study.remaining()) / 60:.1f} 分钟，"
-                      f"当前验证流程为确认阶段预留 {CONFIRMATION_RESERVE_SECONDS / 60:g} 分钟。"
+                      f"当前验证流程为确认阶段预留 {reserve / 60:g} 分钟。"
                       "已完成的基线结果已保留；候选尚未完成全部验证，不宣称已验证提升。")
         result.update(status=status,reason=reason)
         if status != "validated_gain":
@@ -206,18 +229,22 @@ def _validate_candidates(service, profile, data, request, started, emit):
     try:
         if study.remaining() <= 0:
             raise TimeoutError("优化总时间预算耗尽")
-        if study.remaining() <= CONFIRMATION_RESERVE_SECONDS:
-            raise InsufficientBudget("剩余预算不足以预留40分钟确认阶段")
-        baseline = study.train("baseline_2021")
+        if study.remaining() <= reserve:
+            raise InsufficientBudget("剩余预算不足以预留确认阶段")
+        baseline = study.train("baseline_2021", **({'reserve_s': reserve} if adaptive else {}))
         if baseline["status"] != "completed":
             return finish("failed","独立优化协议的实测基线失败")
         result["baseline"] = baseline["metrics"]
         checkpoint("advice")
-        advice = suggest(service.llm,study.profile,baseline["validation"],data["method_sources"],
-                         timeout_s=min(45,study.remaining()), study_contract=study.contract,
-                         baseline_provenance={"baseline_run_id": Path(data["run_dir"]).name,
-                            "trial_label": baseline["label"], "spec_sha256": baseline.get("spec_sha256"),
-                            "study_sha256": study.contract_hash})
+        if adaptive:
+            advice = {'status': 'suggested', 'source': 'measured_resource_budget',
+                      'suggestions': deepcopy(adaptive['candidates'])}
+        else:
+            advice = suggest(service.llm,study.profile,baseline["validation"],data["method_sources"],
+                             timeout_s=min(45,study.remaining()), study_contract=study.contract,
+                             baseline_provenance={"baseline_run_id": Path(data["run_dir"]).name,
+                                "trial_label": baseline["label"], "spec_sha256": baseline.get("spec_sha256"),
+                                "study_sha256": study.contract_hash})
         write_json(Path(data["run_dir"]) / "advice.json", advice)
         result["advice_path"] = "advice.json"
         result.update({key: advice[key] for key in ("suggestions","calls","model","usage","advice_context","advice_history") if key in advice})
@@ -229,7 +256,7 @@ def _validate_candidates(service, profile, data, request, started, emit):
         for index, candidate in enumerate(result["suggestions"][:max_candidates],1):
             if study.remaining() <= 0:
                 raise TimeoutError("优化总时间预算耗尽")
-            if study.remaining() <= CONFIRMATION_RESERVE_SECONDS:
+            if study.remaining() <= reserve + (candidate['estimate_s'] if adaptive else 0):
                 break
             # Every attempted candidate counts, including failures.
             label = f"candidate_{index}_2021"
@@ -237,7 +264,7 @@ def _validate_candidates(service, profile, data, request, started, emit):
                        "run": f"trials/{label}", "status": "running"}
             result["trials"].append(summary)
             checkpoint("candidate_training", label)
-            trial = study.train(label,candidate=candidate,reserve_s=CONFIRMATION_RESERVE_SECONDS)
+            trial = study.train(label,candidate=candidate,reserve_s=reserve)
             candidate["status"] = "tested" if trial["status"] == "completed" else "failed"
             summary.update(status=trial["status"], metrics=trial.get("metrics"),
                            elapsed_s=trial["elapsed_s"], error=trial.get("error",""))
@@ -294,5 +321,10 @@ def _validate_candidates(service, profile, data, request, started, emit):
                 if row.get("status") == "running":
                     row["status"] = "timed_out"
         return finish("budget_exhausted","预算耗尽，保留已完成记录，不宣称已验证提升")
+    except RuntimeError as exc:
+        if getattr(exc, 'process_cleanup_confirmed', True) is False:
+            finish('cleanup_unconfirmed', '探索子进程清理未确认；已保存完成的记录。')
+            raise
+        return finish('failed', str(exc))
     except (ValueError, OSError, KeyError) as exc:
         return finish("failed",str(exc))

@@ -955,7 +955,8 @@ def _optimization_lines(optimization, *, is_rezero=False):
         lines += [f"- **状态**: {_markdown_text(_txt(optimization.get('status')))}",
                   f"- **说明**: {_markdown_text(_txt(optimization.get('reason')))}",
                   f"- **已验证提升**: {'是' if optimization.get('optimized') else '否'}"]
-        for index, suggestion in enumerate(optimization.get("suggestions", []), 1):
+        suggestions = [] if optimization.get('resource_plan') else optimization.get('suggestions', [])
+        for index, suggestion in enumerate(suggestions, 1):
             suggestion_status = {"untested": "尚未验证", "tested": "已完成候选试验", "failed": "试验失败",
                                  "validated_gain": "两种子留出确认通过"}.get(suggestion.get("status"), "尚未验证")
             lines += ["", f"### 建议 {index}（{suggestion_status}）",
@@ -1094,6 +1095,7 @@ class ReportGeneratorAgent(BaseAgent):
                                         recovery_contribution_lines, report_metric_lines)
         from src.result_conclusion import conclusion_markdown
         from src.report_view_model import report_overview_markdown
+        from src.assessment_report import assessment_lines
         artifact_resolver = artifact_resolver or markdown_image_target
         readable = presentation_data(data)
         paper = view.experiment['paper_info']
@@ -1242,6 +1244,9 @@ class ReportGeneratorAgent(BaseAgent):
         lines += _outcome_recovery_lines(readable)
         lines += _result_analysis_lines(readable)
         lines += _legacy_repair_lines(readable)
+        lines += assessment_lines({'resource_assessment': view.resource_assessment,
+                                   'reproducibility_analysis': view.reproducibility_analysis,
+                                   'adaptive_optimization': view.adaptive_optimization})
         if data.get('optimization'):
             lines += _optimization_lines(readable['optimization'], is_rezero=spec.get('adapter_id') == 'rezero')
         if view.collaboration['messages_recorded']:

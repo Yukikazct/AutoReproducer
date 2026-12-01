@@ -1,0 +1,256 @@
+"""Score published claims using the evidence retained by a reproduction run."""
+from copy import deepcopy
+import math
+import re
+
+
+DEFAULT_WEIGHTS = {'environment': 30, 'metrics': 40, 'code': 30}
+DEFAULT_TOLERANCE = {'relative': .05, 'zero_reference_absolute': 0.0}
+FACTORS = {'split': '数据划分', 'preprocessing': '预处理', 'seed': '随机种子',
+           'runs': '重复次数', 'device': '运行设备', 'precision': '数值精度'}
+_SIGNALS = {
+    'seed': r'\b(?:random\s+seeds?|seeds?)\s*(?:[:=]\s*|(?:of|to|is|was)\s+)?(\d+)\b',
+    'device': r'\b(?:CPU|CUDA(?::\d+)?|NVIDIA\s+(?:GeForce\s+|Tesla\s+|RTX\s+)?[A-Z]*\d+[A-Z]*|GPU)\b',
+    'precision': r'\b(?:bf16|bfloat16|fp16|float16|fp32|float32|fp64|float64|mixed precision|single precision|double precision)\b',
+    'preprocessing': r'\b(?:preprocess\w*|normali[sz]\w*|standardi[sz]\w*|resiz\w*|tokeniz\w*|augment\w*|resampl\w*)\b',
+}
+
+
+def _map(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _rows(value):
+    return [row for row in value if isinstance(row, dict)] if isinstance(value, list) else []
+
+
+def _finite(value):
+    return type(value) in (float, int) and math.isfinite(value)
+
+
+def analysis_config(weights=None):
+    weights = DEFAULT_WEIGHTS if weights is None else weights
+    if (not isinstance(weights, dict) or weights.keys() != DEFAULT_WEIGHTS.keys()
+            or any(not _finite(value) or not 0 <= value <= 100 for value in weights.values())
+            or not math.isclose(sum(weights.values()), 100, abs_tol=1e-9)):
+        raise ValueError('环境、指标和代码三个权重必须在 0–100 之间，且合计为 100')
+    return {'version': 1, 'weights': dict(weights), 'tolerance': dict(DEFAULT_TOLERANCE)}
+
+
+def _literal_factor(field, quote):
+    matches = re.findall(_SIGNALS[field], quote, re.IGNORECASE)
+    if not matches:
+        return None
+    if field == 'preprocessing':
+        return ' '.join(quote.split())
+    if field == 'seed':
+        return int(matches[0]) if len(set(matches)) == 1 else None
+    values = {value.casefold() for value in matches}
+    if field == 'device':
+        # Preserve concrete hardware models when available. A GPU mention alone
+        # says nothing about the selected device of this run.
+        if 'cpu' in values and len(values) > 1:
+            return None
+        models = {value for value in values if value.startswith('nvidia ')}
+        values = models or {value.split(':')[0] for value in values if value != 'gpu'} or values
+    else:
+        aliases = {'float16': 'fp16', 'float32': 'fp32', 'float64': 'fp64', 'bfloat16': 'bf16',
+                   'single precision': 'fp32', 'double precision': 'fp64'}
+        values = {aliases.get(value, value) for value in values}
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def setting_evidence(proposal, refs):
+    """Optional context can add evidence, never invalidate a sound metric row."""
+    evidence = {}
+    for field in _SIGNALS:
+        quote = _map(proposal).get(field)
+        if not isinstance(quote, str) or not 4 <= len(quote) <= 500:
+            continue
+        ref = next((row for row in refs if quote in row['quote']), None)
+        value = _literal_factor(field, quote) if ref else None
+        if value is not None:
+            evidence[field] = {'value': value, 'quote': quote, 'source': ref['id'],
+                               'basis': 'published' if ref['source'] == 'pdf' else 'declared_in_code'}
+    return evidence
+
+
+def _observed_settings(data, record):
+    # A requested device or an argparse default does not attest to runtime.
+    observed = {}
+    for receipt in _rows(_map(data.get('validation')).get('author_execution')):
+        step = _map(receipt.get('step')).get('id')
+        if receipt.get('natural_return') is not True or step != record.get('step_id'):
+            continue
+        runtime = _map(receipt.get('runtime_settings'))
+        for key in ('device', 'precision', 'seed'):
+            if runtime.get(key) not in (None, ''):
+                observed[key] = {'value': runtime[key], 'basis': 'observed',
+                                 'source': 'validation.author_execution:' + str(step)}
+    return observed
+
+
+def _factor(row, record, field, observed):
+    sides = []
+    for side in ('reference', 'actual'):
+        node = _map(row.get(side))
+        if field in ('split', 'runs'):
+            proof = _map(_map(node.get('field_evidence')).get(field))
+            value = proof.get('value')
+            sides.append({'value': value, 'quote': proof.get('quote'), 'source': proof.get('source')}
+                         if proof.get('status') == 'verified' and value not in (None, '', 'unknown') else {})
+        else:
+            declared = _map(_map(node.get('setting_evidence')).get(field))
+            sides.append(observed.get(field, declared) if side == 'actual' else declared)
+    paper, actual = sides
+    status = ('unknown' if not paper and not actual else 'paper_undocumented' if not paper else
+              'run_unknown' if not actual else 'matched' if paper['value'] == actual['value'] else 'different')
+    if status in ('matched', 'different') and (field == 'preprocessing'
+            or (field == 'device' and any(value == 'gpu' or str(value).startswith('nvidia ')
+                                          for value in (paper['value'], actual['value'])))
+            or actual.get('basis') == 'declared_in_code'):
+        status = 'context_only'
+    return {'field': field, 'status': status, 'paper': paper, 'actual': actual}
+
+
+def _metric(row, record, data, tolerance, eligible):
+    status = row['status'] if row.get('status') in ('comparable', 'reference_only', 'not_comparable') else 'not_comparable'
+    delta, relative = row.get('difference'), row.get('relative_difference')
+    unit = row.get('difference_unit') or ''
+    if _finite(delta) and unit == 'fraction':
+        delta, unit = delta * 100, 'percentage_points'
+    if not _finite(delta) or status == 'not_comparable':
+        delta, relative = None, None
+    if not _finite(relative) or not _map(row.get('reference')).get('value'):
+        relative = None
+    direction = row.get('direction')
+    observed = _observed_settings(data, record)
+    factors = [_factor(row, record, key, observed) for key in FACTORS]
+    corroborated = eligible and status == 'comparable' and all(
+        entry['status'] != 'different' for entry in factors)
+    shortfall = (max(0.0, delta if direction == 'lower' else -delta)
+                 if corroborated and delta is not None and direction in ('higher', 'lower') else None)
+    score = None
+    if corroborated and delta is not None and direction in ('higher', 'lower'):
+        within = (abs(relative) <= tolerance['relative'] if relative is not None
+                  else abs(delta) <= tolerance['zero_reference_absolute'])
+        score = 100 if within else 0
+    return {'metric': row.get('metric') or record.get('name') or '论文指标',
+            'record_id': record.get('id'), 'paper_value': _map(row.get('reference')).get('value'),
+            'actual_value': _map(row.get('actual')).get('value', record.get('value')),
+            'dataset': _map(row.get('actual')).get('dataset') or record.get('dataset'),
+            'difference': delta, 'relative_difference': relative, 'difference_unit': unit,
+            'direction': direction, 'shortfall': shortfall, 'comparability': status, 'score': score,
+            'factors': factors, 'limitations': deepcopy(row.get('limitations') or []),
+            'evidence': {'paper': _map(row.get('reference')).get('citations') or [],
+                         'actual': _map(row.get('actual')).get('source') or record.get('source')}}
+
+
+def _code_checks(data, execution_status):
+    plan, snapshot = _map(data.get('grounded_repository_plan')), _map(data.get('repository'))
+    files = _map(snapshot.get('files'))
+    paths = sorted({entry['source_path'] for row in _rows(plan.get('steps'))
+                    if isinstance((entry := _map(row.get('entrypoint'))).get('source_path'), str)})
+    preserved = [path for path in paths if files.get(path)]
+    return [
+        {'label': '固定提交与训练入口文件', 'score': (100 if preserved == paths else 0)
+         if snapshot.get('resolved_sha') and paths and files else None, 'evidence': preserved},
+        {'label': '原始作者命令完整退出', 'score': 100 if execution_status == 'completed'
+         and data.get('repository_executed') is True and _map(data.get('source_repair')).get('status') != 'succeeded'
+         else 0 if execution_status == 'failed' or _map(data.get('source_repair')).get('status') == 'succeeded'
+         else None, 'evidence': ['execution', 'validation.author_execution']},
+    ]
+
+
+def _score(checks, weights):
+    subtotal, coverage = 0.0, 0.0
+    dimensions = {}
+    for key, rows in checks.items():
+        weight = weights[key] / max(1, len(rows))
+        weighed = [{**row, 'weight': weight} for row in rows]
+        known = [row for row in weighed if row['score'] is not None]
+        earned = sum(row['score'] * weight / 100 for row in known)
+        measured = len(known) * weight
+        coverage += measured
+        subtotal += earned
+        dimensions[key] = {'weight': weights[key], 'coverage': measured,
+                           'earned': earned, 'checks': weighed}
+    complete = math.isclose(coverage, 100, abs_tol=1e-9)
+    return {'value': round(subtotal, 2) if complete else None, 'coverage': round(coverage, 2),
+            'range': [round(subtotal, 2), round(min(100, subtotal + 100 - coverage), 2)],
+            'dimensions': dimensions}
+
+
+def _strict_rows(validation):
+    if not (validation.get('paper_metrics_verified') is True and validation.get('protocol_pass') is True
+            and validation.get('independent_metrics_pass') is True):
+        return []
+    rows = []
+    for index, source in enumerate(_rows(validation.get('comparisons'))):
+        paper, measured = source.get('reference'), source.get('actual')
+        if not (_finite(paper) and _finite(measured)):
+            continue
+        identifier = f'independent:{index}'
+        rows.append({'status': 'comparable', 'metric': source.get('name'), 'difference': measured - paper,
+                     'relative_difference': (measured - paper) / abs(paper) if paper else None,
+                     'difference_unit': 'percentage_points' if source.get('unit') == 'percent' else source.get('unit'),
+                     'direction': {'maximize': 'higher', 'minimize': 'lower'}.get(source.get('direction')),
+                     'reference': {'value': paper, 'citations': source.get('citations') or []},
+                     'actual': {'id': identifier, 'value': measured, 'source': 'validation.comparisons:' + str(index)}})
+    return rows
+
+
+def paired_factor_effect(optimization):
+    if not isinstance(optimization, dict) or not optimization.get('study_sha256'):
+        return None
+    selected = _map(optimization.get('selected_candidate'))
+    trials = _rows(optimization.get('confirmation'))
+    if not selected.get('parameter') or len(trials) != 2 or {row.get('seed') for row in trials} != {2021, 2022}:
+        return None
+    if any(row.get('status') != 'completed' or not _finite(row.get('baseline')) or not _finite(row.get('candidate'))
+           for row in trials):
+        return None
+    return {'parameter': selected['parameter'], 'value': selected.get('value'), 'metric': trials[0].get('metric'),
+            'scope': '留出集，固定种子 2021 和 2022', 'status': optimization.get('status'),
+            'evidence': 'optimization.confirmation', 'study_sha256': optimization['study_sha256'],
+            'pairs': [{**row, 'difference': row['candidate'] - row['baseline']} for row in trials]}
+
+
+def build_analysis(data, conclusion):
+    config = data.get('reproducibility_analysis_config')
+    if not isinstance(config, dict) or config.get('version') != 1:
+        return {}
+    validation = _map(data.get('validation'))
+    comparison = _map(validation.get('author_claim_comparison'))
+    records = {row['id']: row for row in _rows(comparison.get('metric_records') or validation.get('metric_records'))
+               if isinstance(row.get('id'), str)}
+    status = _map(conclusion.get('execution')).get('status')
+    eligible = status == 'completed' and comparison.get('source_modified') is not True
+    metrics, used = [], set()
+    for row in _rows(comparison.get('comparisons')) or _strict_rows(validation):
+        identifier = _map(row.get('actual')).get('id')
+        if isinstance(identifier, str) and identifier not in used:
+            used.add(identifier)
+            metrics.append(_metric(row, records.get(identifier, {'id': identifier}), data, config['tolerance'], eligible))
+    for identifier, record in records.items():
+        if identifier not in used:
+            metrics.append(_metric({}, record, data, config['tolerance'], False))
+    if not metrics:
+        metrics.append(_metric({}, {}, data, config['tolerance'], False))
+    environment = []
+    for name in ('device', 'precision'):
+        relevant = [item for row in metrics for item in row['factors'] if item['field'] == name]
+        states = {item['status'] for item in relevant}
+        score = 0 if eligible and 'different' in states else 100 if eligible and states == {'matched'} else None
+        environment.append({'label': FACTORS[name], 'score': score,
+                            'evidence': [item for item in relevant if item['paper'] or item['actual']]})
+    effect = paired_factor_effect(data.get('optimization'))
+    return {'version': 1, 'config': deepcopy(config), 'metrics': metrics,
+            'citations': {row['id']: {key: row[key] for key in ('page', 'path') if key in row}
+                          for row in _rows(comparison.get('citations')) if isinstance(row.get('id'), str)},
+            'factor_effects': [effect] if effect else [], 'generalization': {'status': 'not_evaluated', 'tested_settings': sorted({
+                row['dataset'] for row in metrics if isinstance(row['dataset'], str)})},
+            'score': _score({'environment': environment,
+                             'metrics': [{'label': row['metric'], 'score': row['score'], 'evidence': row['evidence']}
+                                         for row in metrics],
+                             'code': _code_checks(data, status)}, config['weights'])}

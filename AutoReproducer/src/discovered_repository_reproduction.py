@@ -376,14 +376,20 @@ class DiscoveredRepositoryReproduction:
     def _run(self, request, on_event, run_dir):
         from src.agents.report_generator import ReportGeneratorAgent
         from src.discovered_repository_plan import PlanEvidenceError, build_evidence_packet, bind_full_paper_notes
+        from src.reproducibility_analysis import analysis_config
+        from src.resource_assessment import assess_resources, normalize_resource_request
         started = time.monotonic()
         emit = on_event or (lambda event: None)
         from src.strict_validation import normalize_strict_validation_request
         request = normalize_strict_validation_request(request)
+        resource_options = normalize_resource_request(request)
+        if resource_options['mode'] == 'explore':
+            raise ValueError('自动调优目前支持 Neural ODE 和 SIREN 预设')
         strict_requested = request['strict_validation']
         execution_only = not strict_requested
         phases = [("prepare_repository", "FIND_RESOURCES", "ResourceFinder", "获取代码仓库"),
                   ("plan_repository", "READ_PAPER", "PaperReader", "结合论文和源码规划作者命令"),
+                  ("assess_resources", "FIND_RESOURCES", "ResourceFinder", "评估实验资源"),
                   ("prepare_dataset", "FIND_RESOURCES", "ResourceFinder", "准备运行数据"),
                   ("prepare_environment", "BUILD_ENV", "EnvBuilder", "安装运行依赖"),
                   ("execute_repository", "EXECUTE_CODE", "CodeExecutor", "运行作者命令"),
@@ -409,6 +415,7 @@ class DiscoveredRepositoryReproduction:
                 "verifications": deepcopy(request.get("verifications") or []),
                 "fix_records": deepcopy(request.get("fix_records") or []), "repository_executed": False,
                 "reproduction_scope": "author_code_execution", "execution_source": "author_repository",
+                "reproducibility_analysis_config": analysis_config(request.get('reproducibility_weights')),
                 "optimization": {"mode": "off", "available": False, "optimized": False,
                                  "status": "disabled", "reason": "运行已冻结作者实验协议"}}
         data['reproduction_scope'] = 'author_code_execution'
@@ -523,6 +530,21 @@ class DiscoveredRepositoryReproduction:
                     "environment": deepcopy(candidate_environment), "validation": {"scope": candidate_plan['scope'],
                         "note": ("核验原作者完整命令的实际运行和进程结束；尚未验收论文数值。" if execution_only else
                                  "冻结所选实验协议，捕获作者权重并在独立进程中复算完整测试集指标。")}}
+                event('assess_resources', 'running')
+                assessment = assess_resources(resource_options, spec_sha256=data['spec_sha256'],
+                                              plan=candidate_plan, packet=candidate_packet)
+                data['resource_assessment'] = assessment
+                write_json(run_dir / 'resource_assessment.json', assessment)
+                event('assess_resources', 'success', assessment['recommendation']['reason'])
+                if resource_options['mode'] == 'assess':
+                    reason = '已评估冻结命令的资源需求，未准备完整数据与环境或执行作者训练。'
+                    data['execution'] = {'mode': 'repository', 'executed': False, 'success': False, 'reason': reason}
+                    data['validation'] = {'status': 'prepared', 'result_level': 'prepared',
+                                          'is_reproduced': None, 'reason': reason}
+                    for identifier in ('prepare_dataset', 'prepare_environment', 'execute_repository', 'finish_execution',
+                                       'compare_author_claims', 'assess_reproduction'):
+                        event(identifier, 'skipped', reason)
+                    return
                 event('prepare_dataset', "running")
                 datasets = prepare_plan_datasets(self.root, workspace, candidate_plan, candidate_snapshot, offline=offline)
                 data["dataset_provenance"] = datasets

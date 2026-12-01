@@ -1,0 +1,105 @@
+from copy import deepcopy
+
+import pytest
+
+from src.reproducibility_analysis import analysis_config, build_analysis, setting_evidence, paired_factor_effect
+
+
+def _data(*, reference=.85, actual=.8, relative=-.05/.85, status='comparable', direction='higher'):
+    return {'reproducibility_analysis_config': analysis_config(),
+            'grounded_repository_plan': {'steps': [{'entrypoint': {'source_path': 'train.py'}}]},
+            'repository': {'resolved_sha': 'revision', 'files': {'train.py': 'sha'}},
+            'repository_executed': True, 'validation': {
+                'author_execution': [{'step': {'id': 'train'}, 'natural_return': True,
+                                      'runtime_settings': {'device': 'cpu'}}],
+                'author_claim_comparison': {'metric_records': [{'id': 'm1', 'step_id': 'train', 'name': 'accuracy'}],
+                    'citations': [{'id': 'pdf_device', 'page': 5}],
+                    'comparisons': [{'metric': 'accuracy', 'status': status, 'direction': direction,
+                        'difference': actual-reference, 'difference_unit': 'fraction', 'relative_difference': relative,
+                        'reference': {'value': reference, 'citations': ['pdf_device'],
+                                      'setting_evidence': {'device': {'source': 'pdf_device', 'value': 'cpu'}}},
+                        'actual': {'id': 'm1', 'value': actual, 'source': 'train:stdout'}}]}}}
+
+
+COMPLETED = {'execution': {'status': 'completed'}}
+
+
+@pytest.mark.parametrize(('direction', 'reference', 'actual', 'shortfall'), [
+    ('higher', .85, .8, 5), ('lower', .85, .8, 0), ('lower', 0.0, .1, 10),
+])
+def test_metric_direction_and_percentage_points(direction, reference, actual, shortfall):
+    relative = (actual-reference) / reference if reference else None
+    analysis = build_analysis(_data(reference=reference, actual=actual, relative=relative, direction=direction), COMPLETED)
+    row = analysis['metrics'][0]
+    assert row['shortfall'] == pytest.approx(shortfall)
+    assert row['difference'] == pytest.approx(100*(actual-reference))
+    assert row['relative_difference'] == relative
+    assert analysis['score']['value'] is None
+    assert analysis['score']['coverage'] == 85
+
+
+def test_reference_only_retains_delta_and_reports_missing_repetitions():
+    data = _data(reference=.855, actual=.85, status='reference_only')
+    row = data['validation']['author_claim_comparison']['comparisons'][0]
+    row['reference']['field_evidence'] = {'runs': {'status': 'verified', 'value': 100, 'source': 'pdf_device'}}
+    row['actual']['field_evidence'] = {'runs': {'status': 'verified', 'value': 1, 'source': 'train:stdout'}}
+    analysis = build_analysis(data, COMPLETED)
+    assert analysis['metrics'][0]['difference'] == pytest.approx(-.5)
+    assert analysis['metrics'][0]['shortfall'] is None and analysis['metrics'][0]['score'] is None
+    assert next(factor for factor in analysis['metrics'][0]['factors'] if factor['field'] == 'runs')['status'] == 'different'
+    assert analysis['generalization']['status'] == 'not_evaluated'
+    assert analysis['score']['range'] == [45, 100]
+
+
+def test_wrong_split_and_interrupted_execution_cannot_score():
+    data = _data()
+    row = data['validation']['author_claim_comparison']['comparisons'][0]
+    row['reference']['field_evidence'] = {'split': {'status': 'verified', 'value': 'test'}}
+    row['actual']['field_evidence'] = {'split': {'status': 'verified', 'value': 'validation'}}
+    assert build_analysis(data, COMPLETED)['metrics'][0]['score'] is None
+    assert build_analysis(_data(), {'execution': {'status': 'interrupted'}})['score']['coverage'] == 15
+
+
+def test_custom_weights_and_stale_results():
+    data = _data(reference=.85, actual=.84, relative=-.01/.85)
+    data['reproducibility_analysis_config'] = analysis_config({'environment': 0, 'metrics': 100, 'code': 0})
+    assert build_analysis(data, COMPLETED)['score']['value'] == 100
+    data.pop('reproducibility_analysis_config')
+    assert build_analysis(data, COMPLETED) == {}
+    with pytest.raises(ValueError, match='权重'):
+        analysis_config({'environment': 30, 'metrics': True, 'code': 69})
+
+
+def test_settings_are_bound_to_existing_exact_quotations():
+    refs = [{'id': 'page7', 'source': 'pdf', 'quote': 'random seed = 42; used FP32; normalized input'}]
+    out = setting_evidence({'seed': 'random seed = 42', 'precision': 'used FP32', 'device': 'CPU',
+                            'preprocessing': 'normalized input'}, refs)
+    assert set(out) == {'seed', 'precision', 'preprocessing'}
+    assert out['seed']['value'] == 42 and out['precision']['source'] == 'page7'
+
+
+def test_paired_effect_uses_both_actual_holdout_seeds():
+    data = {'study_sha256': 'hash', 'status': 'tested_no_gain',
+            'selected_candidate': {'parameter': 'learning_rate', 'value': .5},
+            'confirmation': [{'status': 'completed', 'seed': seed, 'metric': 'mae', 'baseline': .8,
+                              'candidate': value} for seed, value in ((2021, .7), (2022, .9))]}
+    result = paired_factor_effect(data)
+    assert [row['difference'] for row in result['pairs']] == pytest.approx([-.1, .1])
+    altered = deepcopy(data)
+    altered['confirmation'][1]['status'] = 'timed_out'
+    assert paired_factor_effect(altered) is None
+
+
+def test_resource_shortlist_does_not_require_legacy_model_suggestions(tmp_path):
+    from src.agents.report_generator import ReportGeneratorAgent
+
+    decision = {'status': 'ready', 'candidate_count': 1, 'reserve_s': 70,
+                'candidates': [{'parameter': 'learning_rate', 'value': .003, 'estimate_s': 20}]}
+    data = {'study_resource_assessment': {'study': decision},
+            'optimization': {'mode': 'validate', 'status': 'tested_no_gain',
+                             'resource_plan': decision, 'suggestions': decision['candidates'],
+                             'reason': '没有候选在固定验证集超过实测基线',
+                             'trials': [{'candidate': 1, 'status': 'completed', 'elapsed_s': 19}]}}
+    report = ReportGeneratorAgent.build_report(data, report_path=tmp_path / 'report.md')
+    assert '## 算力感知调优' in report and '预计 20 秒' in report
+    assert '真实候选记录' in report

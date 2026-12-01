@@ -25,7 +25,7 @@ def study_harness(tmp_path,monkeypatch):
     events=[]
     state={"candidate_value":31.,"holdout_candidate":30.2,"remaining":7200}
     class FakeStudy:
-        def __init__(self,*args):
+        def __init__(self,*args,**kwargs):
             self.profile=deepcopy(args[1]); self.profile["parameters"]["protocol"]="pixel_holdout"
             self.contract={"pixel_split_seed":1729,"pixel_fractions":[.8,.1,.1]}
             self.metric="psnr"; self.direction=1; self.contract_hash="frozen";self.selection_closed=False
@@ -67,6 +67,21 @@ def test_holdout_waits_for_selection_and_both_confirmation_trainings(study_harne
     assert [r["seed"] for r in result["confirmation"]]==[2021,2022]
     assert len([e for e in events if e[0]=="holdout"])==4
     assert ("train","candidate_1_2021",2400) in events
+
+
+def test_adaptive_study_uses_the_measured_shortlist_without_an_llm(study_harness, monkeypatch):
+    _, state, events = study_harness
+    monkeypatch.setattr("src.method_optimization.suggest", lambda *a, **k: pytest.fail("LLM was called"))
+    decision = {"reserve_s": 55, "candidates": [{"parameter": "learning_rate", "value": .0002,
+                                                 "estimate_s": 35}]}
+    result = validate_candidates(SimpleNamespace(llm=None), method_profile("siren_camera_quick"),
+                                 {"run_dir": str(state['run_dir'])}, {"budget_seconds": 180},
+                                 time.monotonic(), lambda e: None, adaptive=decision)
+    assert result["status"] == "validated_gain"
+    assert result["resource_plan"] == decision
+    assert ("train", "baseline_2021", 55) in events
+    assert ("train", "candidate_1_2021", 55) in events
+    assert len(result["trials"]) == 1
 
 
 def test_winning_validation_score_is_not_enough(study_harness):

@@ -14,6 +14,7 @@ from PIL import Image
 import torch
 from torchvision.transforms import Compose, Resize, ToTensor, Normalize
 from author_model import Siren
+from method_telemetry import Measurements, apply_cuda_allocator_limit
 
 
 def digest(path):
@@ -23,10 +24,14 @@ def digest(path):
 def main():
     cfg = json.loads(Path("experiment.json").read_text(encoding="utf-8"))
     p = cfg["parameters"]
+    measurements = Measurements(p["device"], sync_steps=cfg.get("resource_probe") is True)
     if digest("camera.png") != cfg["dataset_sha256"]:
         raise ValueError("camera source checksum mismatch")
     if p["device"] == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA unavailable; prepare the CUDA environment before running")
+    device = torch.device(p["device"])
+    if device.type == "cuda":
+        apply_cuda_allocator_limit(device)
     random.seed(p["seed"]); np.random.seed(p["seed"]); torch.manual_seed(p["seed"])
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(p["seed"])
@@ -34,7 +39,6 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.use_deterministic_algorithms(True)
-    device = torch.device(p["device"])
     transform = Compose([Resize(p["sidelength"]), ToTensor(), Normalize([0.5], [0.5])])
     pixels = transform(Image.open("camera.png").convert("L")).permute(1, 2, 0).reshape(-1, 1)
     axis = torch.linspace(-1, 1, steps=p["sidelength"])
@@ -49,6 +53,7 @@ def main():
     optimizer = torch.optim.Adam(model.parameters(), lr=p["learning_rate"])
     losses = []
     started = time.monotonic()
+    measurements.start()
     for step in range(p["steps"]):
         prediction, _ = model(x)
         loss = ((prediction - y) ** 2).mean()
@@ -58,6 +63,7 @@ def main():
         optimizer.zero_grad(); loss.backward(); optimizer.step()
         if step % 50 == 0:
             print(f"Step {step + 1}/{p['steps']} loss={losses[-1]:.8f}", flush=True)
+        measurements.step()
     out = Path("artifacts"); out.mkdir(exist_ok=True)
     with torch.no_grad():
         pred = model(coords.unsqueeze(0).to(device))[0].cpu().numpy().reshape(p["sidelength"], p["sidelength"])
@@ -70,6 +76,7 @@ def main():
               "spec_sha256": cfg["spec_sha256"], "torch": torch.__version__,
               "cuda": torch.version.cuda, "device": str(device), "seed": p["seed"]}
     (out / "training.json").write_text(json.dumps(record, allow_nan=False), encoding="utf-8")
+    measurements.save(out, cfg["spec_sha256"], probe=cfg.get("resource_probe") is True)
     print(json.dumps({"steps_completed": len(losses), "training_elapsed_s": record["training_elapsed_s"]}), flush=True)
 
 

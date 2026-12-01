@@ -19,6 +19,7 @@ _EVIDENCE_FIELDS = (
     'strict_execution_verification', 'dataset_provenance', 'runtime_dataset_evidence',
     'source_repair', 'intelligent_recovery', 'recovery_summary', 'outcome_diagnosis', 'optimization', 'audit_stats',
     'environment_cleanup', 'run_finalization', 'run_dir', 'repository_executed',
+    'resource_assessment', 'study_resource_assessment', 'reproducibility_analysis_config',
     'run_status', 'execution_source', 'reproduction_scope', 'interrupted',
     'cancelled', 'timed_out',
 )

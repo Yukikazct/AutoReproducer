@@ -510,10 +510,15 @@ class RepositoryReproduction:
 
     @release_run_environment
     def run(self, input_data, on_event=None):
-        if get_profile(input_data["experiment_profile"]).get("adapter_id") in {"siren", "neural_ode", "rezero"}:
+        profile = get_profile(input_data["experiment_profile"])
+        if profile.get("adapter_id") in {"siren", "neural_ode", "rezero"}:
             from src.method_reproduction import MethodReproduction
             return MethodReproduction(self.root, self.logger, self.runner, self.llm).run(
                 {**input_data, "use_docker": self.use_docker}, on_event)
+        from src.resource_assessment import assess_resources, normalize_resource_request
+        options = normalize_resource_request(input_data)
+        if options['mode'] == 'explore':
+            raise ValueError('自动调优目前支持 Neural ODE 和 SIREN 预设')
         if input_data.get("prepare_environment"):
             raise ValueError("本预设不支持独立准备完整环境；请选择方法实验预设或仅准备源码")
         from src.agents.report_generator import ReportGeneratorAgent
@@ -533,6 +538,21 @@ class RepositoryReproduction:
             data["title_resolution"] = dict(input_data["title_resolution"])
         if input_data.get("pdf_resolution"):
             data["pdf_resolution"] = dict(input_data["pdf_resolution"])
+        if options['mode'] == 'assess':
+            spec_hash = spec_digest(profile)
+            assessment = assess_resources(options, spec_sha256=spec_hash, profile=profile)
+            reason = '固定协议资源评估已保存，完整实验尚未执行。'
+            data.update(experiment_spec=profile, paper_info=profile['paper'], paper_title=profile['paper']['title'],
+                        spec_sha256=spec_hash, resource_assessment=assessment,
+                        execution={'mode': 'repository', 'executed': False, 'reason': reason},
+                        validation={'status': 'prepared', 'result_level': 'prepared', 'is_reproduced': None,
+                                    'reason': reason})
+            write_json(run_dir / 'resource_assessment.json', assessment)
+            data.update(ReportGeneratorAgent(self.logger).run(data, report_path=data['report_path']))
+            (run_dir / 'report.md').write_text(data['report'], encoding='utf-8')
+            result = {'state': 'COMPLETED', 'data': data, 'error': None}
+            write_json(run_dir / 'result.json', result)
+            return result
 
         def emit(event):
             if on_event:
