@@ -56,24 +56,18 @@ def prepare(instance, tmp_path, name="prepare"):
 
 
 def fake_installer(monkeypatch, action):
-    real_run = subprocess.run
     real_dependency_run = ce.CodeExecutorAgent._run_dependency_command
     calls = []
 
-    def run(command, **kwargs):
+    def dependency_run(instance, command, **kwargs):
         if command[1:4] == ["-m", "pip", "install"]:
             directory = Path(command[command.index("--target") + 1])
             manifest = Path(command[command.index("-r") + 1]).read_text(encoding="utf-8")
             calls.append({"command": command, "manifest": manifest, "directory": directory})
             return action(directory, len(calls), command)
         assert command[1:3] == ["-I", "-c"], "only real isolated health probes may run"
-        return real_run(command, **kwargs)
-
-    monkeypatch.setattr(ce.subprocess, "run", run)
-    def dependency_run(instance, command, **kwargs):
-        if command[1:4] == ["-m", "pip", "install"]:
-            return run(command, **kwargs)
         return real_dependency_run(instance, command, **kwargs)
+
     monkeypatch.setattr(ce.CodeExecutorAgent, "_run_dependency_command", dependency_run)
     return calls
 
@@ -534,6 +528,7 @@ def test_preset_entrypoints_probe_ready_cache_before_any_author_step(monkeypatch
                           'use_llm_review': True, 'allow_result_summary_review': True})
     data = result['data']
     assert installs == []
+    assert 'env_config' in data, result['error']
     assert data['env_config']['dependency_health_check'] is True
     execution = data.get('environment_preparation_execution') or data['execution']
     attempts = execution['environment']['dependency_health_attempts']
