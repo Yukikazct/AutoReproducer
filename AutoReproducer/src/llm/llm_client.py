@@ -230,11 +230,12 @@ class LLMClient:
                 result = json.loads(resp.read().decode("utf-8"))
             choice = result["choices"][0]
             message = choice["message"]
-            self.last_finish_reason = str(choice.get("finish_reason") or "")
+            finish_reason = str(choice.get("finish_reason") or "")
+            self.last_finish_reason = finish_reason
             self._record_usage(result, time.monotonic() - t0)
             content = message["content"] or ""
             if ("thinking" not in payload and not content.strip() and message.get("reasoning_content")
-                    and self.last_finish_reason == "length"
+                    and finish_reason == "length"
                     and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
                     and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
                     and task in {"experiment_protocol", "discovered_repository_plan",

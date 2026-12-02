@@ -17,7 +17,9 @@ import json
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import get_ident
 from types import SimpleNamespace
 
 import pytest
@@ -107,6 +109,31 @@ def test_retry_only_reasoning_exhausted_official_planner(monkeypatch, url, task,
     else:
         assert requests[1] == requests[0]
     assert client.total_completion_tokens == len(requests) * 12
+
+
+@pytest.mark.parametrize('review_finish,other_finish', [('length', 'stop'), ('stop', 'length')])
+def test_retry_marker_uses_this_threads_provider_response(monkeypatch, review_finish, other_finish):
+    from src.llm import llm_client
+    review_thread = get_ident()
+    review_task = 'discovered_repository_plan_review'
+
+    def reply(request, timeout):
+        is_review = json.loads(request.data)['messages'][-1]['content'] == 'review'
+        choice = {'finish_reason': review_finish if is_review else other_finish,
+                  'message': {'content': '', 'reasoning_content': 'private'}}
+        return io.BytesIO(json.dumps({'choices': [choice], 'usage': {'completion_tokens': 1}}).encode())
+
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        def usage_hook(**_):
+            if get_ident() == review_thread:
+                executor.submit(client.chat, 'other', task='experiment_protocol').result(timeout=5)
+
+        client = LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash', usage_hook=usage_hook)
+        assert client.chat('review', task=review_task) == ''
+    assert client.get_call_count() == 2
+    assert client.has_reasoning_cutoff_retry(review_task) is (review_finish == 'length')
+    assert not client.has_reasoning_cutoff_retry('experiment_protocol')
 
 
 class TestLLMClientUsageHook:
