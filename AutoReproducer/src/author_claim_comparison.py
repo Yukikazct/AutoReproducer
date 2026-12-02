@@ -692,8 +692,14 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             if evidence['status'] == 'rejected':
                 raise ValueError(evidence['reason'].replace('dataset/metric column',
                                                            'dataset column for the selected metric'))
-            if needs_dataset_group and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
+            parameter_axis = evidence.get('parameter_axis')
+            if needs_dataset_group and not (evidence['status'] == 'verified'
+                                            and (evidence.get('dataset_group') or parameter_axis)):
                 raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            if parameter_axis:
+                if not allow_reference_only:
+                    raise ValueError('Parameter-axis comparisons require separate confirmation of the actual settings')
+                context_notes.append('论文数据集由表题确认；参数列和数值行已定位，实际运行条件仍须单独核对')
             if needs_grouped_method and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
                 raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
@@ -834,8 +840,18 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         if settings.get('status') not in {'matched', 'different', 'unknown'} or not settings.get('reason'):
             raise ValueError('Settings need an explicit assessment and explanation')
         if settings['status'] != 'unknown':
-            _references(settings.get('citations'), citations, 'pdf')
-            _references(settings.get('citations'), citations, 'repository')
+            try:
+                _references(settings.get('citations'), citations, 'pdf')
+                _references(settings.get('citations'), citations, 'repository')
+            except ValueError as exc:
+                if not allow_reference_only:
+                    raise
+                # Both measurements have already passed their own source checks.
+                # Discard the complete optional protocol assessment, including
+                # any valid-looking subset of its proposed citation list.
+                settings = {'status': 'unknown', 'citations': [],
+                            'reason': '实验设置引用未能同时绑定到论文和作者源码，原设置判断未采纳。',
+                            'rejected_assessment': settings, 'citation_error': str(exc)}
         settings.update(settings_evidence(settings, citations))
         reference['field_evidence'] = _context_check('reference', context_evidence, reference, pdf_refs, source_texts=source_texts)
         actual['field_evidence'] = _context_check('actual_context', context_evidence,

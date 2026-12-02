@@ -599,6 +599,57 @@ def _between_rows(text, expected):
     return _body_layout(text, expected) is not None
 
 
+def _percentage_columns(reference, header, page, header_span, row_span):
+    """Recognize a numbered, single-dataset table with a percentage parameter axis."""
+    match = re.fullmatch(r'(?P<axis>[A-Za-z][A-Za-z -]{0,70}\b(?:rate|ratio|probability|density|percentage))'
+                         r'(?P<columns>(?:[ \t]+\d+(?:\.\d+)?%){2,64})', header, re.I)
+    if not match:
+        return None
+    labels = match['columns'].split()
+    requested = reference.get('column_labels')
+    if (len(set(labels)) != len(labels) or not isinstance(requested, list)
+            or len(requested) != 1 or requested[0] not in labels):
+        return None
+    scope = _extraction_table_scope(page, header_span, row_span)
+    dataset = reference.get('dataset')
+    if not scope or not isinstance(dataset, str) or not dataset.strip():
+        return None
+    caption = scope['caption_quote']
+    if not re.search(r'\b(?:in|on|for)\s+(?:the\s+)?' + re.escape(dataset.strip())
+                     + r'(?:\s+data\s*set)?[.]?\s*$', caption, re.I):
+        return None
+    between = page[header_span[1]:row_span[0]].strip().splitlines()
+    if len(between) > 100 or len(caption.splitlines()) != 1:
+        return None
+    pending, block = [], None
+    for line in between:
+        line = line.strip()
+        if not line:
+            continue
+        if re.match(r'(?:table|figure|section)\b', line, re.I) or re.search(r'\d%\s+\d', line):
+            return None
+        if re.fullmatch(r'[A-Za-z-]+(?: [A-Za-z-]+){0,2}', line):
+            pending.append(line)
+            if len(pending) > 3:
+                return None
+            continue
+        if line.split() == ['|'] * len(labels):
+            continue
+        body = line.removeprefix('(%)').lstrip()
+        cells, prefix = _cells(body)
+        if cells is None or len(cells) != len(labels):
+            return None
+        if pending and prefix:
+            # Some PDF extractors join the last group word and first method.
+            # Keep the original text so readers can inspect that boundary.
+            block = '\n'.join([*pending, body[:prefix].strip()])
+        pending.clear()
+    if pending:
+        block = '\n'.join(pending)
+    return {'caption_quote': caption, 'dataset': dataset, 'axis_quote': match['axis'],
+            'labels': labels, 'index': labels.index(requested[0]), 'block_leading_text': block}
+
+
 def _metadata_body_layout(text, expected):
     """Check complete neighboring logical rows under the same named field.
 
@@ -753,6 +804,10 @@ def locate_table_value(reference, quote, header, *, page_text=None):
             part['span'] = [x + start for x in part['span']]
     levels = _header_levels(header)
     paths, rules = _paths(levels) if levels else (None, None)
+    parameter_axis = _percentage_columns(reference, header, page_text, header_span, row_span)
+    if parameter_axis:
+        paths = [[label] for label in parameter_axis['labels']]
+        rules = ['single_dataset_caption_and_explicit_parameter_column']
     if marked_group:
         paths = [[dataset] for dataset in marked_group['datasets']]
         rules = ['explicit_task_dataset_columns_after_input_marks']
@@ -761,7 +816,7 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         rules = ['complete_named_metric_header', dataset_group['basis']]
     if paths is None or len(cells) != len(paths):
         return _result('unknown', 'Complete header/row widths do not establish a unique table layout')
-    intervening = [] if dataset_group is not None else _body_layout(between, len(paths))
+    intervening = [] if dataset_group is not None or parameter_axis else _body_layout(between, len(paths))
     if marked_group:
         if not _marked_task_rows(between, marked_group):
             return _result('unknown', 'Selected task header is separated from its row by an incompatible panel')
@@ -779,8 +834,12 @@ def locate_table_value(reference, quote, header, *, page_text=None):
                 table_scope = scope
     if intervening is None:
         return _result('unknown', 'Header is incomplete or separated from the row by another table/prose')
-    index, selection_error = (_select_grouped(reference, paths) if dataset_group is not None
-                              else _select(selected_reference, paths, quote[start:start + first_cell]))
+    if parameter_axis:
+        index, selection_error = parameter_axis['index'], None
+    elif dataset_group is not None:
+        index, selection_error = _select_grouped(reference, paths)
+    else:
+        index, selection_error = _select(selected_reference, paths, quote[start:start + first_cell])
     if index is None:
         return _result('unknown', selection_error)
     selected = cells[index]
@@ -793,6 +852,8 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         evidence['basis'].append('explicit_leading_metadata_column')
     if marked_group:
         evidence['task_group'] = marked_group
+    if parameter_axis:
+        evidence['parameter_axis'] = parameter_axis
     if dataset_group is not None:
         evidence['dataset_group'] = dataset_group
     if table_scope is not None:

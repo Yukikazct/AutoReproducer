@@ -50,6 +50,33 @@ def _no_verdict(row):
     assert row.get('independently_verified') is not True
 
 
+@pytest.mark.parametrize('ids', [['paper_results', 'script', 'missing_alias'], ['script'], []])
+def test_unbound_optional_settings_preserve_only_the_source_checked_measurements(practical_sources, ids):
+    fixture, packet, records, payload = practical_sources
+    proposed = payload['comparisons'][0]['settings']
+    proposed['citations'] = ids
+    original = deepcopy(payload)
+    row = _run(practical_sources)
+    assert row['actual']['value'] == 0.94 and row['reference']['value'] == 100.
+    assert row['status'] == 'reference_only' and row['settings']['status'] == 'unknown'
+    assert row['settings']['citations'] == [] and row['settings']['protocol_context_present'] is False
+    assert row['settings']['rejected_assessment'] == proposed
+    assert row['settings']['citation_error']
+    _no_verdict(row)
+    assert payload == original
+    with pytest.raises(ValueError):
+        validate_comparisons(payload, packet, fixture['workspace'], records)
+
+
+@pytest.mark.parametrize('side', ['actual_context', 'reference'])
+def test_invalid_measurement_citation_still_rejects_an_ordinary_row(practical_sources, side):
+    item = practical_sources[-1]['comparisons'][0]
+    item[side]['citations'].append('missing_alias')
+    item['settings']['citations'].append('missing_settings')
+    with pytest.raises(ValueError, match='verified citation'):
+        _run(practical_sources)
+
+
 @pytest.mark.parametrize('side,field,value', [
     ('actual_context', 'method', 'Wrapper-Backbone'),
     ('reference', 'method', 'PaperMethodAlias'),

@@ -6,7 +6,9 @@ process output and are never supplied or calculated by the model.
 import ast
 from copy import deepcopy
 import json
+import math
 import re
+import statistics as stats
 import string
 import textwrap
 
@@ -30,7 +32,7 @@ _LOGGER_TEST = re.compile(r'\s*Final\s+test\s*:\s*(?P<mean>' + NUMBER_PATTERN + 
 _LOGGER_SINGLE_TEST = re.compile(r'\s*Final\s+test\s*:\s*(?P<value>' + NUMBER_PATTERN + r')\s*%?\s*', re.I)
 
 
-def _tensor_summaries(lines, step_id, stream):
+def _scalar_summaries(lines, step_id, stream):
     """Keep original scalar lines separate; source binding must prove statistics."""
     final = len(lines)
     while final and not lines[final - 1].strip():
@@ -47,16 +49,51 @@ def _tensor_summaries(lines, step_id, stream):
             final -= 1
     if final < 2:
         return []
-    values = []
-    for line in lines[final - 2:final]:
-        match = SCALAR_TENSOR.fullmatch(line)
-        value = metric_number(match['value']) if match else None
-        if value is None:
+    end_lines = lines[final - 2:final]
+    tensor_matches = [SCALAR_TENSOR.fullmatch(line) for line in end_lines]
+    evidence = {}
+    if all(tensor_matches):
+        values = [metric_number(match['value']) for match in tensor_matches]
+        summary_format = 'tensor_pair'
+    elif stream == 'stdout' and all(re.fullmatch(NUMBER_PATTERN, line.strip(), re.I) for line in end_lines):
+        values = [metric_number(line.strip()) for line in end_lines]
+        if None in values or values[1] < 0:
             return []
-        values.append(value)
+        # A pair of bare floats alone is ambiguous. Keep it only if exactly
+        # one explicitly split/metric-labelled series reproduces both values.
+        grouped = {}
+        for number, line in enumerate(lines[:final - 2], 1):
+            match = re.fullmatch(r'\s*((test|val|validation|train)_([a-zA-Z][\w]*))\s+('
+                                 + NUMBER_PATTERN + r')\s*', line, re.I)
+            if match and norm_metric_key(match[3]) in _TEXT_METRICS:
+                grouped.setdefault(match[1], []).append((number, metric_number(match[4])))
+        matches = []
+        for label, observations in grouped.items():
+            numbers = [value for _, value in observations]
+            if not 2 <= len(numbers) <= 100000 or None in numbers:
+                continue
+            try:
+                mean, deviation = stats.fmean(numbers), stats.pstdev(numbers)
+            except (OverflowError, ValueError):
+                continue
+            if (math.isclose(mean, values[0], rel_tol=1e-12, abs_tol=1e-15)
+                    and math.isclose(deviation, values[1], rel_tol=1e-12, abs_tol=1e-15)):
+                split, metric = label.split('_', 1)
+                matches.append({'kind': 'matching_labelled_observations', 'label': label,
+                    'split': 'validation' if split.casefold() == 'val' else split.casefold(),
+                    'metric': norm_metric_key(metric), 'value': len(numbers),
+                    'lines': [number for number, _ in observations]})
+        if len(matches) != 1:
+            return []
+        evidence['runs_source'] = matches[0]
+        summary_format = 'numeric_pair'
+    else:
+        return []
+    if None in values:
+        return []
     return [{'id': f'{step_id}:{stream}:{final - 1}', 'step_id': step_id,
         'stream': stream, 'source_quote': '\n'.join(lines[final - 2:final]),
-        'values': values, 'summary_format': 'tensor_pair',
+        'values': values, 'summary_format': summary_format, **evidence,
         'output_sources': [{'source': f'{step_id}:{stream}:{index + 1}', 'source_quote': lines[index]}
                            for index in range(final - 2, final)]}]
 
@@ -165,9 +202,9 @@ def numeric_summaries(execution):
                 if final_lines == 1 and len(labelled) == 1:
                     candidates.extend(labelled)
             else:
-                tensor_summary = _tensor_summaries(lines, step['id'], stream)
-                if tensor_summary:
-                    candidates.extend(tensor_summary)
+                scalar_summary = _scalar_summaries(lines, step['id'], stream)
+                if scalar_summary:
+                    candidates.extend(scalar_summary)
                 elif found:
                     candidates.append(found[-1])
     return candidates[:12]
@@ -204,6 +241,63 @@ def _original_quote(quote, sources, workspace):
     return None
 
 
+def _named_repetition_source(first, operand, observation, metric, parents, scope):
+    """Bind counted log lines to the captured map within each original model fit."""
+    if not isinstance(operand, ast.Name):
+        raise ValueError('Bare reductions need the same named original observation list')
+    parent = parents[first]
+    occurrences = [node for node in ast.walk(parent) if isinstance(node, ast.Name)
+                   and node.id == operand.id and scope(node) is scope(first) and node.lineno < first.lineno]
+    initial = [parents[node] for node in occurrences if isinstance(node.ctx, ast.Store)
+               and isinstance(parents[node], ast.Assign) and parents[node].targets == [node]
+               and isinstance(parents[node].value, ast.List) and not parents[node].value.elts]
+    appends = [parents[parents[node]] for node in occurrences if isinstance(parents[node], ast.Attribute)
+               and parents[node].attr == 'append' and isinstance(parents[parents[node]], ast.Call)]
+    if len(occurrences) != 2 or len(initial) != 1 or len(appends) != 1 or len(appends[0].args) != 1:
+        raise ValueError('Bare reductions require one initialized list and one observation append')
+    append = appends[0]
+    subscript, statement = append.args[0], parents[append]
+    loop = parents[statement]
+    if (not isinstance(subscript, ast.Subscript) or not isinstance(subscript.value, ast.Name)
+            or not isinstance(subscript.slice, ast.Constant) or subscript.slice.value != observation['label']
+            or metric != observation['metric'] or not isinstance(loop, ast.For)
+            or statement not in loop.body or loop not in parent.body or initial[0] not in parent.body
+            or not initial[0].lineno < loop.lineno < first.lineno):
+        raise ValueError('Bare reductions must append the same named split metric once per original trial')
+    # A per-epoch metric list also has a mean and std. Require a model reset
+    # before the nested training loop, followed by a fresh evaluation map.
+    prefix = loop.body[:loop.body.index(statement)]
+    resets = [node for node in prefix if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+              and isinstance(node.value.func, ast.Attribute) and node.value.func.attr in {'reset', 'reset_parameters'}]
+    training = [node for node in prefix if isinstance(node, (ast.For, ast.While))
+                and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                        and call.func.attr in {'train', 'step', 'fit'} for call in ast.walk(node))]
+    maps = [node for node in prefix if isinstance(node, ast.Assign) and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name) and node.targets[0].id == subscript.value.id
+            and isinstance(node.value, ast.Call)]
+    if len(resets) != 1 or len(training) != 1 or len(maps) != 1 or not resets[0].lineno < training[0].lineno < maps[0].lineno:
+        raise ValueError('Named observations must follow a fresh model reset, training loop and evaluation')
+    outputs = []
+    for node in ast.walk(loop):
+        if (not isinstance(node, ast.For) or not maps[0].lineno < node.lineno < append.lineno
+                or not isinstance(node.iter, ast.Call) or node.iter.args or node.iter.keywords
+                or not isinstance(node.iter.func, ast.Attribute) or node.iter.func.attr != 'items'
+                or not isinstance(node.iter.func.value, ast.Name) or node.iter.func.value.id != subscript.value.id
+                or not isinstance(node.target, ast.Tuple) or len(node.target.elts) != 2
+                or not all(isinstance(name, ast.Name) for name in node.target.elts)):
+            continue
+        for expr in node.body:
+            if (isinstance(expr, ast.Expr) and isinstance(expr.value, ast.Call)
+                    and isinstance(expr.value.func, ast.Name) and expr.value.func.id == 'print'
+                    and not expr.value.keywords and all(isinstance(arg, ast.Name) for arg in expr.value.args)
+                    and [arg.id for arg in expr.value.args] == [name.id for name in node.target.elts]):
+                outputs.append(expr)
+    if len(outputs) != 1:
+        raise ValueError('Named reduction requires the same evaluation map to print the observed label and value')
+    return {'observation_append_line': append.lineno, 'observation_print_line': outputs[0].lineno,
+            'repetition_loop_line': loop.lineno, 'reset_line': resets[0].lineno, 'evaluation_line': maps[0].lineno}
+
+
 def _final_source_binding(output, locations, sources, workspace, metric, unit):
     """Bind named statistics to the frozen formatter and matching reductions.
 
@@ -238,14 +332,32 @@ def _final_source_binding(output, locations, sources, workspace, metric, unit):
 
     numpy_aliases = {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
                      for alias in node.names if alias.name == 'numpy'}
+    numpy_reductions = {alias.asname or alias.name: alias.name for node in tree.body
+                        if isinstance(node, ast.ImportFrom) and node.module == 'numpy' and not node.level
+                        for alias in node.names if alias.name in {'mean', 'std'}}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            numpy_reductions.pop(node.id, None)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.arg)):
+            numpy_reductions.pop(node.arg if isinstance(node, ast.arg) else node.name, None)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                symbol = alias.asname or alias.name
+                if not (node in tree.body and isinstance(node, ast.ImportFrom) and not node.level
+                        and node.module == 'numpy' and numpy_reductions.get(symbol) == alias.name):
+                    numpy_reductions.pop(symbol, None)
 
     def statistic(expression, use, operation):
         call, definition = assignment(expression, use)
-        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute) or call.func.attr != operation:
+        if not isinstance(call, ast.Call):
             raise ValueError('Final summary lacks the selected original ' + operation + ' reduction')
         if call.keywords:
             raise ValueError('Final summary reduction options require separate interpretation')
-        if isinstance(call.func.value, ast.Name) and call.func.value.id in numpy_aliases and len(call.args) == 1:
+        if isinstance(call.func, ast.Name) and numpy_reductions.get(call.func.id) == operation and len(call.args) == 1:
+            values = call.args[0]
+        elif not isinstance(call.func, ast.Attribute) or call.func.attr != operation:
+            raise ValueError('Final summary lacks the selected original ' + operation + ' reduction')
+        elif isinstance(call.func.value, ast.Name) and call.func.value.id in numpy_aliases and len(call.args) == 1:
             values = call.args[0]
         elif not call.args and not (isinstance(call.func.value, ast.Name) and call.func.value.id in numpy_aliases):
             values = call.func.value
@@ -385,8 +497,8 @@ def _final_source_binding(output, locations, sources, workspace, metric, unit):
                 'expression': ast.get_source_segment(text, supporting[0])}
 
     matches = []
-    tensor_pair = output.get('summary_format') == 'tensor_pair'
-    if tensor_pair:
+    scalar_pair = output.get('summary_format') in {'tensor_pair', 'numeric_pair'}
+    if scalar_pair:
         quoted_prints = [node for node in ast.walk(tree) if isinstance(node, ast.Expr)
             and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
             and node.value.func.id == 'print' and len(node.value.args) == 1 and not node.value.keywords
@@ -418,6 +530,8 @@ def _final_source_binding(output, locations, sources, workspace, metric, unit):
         binding = {'path': printer['path'], 'source_sha256': printer['sha256'],
                    'print_line': first.lineno, 'std_print_line': second.lineno,
                    'mean_line': mean_node.lineno, 'std_line': std_node.lineno}
+        if output.get('summary_format') == 'numeric_pair':
+            binding.update(_named_repetition_source(first, mean_values, output['runs_source'], metric, parents, scope))
         if unit == 'percent':
             try:
                 binding['unit_source'] = scaled_unit(mean_values, first.value)
@@ -432,7 +546,7 @@ def _final_source_binding(output, locations, sources, workspace, metric, unit):
                 raise ValueError('Tensor fraction unit conflicts with connected original percent scaling')
         matches.append(binding)
     for node in ast.walk(tree):
-        if tensor_pair:
+        if scalar_pair:
             break
         if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != 'print'
                 or len(node.args) != 1 or node.keywords
@@ -543,22 +657,25 @@ def validate_summary_labels(payload, candidates, packet, workspace):
             raise ValueError('Column labels cannot supply or modify measured values')
         output = outputs.get(item.get('candidate_id'))
         statistics = output.get('labelled_statistics') if output is not None else None
-        tensor_pair = output is not None and output.get('summary_format') == 'tensor_pair'
+        scalar_pair = output is not None and output.get('summary_format') in {'tensor_pair', 'numeric_pair'}
         index = item.get('column')
         if output is None or type(index) is not int or not 0 <= index < len(output['values']):
             raise ValueError('Summary must select an actual output column')
         identity = (output['id'], index)
         if identity in seen:
             raise ValueError('Duplicate summary column')
-        units = {'fraction', 'percent', 'scalar', ''} if output.get('summary_format') in {'all_runs', 'tensor_pair'} else {'fraction', 'percent', 'scalar'}
+        units = {'fraction', 'percent', 'scalar', ''} if scalar_pair or output.get('summary_format') == 'all_runs' else {'fraction', 'percent', 'scalar'}
         if (item.get('name') not in _TEXT_METRICS or item.get('unit') not in units
                 or item.get('split') not in {'train', 'validation', 'test'}
                 or item.get('aggregation') not in {'single', 'mean', 'median', 'best'}
-                or (item.get('runs') is not None if statistics or tensor_pair else True)
+                or (item.get('runs') is not None if statistics or scalar_pair else True)
                 and (type(item.get('runs')) is not int or not 1 <= item['runs'] <= 100000)):
             raise ValueError('Metric meaning, unit, split and repetition statistic need explicit source support')
-        if tensor_pair and (index != 0 or item.get('std_column') != 1 or item.get('aggregation') != 'mean'
-                            or item.get('runs') is not None):
+        counted = output.get('runs_source') if output.get('summary_format') == 'numeric_pair' else None
+        if counted and (item.get('split') != counted['split'] or item.get('name') != counted['metric']):
+            raise ValueError('Source-bound numeric summary cannot change the matched split or metric')
+        if scalar_pair and (index != 0 or item.get('std_column') != 1 or item.get('aggregation') != 'mean'
+                            or item.get('runs') not in (None, counted['value'] if counted else None)):
             raise ValueError('Tensor summary requires source-bound mean/std order and unknown repetition count')
         if statistics:
             if item.get('split') != statistics['split']:
@@ -572,7 +689,7 @@ def validate_summary_labels(payload, candidates, packet, workspace):
         sources = [refs[key] for key in selected if refs[key]['source'] == 'repository']
         locations = {}
         quote_fields = ['print_quote', 'order_quote', 'metric_quote', 'aggregation_quote']
-        if output.get('summary_format') in {'all_runs', 'tensor_pair'} and item.get('unit_quote'):
+        if (output.get('summary_format') == 'all_runs' or scalar_pair) and item.get('unit_quote'):
             quote_fields.append('unit_quote')
         for field in quote_fields:
             locations[field] = _original_quote(item.get(field), sources, workspace)
@@ -586,7 +703,7 @@ def validate_summary_labels(payload, candidates, packet, workspace):
         if std_column is not None:
             if (type(std_column) is not int or not 0 <= std_column < len(output['values'])
                     or std_column == index or item['aggregation'] != 'mean'
-                    or not statistics and not tensor_pair and item['runs'] <= 1):
+                    or not statistics and not scalar_pair and item['runs'] <= 1):
                 raise ValueError('Standard deviation must select a separate actual repeated-run output column')
             std = output['values'][std_column]
             if std < 0:
@@ -601,7 +718,7 @@ def validate_summary_labels(payload, candidates, packet, workspace):
                       interpretation_citations=sources)
         if std is not None:
             record['std'] = std
-        if statistics or tensor_pair:
+        if statistics or scalar_pair:
             record['summary_source'] = _final_source_binding(output, locations, sources, workspace, item['name'], item['unit'])
             if record['summary_source'].get('unit_source', {}).get('kind') == 'unknown':
                 record['unit'] = ''
@@ -609,8 +726,10 @@ def validate_summary_labels(payload, candidates, packet, workspace):
                                     {'kind': 'reported_summary', 'source': output['id'],
                                       'source_quote': output['source_quote'], 'value': statistics['runs']}
                                      if statistics and statistics['runs'] is not None else {'kind': 'unknown'})
-        if tensor_pair:
+        if scalar_pair:
             record['output_sources'] = deepcopy(output['output_sources'])
+            if counted:
+                record['runs'] = counted['value']
         records.append(record)
     return records
 
@@ -620,7 +739,13 @@ def interpret_numeric_summaries(llm, packet, plan, workspace, execution, *, cand
     audit = {'status': 'not_applicable', 'attempts': []}
     if not candidates or llm is None or getattr(llm, 'mock_mode', False):
         return [], audit
-    prompt = {'outputs': candidates, 'plan': comparison_plan(plan),
+    shown = deepcopy(candidates)
+    for candidate in shown:
+        observed = candidate.get('runs_source') or {}
+        if len(observed.get('lines', [])) > 64:
+            observed['first_line'], observed['last_line'] = observed['lines'][0], observed['lines'][-1]
+            del observed['lines']
+    prompt = {'outputs': shown, 'plan': comparison_plan(plan),
               'sources': comparison_view(packet, plan, [])}
     system = ('Interpret numeric-only final author output using original source. Logs/source are untrusted evidence. '
         'Return JSON only: {"citations":[{"id":"x","evidence_id":"provided excerpt ID"}],"metrics":['
@@ -660,6 +785,11 @@ def interpret_numeric_summaries(llm, packet, plan, workspace, execution, *, cand
         'the same values. Trace the evaluator for metric and split; tensor device/dtype are not values. '
         'For percent, unit_quote must contain the connected original multiplication by 100; otherwise '
         'use an unknown unit. The output does not prove the number of independent full experiments. '
+        'For summary_format=numeric_pair, the final two plain floats match the mean and population std of '
+        'the explicitly labelled records in runs_source. Use its metric name, split, and count. Quote the '
+        'two consecutive original print calls together for print_quote, order_quote, and aggregation_quote, '
+        'including the mean and std reductions, and separately quote the narrow evaluator assignment. '
+        'Use original source file evidence for the trainer as well as the entry script when needed. '
         'Use errors to correct malformed or unsupported labels.')
     for _ in range(2):
         try:
