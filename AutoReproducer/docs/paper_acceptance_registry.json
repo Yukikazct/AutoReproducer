@@ -2273,6 +2273,31 @@
         }
       ],
       "retirement_reason": "The frozen strict trial rejected the selected Table 5 ablation. Ordinary execution of its original Texas command reached a PyG-generated signature error before its first update."
+    },
+    {
+      "id": "lwgcn",
+      "title": "Label-Wise Graph Convolutional Network for Heterophilic Graphs",
+      "aliases": [
+        "LW-GCN"
+      ],
+      "source_ids": [
+        "https://proceedings.mlr.press/v198/dai22b.html",
+        "https://openreview.net/forum?id=HRmby7yVVuF"
+      ],
+      "pdf_sha256": [
+        "008da3ca78844341fc29eaa656d39e3e32f2d283da4ece7862e8e6097108b684"
+      ],
+      "repository_url": "https://github.com/EnyanDai/LWGCN",
+      "repository_revision": "90dc18349f6d9fb7e1e8057edc2352491dafacfb",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 2 Texas ablation without model selection (train_DIS.sh)",
+          "evidence": "https://proceedings.mlr.press/v198/dai22b/dai22b.pdf"
+        }
+      ]
     }
   ]
 }
