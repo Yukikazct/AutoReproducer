@@ -2206,6 +2206,11 @@
           "date": "2026-12-02",
           "outcome": "ordinary_author_execution_failed_before_training_at_dependency_import",
           "evidence": "docs/evidence/hnn_browser_20261202.json"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "regression_completed_2001_optimizer_steps_with_two_verified_log_values_and_manual_table_comparison",
+          "evidence": "docs/evidence/hnn_browser_20261202.json"
         }
       ],
       "retirement_reason": "The original frozen browser trial exposed an isolated health check importing a distribution's display name instead of the Python module named in the author's traceback."
