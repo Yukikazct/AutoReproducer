@@ -2218,19 +2218,31 @@
     {
       "id": "higcn-flower-petals",
       "title": "Higher-Order Graph Convolutional Network with Flower-Petals Laplacians on Simplicial Complexes",
-      "aliases": ["HiGCN"],
-      "source_ids": ["arxiv:2309.12971"],
-      "pdf_sha256": ["56c15f8657d50a358c661ab993b201303dc4da80a543e459982ec7af1de20ed0"],
+      "aliases": [
+        "HiGCN"
+      ],
+      "source_ids": [
+        "arxiv:2309.12971"
+      ],
+      "pdf_sha256": [
+        "56c15f8657d50a358c661ab993b201303dc4da80a543e459982ec7af1de20ed0"
+      ],
       "repository_url": "https://github.com/Yiminghh/HiGCN",
       "repository_revision": "daa5e9fe0c1be752febf64d77934c6a887ef8476",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "evidence": "https://arxiv.org/pdf/2309.12971"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "author_completed_100_runs_strict_protocol_unavailable_and_comparison_response_incomplete",
+          "evidence": "docs/evidence/higcn_browser_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The frozen trial completed all author Cora runs. Strict planning could not bind the published configuration, and two incomplete JSON comparison responses led to a transport diagnostic."
     }
   ]
 }

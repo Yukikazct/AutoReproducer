@@ -6,14 +6,18 @@
 | --- | --- | --- |
 | #74 | 从固定作者源码解析 README 引用的 Python 启动器，保留工作目录、完整参数和设备开关语义。 | CGNN 的 PDF 和固定源码规划用一次模型请求还原 Cora 命令。全部参数与作者启动器一致，包括 400 个 epoch、积分时间 12.1 和随机种子 1。本项测到命令规划。 |
 | #27 | 上传后等待 PDF 提取完成。表格校验绑定原始行、列、分组和指标上下文。作者汇总值保留 stdout 引文。 | GMI 完成 21,950 次优化器更新。修复后的回放将测试准确率 82.742% 对应到表 2 的 82.7%。GCNmf 在 CiteSeer 完成 20 次测试，均值 69.545% 对应论文表 3 的 70.44%。论文用了五份缺失掩码，作者命令使用一份。 |
-| #30 | ChebNetII 使用作者仓库自带的 Cora 原始输入。在支持的训练循环上，从源码推导终止条件，核验每次模型选择。 | 一次严格网页回归完成十次训练、5,316 次更新。独立进程重载十个模型，每次评估全部 1,000 个测试节点，平均 82.44%，论文表 6 为 82.42%。收据记录了该次冻结源码与合入客户端的差异。 |
-| #34 | 为 DGL 原生引用数据集绑定实际读取的文件、已处理数据和公共掩码，按固定的外部来源核对。 | TGS 在 Cora 按原命令训练五个种子、完成 28,140 次更新。八个原始文件与独立下载的官方压缩包一致，140/500/1,000 个节点的掩码逐节点一致。此项为从 PDF 定位源码后的原生输入验收。 |
+| #30 | ChebNetII 使用作者仓库自带的 Cora 原始输入。在支持的训练循环上，从源码推导终止条件，核验每次模型选择。 | 严格网页历史回归和较新版本的固定计划重放都完成十次训练、5,316 次更新。独立进程重载十个模型，每次评估全部 1,000 个测试节点，平均 82.44%，论文表 6 为 82.42%。较新版本使用原计划，未再次委托模型发现和生成计划。 |
+| #34 | 为 DGL 原生引用数据集绑定实际读取的文件、已处理数据和公共掩码，按固定的外部来源核对。 | TGS 在 Cora 按原命令训练五个种子、完成 28,140 次更新。八个原始文件与独立下载的官方压缩包一致，140/500/1,000 个节点的掩码逐节点一致。同一对照器也核实了早先 CCA-SSG 后端实跑的原始文件和掩码。 |
 | #41 | 在发现仓库及固定预设路径实测依赖健康，把原始依赖诊断关联到对应软件包。隔离检查用作者源码的 Python 导入名验证实际模块，发行名推断仅接受安装元数据提供的大小写。支持的 PDF 实验可选择模型重载、指标重算及协议核验。 | ChebNetII 有单独重载、数值比较、网页、历史、Markdown 和 ZIP 的一致性证据。HomoGCL 的 `faiss==1.7.2` 未安装成功。HNN 初次网页运行定位到 `ImageIO` 发行名与 `imageio` 导入名造成的健康检查错误。 |
 | #78 | 接通预设的资源评估、预算调优和可配置评分。探针将硬件预算、实测步骤耗时和内存用于预测。在两个固定种子的留出确认完整后，报告会指出验证集候选在哪些种子上未达到增益门槛。 | Neural ODE 的 CPU 探针对完整运行预测 59.745–175.494 秒。实际 2,000 步用时 148.516 秒，峰值 RAM 272,900,096 字节，也在预测区间内。DLinear 在 ETTh1 上的 MSE 为 0.384144，论文为 0.375。 |
 
 Neural ODE 的另一轮 CLI 实跑在 900 秒调优预算内用了 582.531 秒，完成两个候选及双种子留出确认。验证集 MAE 最低的候选把学习率改为 `0.0003`。种子 2021 的留出 MAE 从 `0.414881` 降至 `0.324626`，种子 2022 从 `0.039279` 升至 `0.115385`。最终状态为 `tested_no_gain`，修订报告用该轮真实记录重放，明确指出种子 2022 未达到门槛。[预算调优收据](evidence/neural_ode_budget_acceptance_20261202.json)
 
-[运行与资源收据](evidence/priority_validation_20261202.json) · [ChebNetII 独立测量](evidence/issue30_browser_regression_20261202.json) · [ChebNetII 后续发行分支试验](evidence/issue30_chebnetii_release_trials_20261202.json) · [TGS 输入来源](evidence/tgs_dgl_input_acceptance_20261202.json) · [GMI 指标绑定](evidence/gmi_task_metric_replay_20261202.json) · [GCNmf 表 3 比较](evidence/gcnmf_browser_replay_20261202.json) · [Feature Propagation 的标准差与标准误](evidence/feature_propagation_replay_20261202.json) · [HNN 依赖健康](evidence/hnn_browser_20261202.json) · [SparseTSF 输入绑定](evidence/sparsetsf_browser_20261202.json)
+HNN 修复后在网页完成 2,001 次作者更新。归档重放提取训练损失 `0.036928` 和测试损失 `0.035915`。人工核对表 1 的 HNN 列和 `10³` 倍率后，参考值分别为 `0.037` 和 `0.036`。自动配对仍在双层列头处拒绝。SparseTSF 已按原作者读取路径恢复公开 ETTh1 文件并读出 7,825 / 2,785 / 2,785 个窗口。其 Windows 子进程在作者脚本中重复启动训练，任务在确认停滞后取消并释放环境。[HNN 回归](evidence/hnn_browser_20261202.json) · [SparseTSF 回归](evidence/sparsetsf_browser_20261202.json)
+
+HiGCN 的真实网页运行完成 100 次 Cora 测试和 20,359 次更新，作者均值为 88.8604%。表 2 的 2-HiGCN 为 89.23%，README 示例的参数无法和该行的调优设置绑定。网页的两次比较响应都在 JSON 字符串中结束。一次同输入的独立 API 诊断确证该请求也可能耗尽 8,192 个输出 token 而没有可见正文。历史报告、下载和环境释放均核对通过。[HiGCN 原始运行及诊断](evidence/higcn_browser_20261202.json)
+
+[运行与资源收据](evidence/priority_validation_20261202.json) · [ChebNetII 独立网页回归](evidence/issue30_browser_regression_20261202.json) · [ChebNetII 固定计划重跑](evidence/issue30_chebnetii_frozen_plan_execution_20261202.json) · [ChebNetII 后续发行分支试验](evidence/issue30_chebnetii_release_trials_20261202.json) · [TGS 输入来源](evidence/tgs_dgl_input_acceptance_20261202.json) · [CCA-SSG 归档复核](evidence/ccassg_archived_dgl_benchmark_20261202.json) · [GMI 指标绑定](evidence/gmi_task_metric_replay_20261202.json) · [GCNmf 表 3 比较](evidence/gcnmf_browser_replay_20261202.json) · [Feature Propagation 的标准差与标准误](evidence/feature_propagation_replay_20261202.json)
 
 ## 核验入口
 
