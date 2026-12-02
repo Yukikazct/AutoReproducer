@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-02",
+  "run_id": "repository_1d226bb4d6e64121b038d95e58d193f6",
+  "frozen_commit": "60ccf2488e2b83a046d5658cffa11174639945c2",
+  "report_replay_commit": "7ee9b37c00b5ddd093c2d27ff09956ca34c871a1",
+  "command": [
+    "python",
+    "scripts/reproduce_repository.py",
+    "--profile",
+    "neural_ode_spiral",
+    "--explore",
+    "--resource-probe",
+    "--resource-budget-seconds",
+    "900",
+    "--max-candidates",
+    "2"
+  ],
+  "exit_code": 0,
+  "state": "COMPLETED",
+  "official_baseline": {
+    "device": "cpu",
+    "spec_sha256": "1f601cc18b978369fb4571de7080899f301757b2783411b0e8a8765111d1805f",
+    "predicted_seconds": [
+      40.852,
+      119.534
+    ],
+    "steps": 2000,
+    "elapsed_s": 103.28099999999904,
+    "peak_ram_bytes": 272797696
+  },
+  "study": {
+    "status": "tested_no_gain",
+    "study_sha256": "52c42e29078485c11dd59d72d1f33b28ac10fae419725efbce47412c4977fdf2",
+    "budget_seconds": 900,
+    "budget_used_s": 582.530999999999,
+    "preparation_elapsed_outside_study_s": 504.2970000000005,
+    "estimated_seconds_per_run": [
+      36.377,
+      117.455
+    ],
+    "reservation_seconds": 259,
+    "baseline_validation": {
+      "mae": 0.3432119691875281,
+      "rmse": 0.42518822093559017
+    },
+    "candidates": [
+      {
+        "candidate": 1,
+        "parameter": "learning_rate",
+        "value": 0.003,
+        "run": "trials/candidate_1_2021",
+        "status": "completed",
+        "metrics": {
+          "mae": 0.47467228046202276,
+          "rmse": 0.5602617387547754
+        },
+        "elapsed_s": 119.5,
+        "error": ""
+      },
+      {
+        "candidate": 2,
+        "parameter": "learning_rate",
+        "value": 0.0003,
+        "run": "trials/candidate_2_2021",
+        "status": "completed",
+        "metrics": {
+          "mae": 0.2690935735352671,
+          "rmse": 0.34151326670356097
+        },
+        "elapsed_s": 97.84400000000096,
+        "error": ""
+      }
+    ],
+    "selected": {
+      "parameter": "learning_rate",
+      "value": 0.0003,
+      "status": "tested"
+    },
+    "holdout": [
+      {
+        "seed": 2021,
+        "metric": "mae",
+        "status": "completed",
+        "baseline": 0.4148808465181155,
+        "candidate": 0.3246260672591934,
+        "pass": true
+      },
+      {
+        "seed": 2022,
+        "metric": "mae",
+        "status": "completed",
+        "baseline": 0.03927932412558591,
+        "candidate": 0.11538476972724993,
+        "pass": false
+      }
+    ],
+    "scope": "Method adapter and two prespecified seeds. The completed confirmation covers neither new datasets nor other papers."
+  },
+  "report_replay": {
+    "generalization": {
+      "status": "holdout_evaluated",
+      "tested_settings": [],
+      "holdout_confirmation": {
+        "status": "threshold_not_met",
+        "seeds_below_threshold": [
+          2022
+        ],
+        "parameter": "learning_rate",
+        "value": 0.0003,
+        "metric": "mae",
+        "scope": "留出集，固定种子 2021 和 2022",
+        "evidence": "optimization.confirmation",
+        "study_sha256": "52c42e29078485c11dd59d72d1f33b28ac10fae419725efbce47412c4977fdf2"
+      }
+    },
+    "markdown_line": "- 验证集候选 learning\\_rate = 0.0003 的 mae 提升在种子 2022 的留出集上未达到预设门槛。",
+    "scope": "Report analysis replayed from the saved real run after the reporting change."
+  },
+  "cleanup": {
+    "status": "released",
+    "remaining": [],
+    "errors": []
+  },
+  "artifact_sha256": {
+    "result.json": "0a1b19bca3a6f37a76ffec1532fe6d6f17ddd91518bc10883d659cc7aa43fa7e",
+    "report.md": "e9d89eaef08706c7d94a869e1a18851a0410d947a4f717e127579171ca8336ec",
+    "resource_assessment.json": "f05921d9c188f20dc011d8d6f8e855c18b738a3d7fd9141f50722a0f16b7f97d",
+    "study_probe_assessment.json": "95169c0d6bd479bbbdc23e39e47c43ff1fa9822c00712f3969da2b1ce1b2f3b6",
+    "optimization.json": "c4bc75597c3e20902dfc1a7ad283c78041781621ddf618473eb0437493224aa6",
+    "optimization_spec.json": "fd639fa001eb1ab556dd3385bd3c35b5777ea023ede91a602e902cd37919dcfc",
+    "selection.json": "84cfa7495e99b3f05ccaf14a9b35bcd78cdcf2aa2a16ca1cf22f73f167516164",
+    "environment_cleanup.json": "f4dc2419196118223723db08153733565b467c458c5c866d26be4f7ed4905843"
+  }
+}
