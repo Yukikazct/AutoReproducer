@@ -386,7 +386,56 @@ def _annotate_named_summaries(records, tree, path, source_sha256):
             record['unit_source'] = dict(record['uncertainty_source'], kind='static_original_array_dataflow')
 
 
-def annotate_uncertainty(records, text, path, source_sha256):
+def _annotate_tensor_sd(records, tree, output_lines, path, source_sha256):
+    """Bind separately printed scalar mean and SD to the same original variable."""
+    from src.runtime_metrics import SCALAR_TENSOR
+
+    def reduction(statement, name):
+        call = statement.value if isinstance(statement, ast.Expr) else None
+        if (not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name)
+                or call.func.id != 'print' or len(call.args) != 2 or call.keywords):
+            return None
+        label, value = call.args
+        if (isinstance(label, ast.Constant) and isinstance(label.value, str)
+                and isinstance(value, ast.Call) and not value.args and not value.keywords
+                and isinstance(value.func, ast.Attribute) and value.func.attr == name
+                and isinstance(value.func.value, ast.Name)):
+            return label.value.strip(), value.func.value.id
+
+    for row in records:
+        if row.get('aggregation') != 'mean' or 'tensor(' not in row.get('source_quote', ''):
+            continue
+        index = int(row['source'].split(':')[-1])
+        if index >= len(output_lines):
+            continue
+        label, marker, mean = row['source_quote'].partition(':')
+        sd_label, sd_marker, sd = output_lines[index].partition(':')
+        if (not marker or not SCALAR_TENSOR.fullmatch(mean) or not sd_marker
+                or sd_label.strip().casefold() not in {'std', 'stdev', 'standard deviation'}):
+            continue
+        match = SCALAR_TENSOR.fullmatch(sd)
+        value = metric_number(match['value']) if match else None
+        if value is None or value < 0:
+            continue
+        labels = {label.strip() + ':', sd_label.strip() + ':'}
+        labelled_prints = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                           and isinstance(n.func, ast.Name) and n.func.id == 'print' and n.args
+                           and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)
+                           and n.args[0].value.strip() in labels]
+        if len(labelled_prints) != 2:
+            continue
+        citations = []
+        for first, second in zip(tree.body, tree.body[1:]):
+            a, b = reduction(first, 'mean'), reduction(second, 'std')
+            if a and b and a[0] == label.strip() + ':' and b[0] == sd_label.strip() + ':' and a[1] == b[1]:
+                citations.append({'path': path, 'sha256': source_sha256, 'mean_line': first.lineno,
+                                  'std_line': second.lineno})
+        if len(citations) == 1:
+            row.update(std=value, std_source={'source': f'stdout:{index + 1}',
+                       'source_quote': output_lines[index].strip(), **citations[0]})
+
+
+def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=()):
     """Keep observed values; CI half-widths must not masquerade as SD.
 
     Matching mean/std reductions on the same operand establish parenthesized
@@ -397,6 +446,8 @@ def annotate_uncertainty(records, text, path, source_sha256):
     """
     result = deepcopy(records)
     tree = ast.parse(text)
+    if output_lines:
+        _annotate_tensor_sd(result, tree, output_lines, path, source_sha256)
     nodes = list(_module_nodes(tree))
     aliases = {alias.asname or alias.name for node in nodes if isinstance(node, ast.Import)
                for alias in node.names if alias.name == 'seaborn'}

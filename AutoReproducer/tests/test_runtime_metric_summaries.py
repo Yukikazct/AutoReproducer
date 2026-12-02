@@ -1,5 +1,6 @@
 """Author summaries outrank individual trials and keep their own statistics."""
 import json
+import hashlib
 
 import pytest
 
@@ -11,6 +12,32 @@ DGC_OUTPUT = """Test accuracy: 0.8320, train time: 0.0572s
 Test accuracy: 0.8330, train time: 0.0572s
 Dataset: cora Test accuracy of 10 runs: mean 0.83280, std 0.00040
 """
+
+
+@pytest.mark.parametrize('sd_operand,expected', [('scores', 0.1864), ('losses', None)])
+def test_scalar_tensor_statistics_keep_original_log_and_source_bindings(tmp_path, sd_operand, expected):
+    raw = ("print('Average accuracy:', scores.mean())\n" + f"print('STD:', {sd_operand}.std())\n").encode()
+    (tmp_path / 'train.py').write_bytes(raw)
+    mean = "Average accuracy: tensor(82.7420, device='cuda:0')"
+    sd = "STD: tensor(0.1864, device='cuda:0')"
+    stdout = "\n".join(["tensor(99.0)", mean, sd])
+    execution = {'steps': [{'id': 'train', 'success': True, 'exit_code': 0, 'stdout': stdout}]}
+    plan = {'steps': [{'id': 'train', 'entrypoint': {'source_path': 'train.py'}}]}
+    rows, errors = collect_author_metrics(execution, workspace=tmp_path, plan=plan,
+                                          sources={'train.py': hashlib.sha256(raw).hexdigest()})
+    assert not errors and len(rows) == 1
+    row = rows[0]
+    assert (row['value'], row['aggregation'], row['source_quote']) == (82.742, 'mean', mean)
+    assert row['unit'] == row['split'] == '' and 'runs' not in row and row.get('std') == expected
+    if expected is not None:
+        assert row['std_source']['source'] == 'train:stdout:3' and row['std_source']['source_quote'] == sd
+
+
+@pytest.mark.parametrize('text', ["Average accuracy: tensor([0.85])", "Expected accuracy: tensor(0.85)",
+                                 "Average accuracy: tensor(0.85, other=1)", "STD: tensor(0.85)",
+                                 "Average accuracy: tensor(0.85) / tensor(1.0)"])
+def test_no_tensor_observation_from_vectors_plans_or_expressions(text):
+    assert parse_runtime_metrics(text) == ([], [])
 
 
 def test_named_averaged_summary_freezes_observation_without_guessing_unit_or_sd():

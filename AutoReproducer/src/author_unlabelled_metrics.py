@@ -13,7 +13,7 @@ import textwrap
 from src.author_failure_analysis import _analysis_feedback
 from src.author_comparison_context import comparison_plan, comparison_view
 from src.discovered_repository_plan import _citations, _json_response, _read_source
-from src.runtime_metrics import (METRICS_MARKER, NUMBER_PATTERN, _TEXT_METRICS, _LOGGER_ALL,
+from src.runtime_metrics import (METRICS_MARKER, NUMBER_PATTERN, SCALAR_TENSOR, _TEXT_METRICS, _LOGGER_ALL,
                                  _LOGGER_RUN, _printed_logger_context, _run_count, metric_number)
 from src.metric_keys import norm_metric_key
 
@@ -28,11 +28,6 @@ _LOGGER_TEST = re.compile(r'\s*Final\s+test\s*:\s*(?P<mean>' + NUMBER_PATTERN + 
     r'\s*(?P<percent>%)?\s*(?:±|\+/-|\\pm(?![A-Za-z]))\s*'
     r'(?P<std>' + NUMBER_PATTERN + r')\s*(?P<std_percent>%)?\s*', re.I)
 _LOGGER_SINGLE_TEST = re.compile(r'\s*Final\s+test\s*:\s*(?P<value>' + NUMBER_PATTERN + r')\s*%?\s*', re.I)
-_SCALAR_TENSOR = re.compile(
-    r"\s*tensor\(\s*(?P<value>" + NUMBER_PATTERN + r")\s*"
-    r"(?:,\s*(?:device=(?P<device_quote>['\"])(?:cpu|mps|(?:cuda|xpu)(?::\d+)?)(?P=device_quote)"
-    r"|dtype=torch\.(?:float16|float32|float64|bfloat16|int32|int64)"
-    r"|requires_grad=(?:True|False)|grad_fn=<[A-Za-z][A-Za-z0-9_]*>))*\s*\)\s*", re.I)
 
 
 def _tensor_summaries(lines, step_id, stream):
@@ -54,7 +49,7 @@ def _tensor_summaries(lines, step_id, stream):
         return []
     values = []
     for line in lines[final - 2:final]:
-        match = _SCALAR_TENSOR.fullmatch(line)
+        match = SCALAR_TENSOR.fullmatch(line)
         value = metric_number(match['value']) if match else None
         if value is None:
             return []

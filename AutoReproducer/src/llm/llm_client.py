@@ -234,7 +234,8 @@ class LLMClient:
                     and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
                     and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
                     and task in {"experiment_protocol", "discovered_repository_plan",
-                                 "discovered_repository_plan_review", "author_execution_plan", "repository_identity_review"}):
+                                 "discovered_repository_plan_review", "author_execution_plan", "repository_identity_review",
+                                 "author_claim_comparison"}):
                 self._planner_retry.identity = retry_identity
             return content
         except (KeyError, IndexError, TypeError):

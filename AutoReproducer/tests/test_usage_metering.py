@@ -69,6 +69,7 @@ class TestExtractTokenUsage:
 
 @pytest.mark.parametrize("url,task,reason,visible,reasoning,retry", [
     ("https://api.deepseek.com/v1", "experiment_protocol", "length", "", "yes", True),
+    ("https://api.deepseek.com", "author_claim_comparison", "length", "", "yes", True),
     ("https://api.deepseek.com", "discovered_repository_plan", "length", "  ", "yes", True),
     ("https://api.deepseek.com", "experiment_protocol", "length", '{"partial":', "yes", False),
     ("https://api.deepseek.com", "experiment_protocol", "stop", "", "yes", False),
