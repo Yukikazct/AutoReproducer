@@ -2105,12 +2105,62 @@
       ],
       "repository_url": "https://github.com/twitter-research/feature-propagation",
       "repository_revision": "af2733589eab4023fca67f7e71a3b46ddbbea8cd",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "evidence": "https://proceedings.mlr.press/v198/rossi22a/rossi22a.pdf"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "author_training_completed_mean_and_standard_error_compared_in_replay",
+          "evidence": "docs/evidence/feature_propagation_replay_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen browser run completed the five original seeds and exposed a missing binding between the printed uncertainty and the original NumPy reductions."
+    },
+    {
+      "id": "sparsetsf",
+      "title": "SparseTSF: Modeling Long-term Time Series Forecasting with 1k Parameters",
+      "aliases": [
+        "SparseTSF"
+      ],
+      "source_ids": [
+        "arxiv:2405.00946"
+      ],
+      "pdf_sha256": [
+        "8c5b74d79711da12c272391e7b39868f213cfda708fb81b51b8ed3332764926c"
+      ],
+      "repository_url": "https://github.com/lss-1138/SparseTSF",
+      "repository_revision": "956823c43739ffd95f89d0c2b3c73897a37a1c07",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2405.00946"
+        }
+      ]
+    },
+    {
+      "id": "graphmae",
+      "title": "GraphMAE: Self-Supervised Masked Graph Autoencoders",
+      "aliases": [],
+      "source_ids": [
+        "arxiv:2205.10803"
+      ],
+      "pdf_sha256": [
+        "f297cb1597b086de05b46699854e0665a7dc74bfc1f6559b868a8ae6ac3a6da2"
+      ],
+      "repository_url": "https://github.com/THUDM/GraphMAE",
+      "repository_revision": "b14f080c919257b495e3cb6474286d5252d6a635",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2205.10803"
         }
       ]
     }
