@@ -465,7 +465,7 @@ def collect_author_metrics(execution, *, workspace=None, plan=None, sources=None
                         if hashlib.sha256(raw).hexdigest() != sources[relative]:
                             raise ValueError('Metric context source differs from the frozen author source')
                         parsed = annotate_uncertainty(parsed, raw.decode('utf-8-sig'), relative, sources[relative],
-                                                      output_lines=step.get(stream, '').splitlines())
+                                                      output_lines=step.get(stream, '').splitlines(), step_id=step['id'])
                     except (OSError, ValueError, UnicodeError, SyntaxError) as exc:
                         failures.append('Original uncertainty context could not be verified: ' + str(exc))
             errors.extend(f"{step['id']}:{stream}: {error}" for error in failures)

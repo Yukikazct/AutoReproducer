@@ -529,7 +529,7 @@ def _annotate_tensor_sd(records, tree, output_lines, path, source_sha256):
                        'source_quote': output_lines[index].strip(), **citations[0]})
 
 
-def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=()):
+def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(), step_id=None):
     """Keep observed values; CI half-widths must not masquerade as SD.
 
     Matching mean/std reductions on the same operand establish parenthesized
@@ -546,6 +546,9 @@ def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=())
     aliases = {alias.asname or alias.name for node in nodes if isinstance(node, ast.Import)
                for alias in node.names if alias.name == 'seaborn'}
     numpy_aliases = _annotate_named_summaries(result, tree, path, source_sha256)
+    if output_lines and step_id:
+        from src.author_series_summary import bind_terminal_series
+        result = bind_terminal_series(result, tree, numpy_aliases, output_lines, path, source_sha256, step_id)
     _annotate_summary_std(result, tree, numpy_aliases, path, source_sha256)
     definitions = {}
     for node in nodes:
