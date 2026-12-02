@@ -40,6 +40,28 @@ def test_no_tensor_observation_from_vectors_plans_or_expressions(text):
     assert parse_runtime_metrics(text) == ([], [])
 
 
+def test_whitespace_final_metrics_preserve_splits_and_unlabelled_spread():
+    lines = ['step 200, train_loss 0.4, test_loss 0.5',
+             'Final train loss 3.6928e-02 +/- 1.9128e-03',
+             'Final test loss 3.5915e-02 +/- 1.8302e-03']
+    execution = {'steps': [{'id': 'spring', 'success': True, 'exit_code': 0, 'stdout': '\n'.join(lines)}]}
+    rows, errors = collect_author_metrics(execution)
+    assert not errors
+    assert [(r['split'], r['value'], r['reported_uncertainty'], r['source']) for r in rows] == [
+        ('train', .036928, .0019128, 'spring:stdout:2'), ('test', .035915, .0018302, 'spring:stdout:3')]
+    assert all(r['name'] == 'loss' and r['uncertainty_kind'] == 'unknown'
+               and 'std' not in r and r['unit'] == '' for r in rows)
+    assert [r['source_quote'] for r in rows] == lines[1:]
+
+
+@pytest.mark.parametrize('line', [
+    'Expected final test loss 5', 'Final test loss 5 from paper', 'Final test loss 4e',
+    'Final train loss 0.8 +/- 1%', 'Final test loss 5 +/- 1 or 2', 'Final test seed 4',
+])
+def test_final_whitespace_metric_requires_a_complete_observation(line):
+    assert parse_runtime_metrics(line) == ([], [])
+
+
 def test_named_averaged_summary_freezes_observation_without_guessing_unit_or_sd():
     line = r'Averaged test accuracy for 10 runs: 82.34 \pm 1.23'
     rows, errors = collect_author_metrics({'steps': [{'id': 'train', 'success': True, 'exit_code': 0,

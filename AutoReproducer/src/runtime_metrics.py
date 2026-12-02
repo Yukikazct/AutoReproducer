@@ -42,6 +42,10 @@ _NAMED_SUMMARY_RE = re.compile(
     r'\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])(?!\s*[:=])\s*(?P<percent>%)?', re.I)
 _BARE_UNCERTAINTY_RE = re.compile(
     r'(?:±|\+/?-|\\pm(?![A-Za-z]))\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])', re.I)
+_FINAL_SPACE_METRIC = re.compile(
+    r'\s*Final\s+(?P<split>train|test|validation)\s+(?P<name>' + _METRIC_LABEL + r')\s+'
+    r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
+    r'(?:\s*(?:±|\+/-)\s*(?P<spread>' + NUMBER_PATTERN + r')\s*(?P<spread_percent>%)?)?\s*', re.I)
 _NONOBSERVATION_RE = re.compile(r'\b(?:planned|expected|hypothetical|not|never)\b', re.I)
 _RUNS_RE = re.compile(r'(?<![\w.,+−–—-])(?:(?P<before>' + _RUN_COUNT + r')\s+'
     r'(?:(?:independent|random|repeated)\s+)?(?:runs|trials|seeds|repeats)|'
@@ -358,6 +362,19 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                 pending_summary = {'ambiguous': True}
             continue
         line_start = len(records)
+        final_metric = _FINAL_SPACE_METRIC.fullmatch(line)
+        if final_metric and norm_metric_key(final_metric['name']) in known_names:
+            split = final_metric['split'].lower()
+            record = {'name': norm_metric_key(final_metric['name']), 'value': metric_number(final_metric['value']),
+                      'split': split, 'stage': 'final' if split == 'test' else split,
+                      'unit': 'percent' if final_metric['percent'] else '',
+                      'source': f'stdout:{line_number}', 'source_quote': line.strip()}
+            if final_metric['spread'] is not None:
+                if final_metric['spread_percent'] and not final_metric['percent']:
+                    continue
+                record.update(reported_uncertainty=metric_number(final_metric['spread']), uncertainty_kind='unknown')
+            records.append(record)
+            continue
         context = _printed_logger_context(line)
         if context is not None:
             logger, current_run, all_runs, completed_runs = context, None, False, {}
