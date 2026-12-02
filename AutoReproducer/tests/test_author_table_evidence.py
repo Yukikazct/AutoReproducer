@@ -272,6 +272,7 @@ def extracted_table_case(*, between='', row='Signal 81.5 ±0.6 79.4 ±1.9', capt
 @pytest.mark.parametrize('between', [
     '#Nodes 1,234 5,678\n', '#Edges 26,752 198,493\n', '#Classes 5 7\n',
     'Baseline 50.0 1.0 40.0 2.0\n', '± ±\n', '+/- +/-\n',
+    'BASE181.9±0.4 71.2±0.5\nCCA-BASE184.0±0.4 73.1±0.3\n',
     '#Nodes 1,234 5,678\n#Classes 5 7\nBaseline 50.0 1.0 40.0 2.0\n± ±\n',
 ])
 def test_captioned_table_keeps_complete_selected_columns_across_uninterpreted_extraction_noise(between):
@@ -324,6 +325,14 @@ def test_captioned_noise_does_not_resolve_duplicate_caption_or_truncated_header(
     ref, row, header, page = extracted_table_case(between='Baseline 50 1 40 2\n± ±\n')
     assert locate_table_value(ref, row, header, page_text=page+'\n'+page.splitlines()[0])['status'] == 'unknown'
     assert locate_table_value(ref, row, 'Method Alpha', page_text=page)['status'] == 'unknown'
+
+
+@pytest.mark.parametrize('between', ['BASE181.9±0.4 71.2±0.5 32.1±0.3\n',
+                                     'BASE181.9±0.4 71.2±0.5 further description\n',
+                                     'BASE181.9±0.4 71.2\n'])
+def test_joined_neighbor_requires_the_complete_shape_of_a_statistical_row(between):
+    assert locate(extracted_table_case(between=between))['status'] == 'unknown'
+    assert locate(extracted_table_case(between='BASE181.9±0.4 71.2±0.5\n', caption=False))['status'] == 'unknown'
 
 
 def test_without_page_context_completeness_cannot_be_claimed():

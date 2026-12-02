@@ -588,6 +588,16 @@ def _body_layout(text, expected, *, extraction_noise=False):
               and all(not cell.get('missing') and cell.get('std') is None
                       and not cell.get('footnote') and 'parts' not in cell for cell in cells)):
             kind = 'uninterpreted_doubled_numeric_row'
+        elif expected > 1:
+            # Some PDF extractors join a method, superscript footnote and the
+            # first mean±SD without whitespace. Its first value is ambiguous.
+            # Only recognize the shape of this neighboring row, never its data.
+            glued = re.match(r'^\s*[A-Za-z][A-Za-z-]*\d+\.\d+\s*±\s*\d+(?:\.\d+)?(?=\s)', line)
+            if glued:
+                remaining, _ = _cells(line[glued.end():], allow_prefix=False)
+                if remaining and len(remaining) == expected - 1 and all(
+                        cell.get('std') is not None for cell in remaining):
+                    kind = 'uninterpreted_joined_method_and_cell'
         if kind is None:
             return None
         noise.append({'kind': kind, 'quote': line, 'span': [line_start, line_start + len(line)],
