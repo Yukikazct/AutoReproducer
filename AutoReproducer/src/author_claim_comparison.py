@@ -1207,6 +1207,9 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
             try:
                 response = llm.chat(prompt + _canonical(request_view) + feedback, system_prompt=system,
                                     temperature=0, task='author_claim_comparison')
+                transport = getattr(llm, 'last_comparison_transport', None)
+                if isinstance(transport, dict) and transport:
+                    current['transport'] = transport
                 stage = 'parse'
                 current.update(_response_evidence(response, credential))
                 payload = _json_response(response)
@@ -1271,6 +1274,10 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
                                              'column': detail.colno, 'position': detail.pos}
                 if stage == 'request' or not isinstance(exc, ValueError) or attempt:
                     raise
+                if stage == 'parse' and isinstance(exc.__cause__, json.JSONDecodeError):
+                    enable_retry = getattr(llm, 'enable_partial_comparison_retry', None)
+                    if callable(enable_retry) and enable_retry(exc.__cause__) is True:
+                        current['correction_transport'] = 'disable_thinking_after_truncated_json'
                 feedback = _correction_feedback(current, accepted, credential, records)
         comparisons = list(accepted.values())
         result.update(comparisons=comparisons, citations=list(citations.values()),

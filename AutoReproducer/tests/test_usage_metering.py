@@ -136,6 +136,63 @@ def test_retry_marker_uses_this_threads_provider_response(monkeypatch, review_fi
     assert not client.has_reasoning_cutoff_retry('experiment_protocol')
 
 
+@pytest.mark.parametrize('change', [
+    {'url': 'https://compatible.example'}, {'model': 'unknown'}, {'task': 'discovered_repository_plan'},
+    {'finish': 'stop'}, {'reasoning': 50}, {'reasoning': 100}, {'reasoning': 101}, {'reasoning': -1},
+    {'reasoning': None}, {'reasoning': '90'}, {'reasoning': True}, {'completion': 1000}, {'completion': '100'},
+    {'text': '{"items": [BROKEN]}'}, {'text': '{"reason":"bad\nline'}, {'text': '{"items":]'},
+    {'text': '["unfinished'}, {'text': 'model prose'}, {'text': '{"comparisons":[]} trailing'},
+])
+def test_partial_comparison_retry_requires_provider_usage_and_an_object_cut_off_at_eof(monkeypatch, change):
+    from src.llm import llm_client
+    cfg = {'url': 'https://api.deepseek.com', 'model': 'deepseek-flash', 'task': 'author_claim_comparison',
+           'finish': 'length', 'reasoning': 80, 'completion': 100, 'text': '{"reason":"unfinished', **change}
+    requests = []
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        return io.BytesIO(json.dumps({'choices': [{'finish_reason': cfg['finish'],
+            'message': {'content': cfg['text'], 'reasoning_content': 'private'}}], 'usage': {
+            'completion_tokens': cfg['completion'], 'completion_tokens_details': {'reasoning_tokens': cfg['reasoning']}}}).encode())
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = LLMClient(base_url=cfg['url'], model=cfg['model'], max_tokens=200)
+    text = client.chat('prompt', task=cfg['task'])
+    with pytest.raises(json.JSONDecodeError) as error:
+        json.loads(text)
+    assert not client.enable_partial_comparison_retry(error.value)
+    client.chat('next', task=cfg['task'])
+    assert len(requests) == 2 and all('thinking' not in request for request in requests)
+
+
+def test_partial_comparison_cutoff_never_arms_a_later_operation_automatically(monkeypatch):
+    from src.llm import llm_client
+    requests = []
+    truncated = '{"reason":"unfinished'
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        text = '{}' if requests[-1]['messages'][-1]['content'] == 'complete response' else truncated
+        return io.BytesIO(json.dumps({'choices': [{'finish_reason': 'length', 'message': {'content': text}}],
+            'usage': {'completion_tokens': 100, 'completion_tokens_details': {'reasoning_tokens': 80}}}).encode())
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash')
+    task = 'author_claim_comparison'
+    with pytest.raises(json.JSONDecodeError) as error:
+        json.loads(client.chat('first', task=task))
+    assert not client.has_reasoning_cutoff_retry(task)
+    client.chat('independent task', task='experiment_protocol')
+    assert not client.enable_partial_comparison_retry(error.value)
+    client.chat('complete response', task=task)
+    assert not client.enable_partial_comparison_retry(error.value)
+    client.chat('new comparison', task=task)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        assert not executor.submit(client.enable_partial_comparison_retry, error.value).result(timeout=5)
+    assert client.enable_partial_comparison_retry(error.value)
+    assert not client.enable_partial_comparison_retry(error.value)
+    client.chat('only existing correction', task=task)
+    assert not client.enable_partial_comparison_retry(error.value)
+    client.chat('next comparison', task=task)
+    assert [r.get('thinking') for r in requests] == [None, None, None, None, {'type': 'disabled'}, None]
+
+
 class TestLLMClientUsageHook:
     @staticmethod
     def _client():

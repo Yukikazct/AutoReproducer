@@ -1,6 +1,7 @@
 """Comparisons are evidence bound and never replace code completion checks."""
 from copy import deepcopy
 import hashlib
+import io
 import json
 from unittest.mock import Mock
 
@@ -795,6 +796,51 @@ def test_malformed_comparison_response_is_retained_and_corrected_with_current_fe
     assert 'BROKEN_CURRENT_RESPONSE' in feedback and 'line 1' in feedback
     assert 'valid JSON object' in feedback and len(feedback) <= 12000
     assert attempts[1]['status'] == 'validated' and attempts[1]['proposal'] == payload
+
+
+@pytest.mark.parametrize('partial', [
+    '{\n  "citations": [{"quote":"first line ends in an open string',
+    '{"comparisons":[{"settings":{"reason":"line with an escaped quote \\"',
+    '{"comparisons":[{"actual_id":',
+    None,
+])
+def test_measured_reasoning_cutoff_uses_existing_comparison_correction(sources, monkeypatch, partial):
+    from src.llm import llm_client
+    fixture, packet, _, good = sources
+    rejected_semantics = deepcopy(good)
+    rejected_semantics['comparisons'][0]['actual_id'] = 'absent_from_original_execution'
+    requests = []
+    usage = []
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        assert len(requests) <= 2
+        first = len(requests) == 1
+        first_content = partial if partial is not None else json.dumps(rejected_semantics)
+        message = {'content': first_content if first else json.dumps(good), 'reasoning_content': 'private provider text'}
+        return io.BytesIO(json.dumps({'choices': [{'message': message, 'finish_reason': 'length' if first else 'stop'}],
+            'usage': {'prompt_tokens': 20, 'completion_tokens': 100, 'total_tokens': 120,
+                      'completion_tokens_details': {'reasoning_tokens': 85 if first else 0}}}).encode())
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = llm_client.LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash',
+        api_key='test-credential-for-comparison', usage_hook=lambda **kw: usage.append(kw))
+    result = compare_author_claims(client, packet, fixture['proposal'], fixture['workspace'], actual_execution())
+    rejected, accepted = result['extraction_attempts']
+    assert client.get_call_count() == len(requests) == len(usage) == 2
+    if partial is None:
+        assert result['status'] == 'partial' and result['validation_errors']
+        assert rejected['status'] == 'validation_failed' and 'correction_transport' not in rejected
+        assert 'thinking' not in requests[1]
+    else:
+        assert result['status'] == 'compared' and accepted['status'] == 'validated'
+        assert rejected['correction_transport'] == 'disable_thinking_after_truncated_json'
+        assert requests[1]['thinking'] == {'type': 'disabled'}
+    assert rejected['transport'] == {'prompt_tokens': 20, 'completion_tokens': 100, 'total_tokens': 120,
+                                     'reasoning_tokens': 85, 'finish_reason': 'length'}
+    assert accepted['transport']['finish_reason'] == 'stop' and client.total_completion_tokens == 200
+    assert 'thinking' not in requests[0]
+    assert 'Correction feedback' in requests[1]['messages'][-1]['content']
+    assert not client.has_reasoning_cutoff_retry('author_claim_comparison')
+    assert 'private provider text' not in json.dumps(result) and client.api_key not in json.dumps(result)
 
 
 def test_each_malformed_response_has_its_own_attempt_and_finite_retry(sources):

@@ -16,6 +16,7 @@ LLM_BASE_URL   API 地址（含 /v1 前缀或网关根地址均可）：
 Mock 模式按 `task` 任务标识精确分发确定性响应，杜绝关键词误命中；
 `task` 缺省时回退到关键词匹配，兼容遗留调用点。
 """
+import hashlib
 import json
 import math
 import os
@@ -186,12 +187,38 @@ class LLMClient:
         return f"{base}/v1/chat/completions"
 
     def has_reasoning_cutoff_retry(self, task: str) -> bool:
-        """Whether the last response on this thread confirmed a recoverable empty cutoff for this task."""
+        """Whether this thread confirmed a recoverable provider cutoff for this task."""
         return getattr(self._planner_retry, "identity", None) == (self.base_url, self.model, task)
+
+    @property
+    def last_comparison_transport(self):
+        """Measured provider metadata for this thread's latest comparison request."""
+        return dict(getattr(self._planner_retry, "comparison_transport", {}))
+
+    def enable_partial_comparison_retry(self, error: json.JSONDecodeError) -> bool:
+        """Apply a proven cutoff to the comparison caller's existing JSON correction."""
+        identity = (self.base_url, self.model, "author_claim_comparison")
+        pending = getattr(self._planner_retry, "partial_comparison", None)
+        if pending is None or not isinstance(error, json.JSONDecodeError):
+            return False
+        self._planner_retry.partial_comparison = None
+        if pending != (identity, hashlib.sha256(error.doc.encode("utf-8", errors="surrogatepass")).digest()):
+            return False
+        # The standard decoder points at the opening quote of an unterminated
+        # string. For missing delimiters/values it points at the missing token.
+        if not (error.msg == "Unterminated string starting at" or
+                (error.pos == len(error.doc) and error.msg in {
+                    "Expecting value", "Expecting ',' delimiter", "Expecting ':' delimiter",
+                    "Expecting property name enclosed in double quotes"})):
+            return False
+        self._planner_retry.identity = identity
+        return True
 
     def _real_chat(self, prompt: str, system_prompt: str,
                    temperature: float, task: str = "") -> str:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
+        self._planner_retry.comparison_transport = {}
+        self._planner_retry.partial_comparison = None
         if not self.base_url:
             return ("[LLM API Error: 未配置 base_url——请传入 base_url 参数或"
                     "设置环境变量 LLM_BASE_URL]")
@@ -234,10 +261,28 @@ class LLMClient:
             self.last_finish_reason = finish_reason
             self._record_usage(result, time.monotonic() - t0)
             content = message["content"] or ""
-            if ("thinking" not in payload and not content.strip() and message.get("reasoning_content")
-                    and finish_reason == "length"
-                    and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
-                    and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
+            official_cutoff = ("thinking" not in payload and finish_reason == "length"
+                               and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
+                               and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"})
+            if task == "author_claim_comparison":
+                usage = result.get("usage")
+                usage = usage if isinstance(usage, dict) else {}
+                details = usage.get("completion_tokens_details")
+                reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+                completion = usage.get("completion_tokens")
+                measured = {name: usage[name] for name in ("prompt_tokens", "completion_tokens", "total_tokens")
+                            if type(usage.get(name)) is int and usage[name] >= 0}
+                if type(reasoning) is int and reasoning >= 0:
+                    measured["reasoning_tokens"] = reasoning
+                measured["finish_reason"] = finish_reason if finish_reason in {
+                    "stop", "length", "tool_calls", "content_filter", "function_call"} else "unknown"
+                self._planner_retry.comparison_transport = measured
+                if (official_cutoff and isinstance(content, str) and content.lstrip().startswith("{")
+                        and type(reasoning) is int and type(completion) is int
+                        and 0 < reasoning < completion <= self.max_tokens and 2 * reasoning > completion):
+                    self._planner_retry.partial_comparison = (
+                        retry_identity, hashlib.sha256(content.strip().encode("utf-8", errors="surrogatepass")).digest())
+            if (official_cutoff and not content.strip() and message.get("reasoning_content")
                     and task in {"experiment_protocol", "discovered_repository_plan",
                                  "discovered_repository_plan_review", "author_execution_plan", "repository_identity_review",
                                  "author_claim_comparison"}):
