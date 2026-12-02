@@ -2172,14 +2172,20 @@
       ],
       "repository_url": "https://github.com/THUDM/GraphMAE",
       "repository_revision": "b14f080c919257b495e3cb6474286d5252d6a635",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "evidence": "https://arxiv.org/pdf/2205.10803"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "completed_20_author_seeds_browser_comparison_missed_printed_summaries",
+          "evidence": "docs/evidence/graphmae_browser_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The original frozen browser trial exposed the two distinct author summaries missing from the report. Replaying its archived observations measures the repair."
     },
     {
       "id": "hamiltonian-neural-networks",

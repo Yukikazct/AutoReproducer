@@ -17,6 +17,10 @@ HNN 修复后在网页完成 2,001 次作者更新。归档重放提取训练损
 
 HiGCN 的真实网页运行完成 100 次 Cora 测试和 20,359 次更新，作者均值为 88.8604%。表 2 的 2-HiGCN 为 89.23%，README 示例的参数无法和该行的调优设置绑定。网页的两次比较响应都在 JSON 字符串中结束。一次同输入的独立 API 诊断确证该请求也可能耗尽 8,192 个输出 token 而没有可见正文。历史报告、下载和环境释放均核对通过。[HiGCN 原始运行及诊断](evidence/higcn_browser_20261202.json)
 
+LON-GNN 的真实网页运行选择表 5 的 Jacobi+OrthNorm / Texas。README 将正交与可学习两种消融明确指向不同脚本。严格规划误引了可学习消融的划分，作者后备路径仍准确启动正交消融原命令。原数据按作者代码得到每轮 85 / 37 / 61 个节点，论文写的是 60% / 20% / 20%。首次前向计算遇到 PyG 2.6.1 生成的 `propagate` 缺少参数，任务保留失败状态。已核对刷新历史和下载包。[LON-GNN 网页运行](evidence/lon_gnn_browser_20261202.json)
+
+GraphMAE 的 Cora 网页任务使用 20 个种子，完成 78,000 次优化器更新后正常结束。原网页将末轮测试值 84.00% 与表 1 的 84.2% 配对。历史页面、下载的 Markdown 和 ZIP 保留了这次选择。改进提取后，用原始 stdout 和冻结源码重放，可以分别还原最终权重的 83.97% ± 0.44 个百分点、按验证结果选权重的 83.86% ± 0.56 个百分点。逐种子的作者输出复算与两组汇总一致。在固定的 PDF 第 7 页按完整行和列复核，两项均对应表 1 的 Cora 首列 84.2% ± 0.4 个百分点。两项保留为参考比较，本次未执行独立模型重载。[GraphMAE 原网页与回放](evidence/graphmae_browser_20261202.json)
+
 [运行与资源收据](evidence/priority_validation_20261202.json) · [ChebNetII 独立网页回归](evidence/issue30_browser_regression_20261202.json) · [ChebNetII 固定计划重跑](evidence/issue30_chebnetii_frozen_plan_execution_20261202.json) · [ChebNetII 后续发行分支试验](evidence/issue30_chebnetii_release_trials_20261202.json) · [TGS 输入来源](evidence/tgs_dgl_input_acceptance_20261202.json) · [CCA-SSG 归档复核](evidence/ccassg_archived_dgl_benchmark_20261202.json) · [GMI 指标绑定](evidence/gmi_task_metric_replay_20261202.json) · [GCNmf 表 3 比较](evidence/gcnmf_browser_replay_20261202.json) · [Feature Propagation 的标准差与标准误](evidence/feature_propagation_replay_20261202.json)
 
 ## 核验入口
@@ -39,3 +43,11 @@ HiGCN 的真实网页运行完成 100 次 Cora 测试和 20,359 次更新，作�
 | 论文数值比较与清理 | 训练结束后绑定输出指标和论文原文或表格。协议差异或证据不足保留在结论中。生成报告后回收所属环境，历史恢复展示当时的运行与清理状态。 |
 
 [编排与路由](../src/orchestrator.py) · [PDF 路由](../src/pdf_input.py) · [作者执行与证据归档](../src/discovered_repository_reproduction.py) · [独立核验](../src/strict_validation.py) · [依赖和缓存](../src/agents/code_executor.py) · [生命周期](../src/environment_lifecycle.py) · [固定预设 CLI](../scripts/reproduce_repository.py)
+
+## 测试状态
+
+Windows / CPython 3.12.10 在干净 `2dc80a0` 检出运行了全部 298 个测试模块。测试分三次进程执行，共采集 7,894 个互不重复的用例，结果为 **7,694 通过、200 跳过、0 失败**。无分段采集也得到 7,894 个用例。采用分段是在前一版全量进程报告 Windows 原生访问异常后隔离进程，单独重跑的严格核验测试已通过。
+
+`ef4f318` 的推送工作流四个平台全绿。同源码的 PR 在 Windows / Python 3.11 本地编码模式下出现一次取消计费回归断言失败；该 job 的 UTF-8 测试及同提交推送的两种编码测试均通过。失败归档未保存 worker 的诊断，具体原因仍待确认。[推送四矩阵](https://github.com/Yukikazct/AutoReproducer/actions/runs/46855894172) · [PR 失败用例](https://github.com/Yukikazct/AutoReproducer/actions/runs/46855904499/job/143372252443)
+
+`2dc80a0` 的推送和 PR 六个 CI 工作流全部成功。在相同提交的干净检出，原生 DGL 输入与独立来源测试 76 项通过，依赖维护和缓存生命周期测试 45 项通过。随后针对 Windows 文件共享冲突的计费修复有 182 项通过、1 项跳过；作者运行汇总修复有 354 项通过、1 项跳过。这些定向测试组与全量统计存在重叠。[全量 CI](https://github.com/Yukikazct/AutoReproducer/actions/runs/46860877550) · [原生 CI](https://github.com/Yukikazct/AutoReproducer/actions/runs/46860877814) · [恢复与报告 CI](https://github.com/Yukikazct/AutoReproducer/actions/runs/46860877341)
