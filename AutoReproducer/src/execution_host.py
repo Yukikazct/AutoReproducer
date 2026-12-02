@@ -3,6 +3,7 @@ import ast
 from collections import Counter
 import csv
 import os
+import re
 import shutil
 import subprocess
 
@@ -164,17 +165,30 @@ def probe_host_capacity():
     if not executable:
         return result
     try:
-        query = subprocess.run([executable, '--query-gpu=index,uuid,name,memory.total,memory.free,driver_version',
-                                '--format=csv,noheader,nounits'], capture_output=True,
-                               encoding='utf-8', errors='replace', timeout=5, check=False)
-        if 'no devices were found' in (query.stdout + query.stderr).casefold():
-            return {**result, 'gpu_status': 'none'}
-        if query.returncode:
+        fields = 'index,uuid,name,memory.total,memory.free,driver_version'
+        # Some older drivers reject the entire query when compute_cap is unknown.
+        for suffix in (',compute_cap,clocks.max.sm', ''):
+            query = subprocess.run([executable, '--query-gpu=' + fields + suffix, '--format=csv,noheader,nounits'],
+                                   capture_output=True, encoding='utf-8', errors='replace', timeout=5, check=False)
+            if 'no devices were found' in (query.stdout + query.stderr).casefold():
+                return {**result, 'gpu_status': 'none'}
+            if not query.returncode:
+                break
+        else:
             return result
-        physical = [{'index': int(index), 'uuid': uuid.strip(), 'name': name.strip(),
-                     'total_bytes': int(total_mib) * 1024**2, 'free_bytes': int(free_mib) * 1024**2,
-                     'driver': driver.strip()} for index, uuid, name, total_mib, free_mib, driver in
-                    csv.reader(line for line in query.stdout.splitlines() if line.strip())]
+        physical = []
+        rows = csv.reader(line for line in query.stdout.splitlines() if line.strip())
+        for index, uuid, name, total_mib, free_mib, driver, *limits in rows:
+            gpu = {'index': int(index), 'uuid': uuid.strip(), 'name': name.strip(),
+                   'total_bytes': int(total_mib) * 1024**2, 'free_bytes': int(free_mib) * 1024**2,
+                   'driver': driver.strip()}
+            if len(limits) == 2:
+                capability, sm_mhz = (field.strip() for field in limits)
+                if re.fullmatch(r'[0-9]+\.[0-9]+', capability):
+                    gpu['cuda_compute_capability'] = capability
+                if sm_mhz.isascii() and sm_mhz.isdigit() and int(sm_mhz) > 0:
+                    gpu['max_sm_clock_mhz'] = int(sm_mhz)
+            physical.append(gpu)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return result
     if mask is not None:

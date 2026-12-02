@@ -24,8 +24,14 @@ def _resource_lines(assessment):
     host = assessment['host']
     probe = assessment['probe']
     recommendation = assessment['recommendation']
-    gpus = [f"{_text(gpu['name'])}（总量 {gpu['total_bytes'] / 1024**2:.0f} MiB，可用 {gpu['free_bytes'] / 1024**2:.0f} MiB）"
-            for gpu in host.get('gpus', [])]
+    gpus = []
+    for gpu in host.get('gpus', []):
+        details = [f"显存总量 {gpu['total_bytes'] / 1024**2:.0f} MiB，可用 {gpu['free_bytes'] / 1024**2:.0f} MiB"]
+        if gpu.get('cuda_compute_capability'):
+            details.append('CUDA 计算能力版本 ' + _text(gpu['cuda_compute_capability']))
+        if gpu.get('max_sm_clock_mhz'):
+            details.append(f"驱动报告的 SM 最高时钟 {gpu['max_sm_clock_mhz']} MHz")
+        gpus.append(f"{_text(gpu['name'])}（{'，'.join(details)}）")
     lines = ['## 资源评估', '',
              '- 设备要求 ' + _text(assessment.get('device')),
              '- 本机 CPU 逻辑核数 ' + _text(host.get('logical_cpus')) +
@@ -38,6 +44,11 @@ def _resource_lines(assessment):
              '- 峰值显存 ' + _range(estimate.get('peak_vram_bytes'), 1024**2, ' MiB') +
              '，峰值进程内存 ' + _range(estimate.get('peak_ram_bytes'), 1024**2, ' MiB'),
              '- ' + _text(recommendation.get('reason'))]
+    throughput = probe.get('update_throughput')
+    if throughput:
+        lines.append(f"- 本次短探针跳过首步后共 {throughput['observed_updates']} 步，平均 "
+                     f"{throughput['average_updates_per_second']:.3g} 步/秒，最快单步折合 "
+                     f"{throughput['fastest_updates_per_second']:.3g} 步/秒。")
     if assessment['method'] == 'calibrated':
         lines.append('- 耗时区间包含训练进程启动及收尾。显存按 PyTorch 分配器保留量计，内存按训练进程峰值计。')
     for field, label in (('minimum_vram_bytes', '显存'), ('minimum_ram_bytes', '内存')):

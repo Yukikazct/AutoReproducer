@@ -231,16 +231,20 @@ def apply_probe(result, observation):
     estimate = result['estimate']
     update = measurement['update_seconds']
     count = estimate['steps_per_run']
-    if len(update) < 3 or not count:
+    if len(update) < 3:
+        return
+    stable = sorted(update[1:])  # exclude the first update's one-off initialization
+    mean = sum(stable) / len(stable)  # retains recurring inline evaluation
+    result['probe'] = {**observation, 'update_throughput': {'observed_updates': len(stable),
+                       'average_updates_per_second': 1 / mean, 'fastest_updates_per_second': 1 / stable[0]}}
+    if not count:
         return
     remaining = estimate['repeat_count']
     cost = observation['elapsed_s'] - sum(measurement['update_seconds'])
     cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
-    stable = sorted(update[1:])  # exclude the first update's one-off initialization
     middle = stable[len(stable) // 2]
     tail = stable[math.floor((len(stable) - 1) * .85)]
     cost += max(0, update[0] - middle)
-    mean = sum(stable) / len(stable)  # retains recurring inline evaluation
     # Adaptive integration can use more function evaluations later in training.
     # Its early-step sample needs more headroom than fixed-shape tensor updates.
     upper = max(tail, mean) * (2.25 if result.get('profile_id') == 'neural_ode_spiral' else 1.5)
