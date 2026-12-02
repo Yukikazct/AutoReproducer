@@ -2151,6 +2151,11 @@
           "date": "2026-12-02",
           "outcome": "ordinary_author_training_failed_at_first_csv_read",
           "evidence": "docs/evidence/sparsetsf_browser_20261202.json"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_csv_verified_original_command_retried_windows_spawn_interrupted",
+          "evidence": "docs/evidence/sparsetsf_browser_20261202.json"
         }
       ],
       "retirement_reason": "The frozen browser trial exposed a missing connection between the paper-cited official dataset and the author's actual local CSV reader."

@@ -243,5 +243,151 @@
     "sha256": "f18de3ad269cef59bb07b5438d79bb3042d3be49bdeecf01c1cd6d29695ee066",
     "source_pdf_page": 5
   },
-  "acceptance": "Retired for product repair. No measured comparison or independent numerical acceptance."
+  "acceptance": "Retired for product repair. No measured comparison or independent numerical acceptance.",
+  "interrupted_before_regression": {
+    "tag": "sparse02",
+    "producer_git": "1871af3e28b93fabfea5f2a60b1289092bb4efae",
+    "observation": "The browser, supervising process and run worker exited during plan generation before any author or dependency install step. Its control record remained running without confirmed cleanup. Its isolated roots were retained and never reused."
+  },
+  "regression": {
+    "tag": "sparse03",
+    "producer_git": "1871af3e28b93fabfea5f2a60b1289092bb4efae",
+    "source_sha256": "e5c4593747138fbadb6f71ada8f86bff4db6ed114eebb016ace58e0ba28b4785",
+    "independent": false,
+    "entry": "Real Edge PDF upload, ordinary author execution, automatic source editing disabled. Application selected the 96-step forecast from the original script.",
+    "run_id": "repository_be2d0addfe0d42f08c0c043d4a93a009",
+    "selected_step": {
+      "id": "train_sparsetsf_etth1_h96",
+      "argv": [
+        "python",
+        "-u",
+        "run_longExp.py",
+        "--is_training",
+        "1",
+        "--root_path",
+        "./dataset/",
+        "--data_path",
+        "ETTh1.csv",
+        "--model_id",
+        "ETTh1_720_96",
+        "--model",
+        "SparseTSF",
+        "--data",
+        "ETTh1",
+        "--features",
+        "M",
+        "--seq_len",
+        "720",
+        "--pred_len",
+        "96",
+        "--period_len",
+        "24",
+        "--model_type",
+        "linear",
+        "--enc_in",
+        "7",
+        "--train_epochs",
+        "30",
+        "--patience",
+        "5",
+        "--itr",
+        "1",
+        "--batch_size",
+        "256",
+        "--learning_rate",
+        "0.02"
+      ],
+      "cwd": ".",
+      "paper_repetitions": 5,
+      "script_repetitions": 1
+    },
+    "retry_proof": {
+      "execution_ids": [
+        "d83b31762fb6417a89656c5131834ab4",
+        "1903ebe010674001a6e2a02397328c8f"
+      ],
+      "same_observer_command": true,
+      "observer_config_matches_frozen_author_argv": true,
+      "author_files_verified": 75,
+      "first_exception": "FileNotFoundError: [Errno 2] No such file or directory: './dataset/ETTh1.csv'",
+      "first_stderr_sha256": "6dd4008143cbab7e1373e70fa7e35ee1f9c531151aaa141242fc058f5ff93d84",
+      "retry_stderr_sha256": "4b8062848b9c941dd8cd423c074d7628fca88c7ae4e31f874b08afecf933971a",
+      "retry_stdout_sha256": "18c8885f9e524bdab4248cfdc45acf7f13a0cc472dd9aff131010e228e2d011d"
+    },
+    "registered_public_data": {
+      "action": "prepare_registered_author_data",
+      "name": "ETTh1",
+      "target": "dataset/ETTh1.csv",
+      "url": "https://raw.githubusercontent.com/zhouhaoyi/ETDataset/1d16c8f4f943005d613b5bc962e9eeb06058cf07/ETT-small/ETTh1.csv",
+      "revision": "1d16c8f4f943005d613b5bc962e9eeb06058cf07",
+      "bytes": 2589657,
+      "rows": 17420,
+      "sha256": "f18de3ad269cef59bb07b5438d79bb3042d3be49bdeecf01c1cd6d29695ee066",
+      "independently_verified": true,
+      "source_citation": {
+        "source": "pdf",
+        "page": 5,
+        "page_sha256": "b9289d9a66e9fd5bd466c2e6295dab35d79e732336c7c51c15eb01dd520df0c3",
+        "pdf_sha256": "8c5b74d79711da12c272391e7b39868f213cfda708fb81b51b8ed3332764926c",
+        "provider": "https://github.com/zhouhaoyi/ETDataset",
+        "quote": "ore, we\nconduct ablation studies and analysis to further reveal the\neffectiveness of the Sparse technique.\n4.1. Experimental Setup\nDatasets We conducted experiments on four mainstream\nLTSF datasets that exhibit daily periodicity. These datasets\ninclude ETTh1&ETTh21, Electricity2, and Traffic3. The\n1https://github.com/zhouhaoyi/ETDataset"
+      },
+      "author_reader": {
+        "path": "data_provider/data_loader.py",
+        "line": 45,
+        "sha256": "b68caa9ab7086e201c5b262bc2105b88ad8738e9ce9a9d7010c19e6952d2ad72"
+      },
+      "author_command": {
+        "path": "scripts/SparseTSF/linear/etth1.sh",
+        "sha256": "ab9a34a992190b8d6dc62c3b5d3547d7a39a39194fd8213b95db3e40f4158195"
+      }
+    },
+    "author_output": {
+      "train_windows": 7825,
+      "validation_windows": 2785,
+      "test_windows": 2785,
+      "worker_count": 10,
+      "exception": "RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase.",
+      "source": "run_longExp.py:130 starts training at module scope; torch DataLoader child startup re-enters it under Windows spawn.",
+      "metric_values": [],
+      "checkpoints": [],
+      "comparison": "Unavailable; the training did not complete an epoch."
+    },
+    "lifecycle": {
+      "state": "ERROR",
+      "run_status": "interrupted",
+      "cancellation_source": "agent",
+      "reason": "After the spawn error the unbounded parent had no remaining DataLoader worker, checkpoint or new output for more than seven minutes. The validation agent requested normal supervised cancellation.",
+      "pipeline_worker": "interrupted",
+      "process_cleanup_confirmed": true,
+      "environment_status": "released",
+      "remaining": [],
+      "errors": [],
+      "browser_exit": 1,
+      "browser_acceptance_passed": false,
+      "browser_cleanup_and_artifact_checks": {
+        "cleanup_released": true,
+        "cleanup_has_no_errors": true,
+        "cleanup_has_no_remaining": true,
+        "training_python_released": true,
+        "docker_released": true,
+        "runtime_downloads_released": true,
+        "dependency_files_removed": true,
+        "training_environments_removed": true,
+        "final_report_retained": false,
+        "report_result_archive_retained": false,
+        "run_report_retained": false,
+        "run_result_retained": true,
+        "cleanup_receipt_retained": true,
+        "source_workspace_retained": true,
+        "application_python_retained": true,
+        "cleanup_receipt_matches": true,
+        "run_result_cleanup_matches": true,
+        "report_result_archive_cleanup_matches": false
+      },
+      "run_result_sha256": "85ef65d00de3f71ea5d6eec3ace67f62cb19588f28cac894ff119c8c34d5b2b7",
+      "progress_sha256": "ad926c95390d1a9522962c9f89808d43bd0a6c971d3e0f125e40766dddf8c39b"
+    },
+    "linux_availability": "The only registered WSL distribution was the internal docker-desktop distribution. Its desktop-linux Docker API was unavailable; the discovered-repository product requests local controlled process execution."
+  }
 }
