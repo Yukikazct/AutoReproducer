@@ -96,6 +96,33 @@ def test_paired_effect_uses_both_actual_holdout_seeds():
     assert paired_factor_effect(altered) is None
 
 
+@pytest.mark.parametrize(('passes', 'status', 'expected', 'seeds', 'report_text'), [
+    ((True, True), 'validated_gain', 'threshold_met', [], '均达到预设门槛'),
+    ((True, False), 'tested_no_gain', 'threshold_not_met', [2022], '种子 2022 的留出集上未达到预设门槛'),
+])
+def test_generalization_reports_only_completed_paired_holdout(passes, status, expected, seeds, report_text):
+    from src.assessment_report import assessment_lines
+
+    data = _data()
+    data['optimization'] = {'study_sha256': 'frozen-study', 'status': status,
+                            'selected_candidate': {'parameter': 'learning_rate', 'value': .003},
+                            'confirmation': [{'status': 'completed', 'seed': seed, 'metric': 'mae', 'pass': passed,
+                                              'baseline': .8, 'candidate': .7 if passed else .9}
+                                             for seed, passed in zip((2021, 2022), passes)]}
+    analysis = build_analysis(data, COMPLETED)
+    assert analysis['generalization']['status'] == 'holdout_evaluated'
+    holdout = analysis['generalization']['holdout_confirmation']
+    assert (holdout['status'], holdout['seeds_below_threshold']) == (expected, seeds)
+    assert holdout['evidence'] == 'optimization.confirmation'
+    report = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert report_text in report and '跨数据集泛化性待评估' in report
+
+    data['optimization']['confirmation'][1]['metric'] = 'rmse'
+    assert build_analysis(data, COMPLETED)['generalization']['status'] == 'not_evaluated'
+    data['optimization']['confirmation'][1].update(metric='mae', status='interrupted')
+    assert build_analysis(data, COMPLETED)['generalization']['status'] == 'not_evaluated'
+
+
 def test_resource_shortlist_does_not_require_legacy_model_suggestions(tmp_path):
     from src.agents.report_generator import ReportGeneratorAgent
 

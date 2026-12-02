@@ -258,10 +258,30 @@ def paired_factor_effect(optimization):
     if any(row.get('status') != 'completed' or not _finite(row.get('baseline')) or not _finite(row.get('candidate'))
            for row in trials):
         return None
-    return {'parameter': selected['parameter'], 'value': selected.get('value'), 'metric': trials[0].get('metric'),
+    metric = trials[0].get('metric')
+    if not isinstance(metric, str) or not metric or trials[1].get('metric') != metric:
+        return None
+    return {'parameter': selected['parameter'], 'value': selected.get('value'), 'metric': metric,
             'scope': '留出集，固定种子 2021 和 2022', 'status': optimization.get('status'),
             'evidence': 'optimization.confirmation', 'study_sha256': optimization['study_sha256'],
             'pairs': [{**row, 'difference': row['candidate'] - row['baseline']} for row in trials]}
+
+
+def _generalization(metrics, effect):
+    result = {'status': 'not_evaluated', 'tested_settings': sorted({
+        row['dataset'] for row in metrics if isinstance(row['dataset'], str)})}
+    if not effect or any(type(pair.get('pass')) is not bool for pair in effect['pairs']):
+        return result
+    seeds_below_threshold = sorted(pair['seed'] for pair in effect['pairs'] if not pair['pass'])
+    if effect['status'] != ('tested_no_gain' if seeds_below_threshold else 'validated_gain'):
+        return result
+    result['status'] = 'holdout_evaluated'
+    result['holdout_confirmation'] = {
+        'status': 'threshold_not_met' if seeds_below_threshold else 'threshold_met',
+        'seeds_below_threshold': seeds_below_threshold,
+        **{key: effect[key] for key in ('parameter', 'value', 'metric', 'scope', 'evidence', 'study_sha256')},
+    }
+    return result
 
 
 def build_analysis(data, conclusion):
@@ -303,8 +323,7 @@ def build_analysis(data, conclusion):
     return {'version': 1, 'config': deepcopy(config), 'metrics': metrics,
             'citations': {row['id']: {key: row[key] for key in ('page', 'path') if key in row}
                           for row in _rows(comparison.get('citations')) if isinstance(row.get('id'), str)},
-            'factor_effects': [effect] if effect else [], 'generalization': {'status': 'not_evaluated', 'tested_settings': sorted({
-                row['dataset'] for row in metrics if isinstance(row['dataset'], str)})},
+            'factor_effects': [effect] if effect else [], 'generalization': _generalization(metrics, effect if eligible else None),
             'score': _score({'environment': environment,
                              'metrics': [{'label': row['metric'], 'score': row['score'], 'evidence': row['evidence']}
                                          for row in metrics],

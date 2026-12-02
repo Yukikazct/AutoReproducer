@@ -94,8 +94,20 @@ def _analysis_lines(analysis):
             lines.append(f"  - {FACTORS[factor['field']]} · {status_labels[factor['status']]}。"
                          f"论文 {_value(factor['paper'], analysis['citations'])} / "
                          f"本次 {_value(factor['actual'], analysis['citations'])}")
-    tested = analysis['generalization']['tested_settings']
-    lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
+    generalization = analysis['generalization']
+    holdout = generalization.get('holdout_confirmation')
+    tested = generalization['tested_settings']
+    if holdout:
+        candidate = f"{_text(holdout['parameter'])} = {_text(holdout['value'])}"
+        metric = _text(holdout['metric'])
+        if holdout['status'] == 'threshold_met':
+            lines.append(f'- 验证集候选 {candidate} 的 {metric} 提升在两个固定种子的留出集上均达到预设门槛。')
+        else:
+            seeds = '、'.join(map(str, holdout['seeds_below_threshold']))
+            lines.append(f'- 验证集候选 {candidate} 的 {metric} 提升在种子 {seeds} 的留出集上未达到预设门槛。')
+        lines.append('- 跨数据集泛化性待评估。')
+    else:
+        lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
     score = analysis['score']
     value = f"{score['value']:g}" if score['value'] is not None else _range(score['range'])
     lines += ['', '## 可复现性评分', '', f"- {value} / 100，证据覆盖率 {score['coverage']:g}%",
