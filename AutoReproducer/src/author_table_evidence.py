@@ -126,6 +126,48 @@ def _header_levels(header):
     return levels
 
 
+_INPUT_MARKS = re.compile(r'(?:[✓✔✗✘][ \t]+)+')
+
+
+def _marked_task_header(header):
+    """Read an explicit input-availability block before a task's dataset columns."""
+    lines = header.strip().splitlines()
+    if len(lines) != 2:
+        return None
+    heading = re.fullmatch(r'(?:algorithms?|methods?|models?)\s*training\s+(?:data|inputs?)\s+'
+                           r'([\w-]+\s+tasks?)', lines[0].strip(), re.I)
+    if not heading:
+        return None
+    columns = lines[1].split()
+    count = 0
+    while count < len(columns) and re.fullmatch('[A-Z]', columns[count]):
+        count += 1
+    flags, datasets = columns[:count], columns[count:]
+    if (not flags or not datasets or len(columns) > _MAX_COLUMNS
+            or len(set(flags)) != len(flags) or len(set(map(_label, datasets))) != len(datasets)
+            or any(not re.fullmatch(r'[\w][\w.-]*', name) for name in datasets)):
+        return None
+    return {'name': heading[1], 'input_columns': flags, 'datasets': datasets}
+
+
+def _marked_task_rows(text, group):
+    """Only accept complete result rows; a second panel or prose terminates this scope."""
+    if len(text) > 80000 or len(text.splitlines()) > 100:
+        return False
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        marks = _INPUT_MARKS.search(line)
+        if (not marks or marks.start() == 0 or not line[marks.start() - 1].isspace()
+                or not re.fullmatch(r'[\w (][\w .()+/-]*', line[:marks.start()].strip())
+                or len(marks[0].split()) > len(group['input_columns'])):
+            return False
+        cells, _ = _cells(line[marks.end():], allow_prefix=False)
+        if cells is None or len(cells) != len(group['datasets']):
+            return False
+    return True
+
+
 def _paths(levels):
     paths = [[label] for label in levels[0]]
     rules = ['original_header_order']
@@ -693,6 +735,14 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         start, metadata_location = _metadata_method_tail(selected_reference.get('method'), quote, metadata)
     if start is None:
         return _result('rejected', 'Quoted method row does not match the requested method variant')
+    marked_group = _marked_task_header(header) if not transposed else None
+    if marked_group:
+        while start < len(quote) and quote[start].isspace():
+            start += 1
+        marks = _INPUT_MARKS.match(quote, start)
+        if not marks or len(marks[0].split()) > len(marked_group['input_columns']):
+            return _result('unknown', 'Expected the declared training input marks before the result cells')
+        start = marks.end()
     cells, first_cell = _cells(quote[start:])
     if cells is None:
         return _result('unknown', 'The complete result row contains unsupported or unparsed cells')
@@ -703,12 +753,19 @@ def locate_table_value(reference, quote, header, *, page_text=None):
             part['span'] = [x + start for x in part['span']]
     levels = _header_levels(header)
     paths, rules = _paths(levels) if levels else (None, None)
+    if marked_group:
+        paths = [[dataset] for dataset in marked_group['datasets']]
+        rules = ['explicit_task_dataset_columns_after_input_marks']
     if dataset_group is not None:
         paths = [[dataset_group['quote'], label] for label in grouped_labels]
         rules = ['complete_named_metric_header', dataset_group['basis']]
     if paths is None or len(cells) != len(paths):
         return _result('unknown', 'Complete header/row widths do not establish a unique table layout')
     intervening = [] if dataset_group is not None else _body_layout(between, len(paths))
+    if marked_group:
+        if not _marked_task_rows(between, marked_group):
+            return _result('unknown', 'Selected task header is separated from its row by an incompatible panel')
+        intervening = []
     if intervening is None and metadata_location is not None:
         intervening = _metadata_body_layout(between, len(paths))
     if intervening is None and all(cell.get('std') is not None and 'parts' not in cell for cell in cells):
@@ -734,6 +791,8 @@ def locate_table_value(reference, quote, header, *, page_text=None):
     if metadata_location is not None:
         evidence['leading_metadata'] = metadata_location
         evidence['basis'].append('explicit_leading_metadata_column')
+    if marked_group:
+        evidence['task_group'] = marked_group
     if dataset_group is not None:
         evidence['dataset_group'] = dataset_group
     if table_scope is not None:

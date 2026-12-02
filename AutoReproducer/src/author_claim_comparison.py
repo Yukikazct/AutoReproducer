@@ -24,9 +24,9 @@ from src.runtime_metrics import NUMBER_PATTERN, comparable_values, metric_number
 TOLERANCE = 0.05
 _AGGREGATIONS = {'single', 'mean', 'median', 'best', 'unknown'}
 _METRIC_NAMES = re.compile(r'(?<![\w])(?:'
-    r'(?:macro|micro|weighted)[_\s-]?f1(?:[_\s-]?score)?|'
+    r'(?:macro|micro|weighted)[_\s-]?(?:averaged?[_\s-]+)?f1(?:[_\s-]?scores?)?|'
     r'f1(?:[_\s-]?score)?(?:[_\s-](?:macro|micro|weighted))?|'
-    r'roc[_\s-]?auc|auc|accuracy|precision|recall|mse|rmse|mae)(?![\w])', re.I)
+    r'roc[_\s-]?auc|auc|accura(?:cy|cies)|precision|recall|mse|rmse|mae)(?![\w])', re.I)
 _RESPONSE_EXCERPT_LIMIT = 6000
 _FEEDBACK_LIMIT = 12000
 _PROPOSAL_LIMIT = 24000
@@ -319,7 +319,26 @@ def _check_context_quotations(reference, actual, pdf_refs, repo_refs):
 
 
 def _metric_order(text):
-    return [norm_metric_key(m.group()) for m in _METRIC_NAMES.finditer(text)]
+    names = []
+    for match in _METRIC_NAMES.finditer(text):
+        label = match.group().casefold().replace('accuracies', 'accuracy').replace('scores', 'score')
+        names.append(norm_metric_key(re.sub(r'[_\s-]averaged?[_\s-]+', ' ', label)))
+    return names
+
+
+def _task_caption_metric(caption, task_group):
+    """Bind each metric to its own explicit task clause in the table caption."""
+    mapping = {}
+    for clause in re.split(r'\s+(?:and|whereas|while)\s+|;', caption, flags=re.I):
+        names = _metric_order(clause)
+        group = re.search(r'\b(?:on|for|in)\s+(?:the\s+)?([\w-]+\s+tasks?)\s*[.]?\s*$', clause, re.I)
+        if len(names) != 1 or not group:
+            return None
+        label = ' '.join(group[1].casefold().split())
+        if label in mapping:
+            return None
+        mapping[label] = names[0]
+    return mapping.get(' '.join(task_group.casefold().split()))
 
 
 def _selected_paper_metric(reference, refs, pages):
@@ -383,6 +402,20 @@ def _selected_paper_metric(reference, refs, pages):
         selected = result(header, _metric_order(header))
         if selected:
             return selected
+    # A two-panel caption can define a different metric for each task. Inspect
+    # the full original sentence even if the model only quoted its first clause.
+    if preceding and preceding[-1].group().lstrip().lower().startswith('table'):
+        sentence = re.match(r'(?is)\s*Table\s+\d+[a-z]?\s*[:.]\s+([^.!?]{1,1200}[.])(?=\s|$)',
+                            text[scope_start:start])
+        if (sentence and column.get('metric_index') is None and len(set(_metric_order(sentence[1]))) > 1
+                and re.search(r'\btasks?\b', sentence[1], re.I)):
+            group = column.get('task_group') or {}
+            name = _task_caption_metric(sentence[1], group.get('name', '')) if column.get('status') == 'verified' else None
+            if name:
+                return result(sentence[0], [name])
+            return {'status': 'unknown', 'page': page, 'quote': sentence[0],
+                    'requires_metric_binding': True,
+                    'reason': 'The caption reports different task metrics without a verified association to this cell'}
     caption = local(reference.get('metric_quote'))
     if caption:
         names = _metric_order(caption)
@@ -664,6 +697,11 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             if needs_grouped_method and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
                 raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
+        if reference['metric_evidence'].get('requires_metric_binding'):
+            if not allow_reference_only:
+                raise ValueError('Different task metrics require an explicit binding to the selected table cell')
+            metric_compatible = False
+            context_notes.append('论文表中的不同任务使用不同指标，所选单元格尚未绑定到其中一项')
         if reference['metric_evidence']['status'] == 'contradicted':
             if not allow_reference_only:
                 raise ValueError('Reference metric evidence contradicts the selected paper table metric')
@@ -674,7 +712,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             reference['name'] = reference['metric_evidence']['value']
             reference['name_correction'] = 'Recovered metric from the explicit selected table context; never copied from the actual metric'
             metric_compatible = reference['name'] == record['name']
-        if not metric_compatible:
+        if not metric_compatible and reference['name'] != record['name']:
             context_notes.append(f"指标语义不一致：论文 {reference['name']} / 实际 {record['name']}；保留原值，不计算差值")
         if reference['name'] in {'f1_score', 'f1_macro', 'f1_micro', 'f1_weighted'}:
             evidence = metric_quote if metric_quote is not None else '\n'.join(ref['quote'] for ref in pdf_refs)

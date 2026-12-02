@@ -1,0 +1,73 @@
+{
+  "scope": "Read-only regression replay of the last stored model proposal against the unchanged PDF, original author output and source packet; no training or new model request.",
+  "inputs_sha256": {
+    "gmi-comparison-replay.json": "e3d73ed9ab18d82a4440e181ad9f86f14ce43c2217d47cd0d66b4697985042fb",
+    "source_packet.json": "b3088d3047a75fa6b29b2b014edbd67f64e025ebfe1e1571466606df264532c9",
+    "result.json": "23f860c2a8d80ac074ea72beff95497a9ab987857b1d71ec2da6bcc0eaf31eb1",
+    "author_claim_comparison.json": "027986cabfe88e6b86f205ce233c72f2c40f6b4b5b0309a9558b8fad5b71f502",
+    "execution.json": "be0cda4a115743c832aadb0e716a9366aceb9ef9006c25c8ee141b85d23b2f2a",
+    "execution_plan.json": "1feebf02f0f724f3b465aa67bf66028cb0b641251783094f6f28b41408e4b141",
+    "gmi.pdf": "ab1fe7867db2ab5fec4be8c41b685f26dd97c2db30cd09177c4de0f446657776"
+  },
+  "replayed_model_proposal_sha256": "9c4fc71a7f356e45768629fa11d2511dfb7b0b6f08c27fc684cab9ee5ce0a7ce",
+  "unchanged_source_files": true,
+  "stored_replay": {
+    "status": "partial",
+    "comparison_count": 1,
+    "row_status": "reference_only",
+    "paper_metric": "f1_score",
+    "author_metric": "accuracy",
+    "delta": null
+  },
+  "replay": {
+    "status": "partial",
+    "validation_errors": [],
+    "validation_attempts": [
+      "validated"
+    ],
+    "comparison_count": 1,
+    "row_status": "reference_only",
+    "page": 7,
+    "pdf_page_sha256": "2eed1b386ce02268a63e152d1b234c93089d8bfd563226f95aa1b04794c5e60e",
+    "value_quote": "GMI-mean (ours) ✓ ✓ 82.7±0.2 73.0±0.3 80.1±0.2",
+    "column_quote": "AlgorithmTraining data Transductive tasks\nX A Y Cora Citeseer PubMed",
+    "task_group": {
+      "name": "Transductive tasks",
+      "input_columns": [
+        "X",
+        "A",
+        "Y"
+      ],
+      "datasets": [
+        "Cora",
+        "Citeseer",
+        "PubMed"
+      ]
+    },
+    "column_index": 0,
+    "metric_evidence": {
+      "status": "verified",
+      "value": "accuracy",
+      "proposed_name": "accuracy",
+      "page": 7,
+      "quote": "Table 2: Classification accuracies (with standard deviation) in percent on transductive tasks and micro-averaged F1 scores on\ninductive tasks.",
+      "reason": "Explicit metric in the selected table context"
+    },
+    "paper_metric": "accuracy",
+    "paper_value": 82.7,
+    "paper_std": 0.2,
+    "actual_metric": "accuracy",
+    "actual_value": 82.742,
+    "actual_std": 0.1864,
+    "actual_source_quote": "Average accuracy: tensor(82.7420, device='cuda:0')",
+    "displayed_difference": 0.04200000000000159,
+    "difference_unit": "percentage_points",
+    "settings_status": "different",
+    "tolerance_judgment": null,
+    "meets_reference": null,
+    "strict_metrics_verified": false,
+    "full_replay_sha256": "b7ef7c9a6d74c1f54ba7d4aaaa2ddc63c2e6777f2632534101b7befe80e71896",
+    "report_table_row": "| accuracy / Cora / GMI-mean \\(ours\\) | 82.7 ± 0.2%；均值，50 次 | 82.742 ± 0.1864%；均值，50 次 | +0.042 个百分点；相对差异 +0.05% | 仅供参考，尚未验收 |",
+    "has_valid_field": false
+  }
+}
