@@ -65,9 +65,13 @@ def setting_evidence(proposal, refs):
     evidence = {}
     for field in _SIGNALS:
         quote = _map(proposal).get(field)
-        if not isinstance(quote, str) or not 4 <= len(quote) <= 500:
+        if not isinstance(quote, str) or not 3 <= len(quote) <= 500:
             continue
-        ref = next((row for row in refs if quote in row['quote']), None)
+        # A truncated seed or precision token can still be an exact substring.
+        # Keep token boundaries from the original cited passage.
+        pattern = ((r'(?<!\w)' if quote[0].isalnum() else '') + re.escape(quote)
+                   + (r'(?!\w)' if quote[-1].isalnum() else ''))
+        ref = next((row for row in refs if re.search(pattern, row['quote'])), None)
         value = _literal_factor(field, quote) if ref else None
         if value is not None:
             evidence[field] = {'value': value, 'quote': quote, 'source': ref['id'],
@@ -151,12 +155,24 @@ def _code_checks(data, execution_status):
     files = _map(snapshot.get('files'))
     paths = sorted({entry['source_path'] for row in _rows(plan.get('steps'))
                     if isinstance((entry := _map(row.get('entrypoint'))).get('source_path'), str)})
+    profile = _map(data.get('experiment_spec'))
+    original_ran = data.get('repository_executed') is True
+    if not plan and profile.get('id'):
+        paths = list(profile.get('required_files') or _map(profile.get('repository_map')).values())
+        if profile['id'] in ('dlinear_etth1_reference', 'dlinear_etth1_smoke'):
+            train = next((step for step in _rows(profile.get('steps')) if step.get('kind') == 'train'), {})
+            argv = train.get('argv') or []
+            if len(argv) >= 3 and argv[:2] == ['python', '-u']:
+                paths.append(argv[2])
+                original_ran = any(step.get('id') == train.get('id') and step.get('executed') is True
+                                   and step.get('exit_code') == 0 and (step.get('argv') or [])[1:] == argv[1:]
+                                   for step in _rows(_map(data.get('execution')).get('steps')))
     preserved = [path for path in paths if files.get(path)]
     return [
         {'label': '固定提交与训练入口文件', 'score': (100 if preserved == paths else 0)
          if snapshot.get('resolved_sha') and paths and files else None, 'evidence': preserved},
         {'label': '原始作者命令完整退出', 'score': 100 if execution_status == 'completed'
-         and data.get('repository_executed') is True and _map(data.get('source_repair')).get('status') != 'succeeded'
+         and original_ran and _map(data.get('source_repair')).get('status') != 'succeeded'
          else 0 if execution_status == 'failed' or _map(data.get('source_repair')).get('status') == 'succeeded'
          else None, 'evidence': ['execution', 'validation.author_execution']},
     ]
@@ -200,6 +216,38 @@ def _strict_rows(validation):
     return rows
 
 
+def _preset_records(data, validation):
+    """Read the fixed profile's measured outputs and its matching published reference."""
+    profile = _map(data.get('experiment_spec'))
+    spec_hash = data.get('spec_sha256')
+    if not spec_hash or not profile.get('id'):
+        return {}, []
+    from src.repository_reproduction import spec_digest
+    if spec_digest(profile) != spec_hash:
+        return {}, []
+    paper = _map(profile.get('paper'))
+    records, rows = {}, []
+    for index, record in enumerate(_rows(validation.get('metric_records'))):
+        if record.get('spec_sha256') != spec_hash or not _finite(record.get('value')):
+            continue
+        identifier = record.get('id') or f'profile:{index}'
+        records[identifier] = {**record, 'id': identifier, 'dataset': paper.get('dataset')}
+        name = record.get('name')
+        reference = _map(paper.get('metrics')).get(name)
+        # The DLinear parser binds both scalar metrics to this run's final test block.
+        # Its author-only execution does not independently verify the paper protocol.
+        if (profile['id'] == 'dlinear_etth1_reference' and name in ('mse', 'mae')
+                and record.get('split') == 'test' and record.get('unit') == 'scalar'
+                and paper.get('reference_source') and _finite(reference)):
+            delta = record['value'] - reference
+            rows.append({'metric': name, 'status': 'reference_only', 'direction': 'lower',
+                         'reference': {'value': reference, 'citations': [paper['reference_source']]},
+                         'actual': records[identifier], 'difference': delta, 'difference_unit': 'scalar',
+                         'relative_difference': delta / abs(reference) if reference else None,
+                         'limitations': ['已核对固定预设的最终测试输出，论文协议和独立复算待核验。']})
+    return records, rows
+
+
 def paired_factor_effect(optimization):
     if not isinstance(optimization, dict) or not optimization.get('study_sha256'):
         return None
@@ -225,9 +273,16 @@ def build_analysis(data, conclusion):
     records = {row['id']: row for row in _rows(comparison.get('metric_records') or validation.get('metric_records'))
                if isinstance(row.get('id'), str)}
     status = _map(conclusion.get('execution')).get('status')
-    eligible = status == 'completed' and comparison.get('source_modified') is not True
+    eligible = (status == 'completed' and comparison.get('source_modified') is not True
+                and validation.get('source_modified') is not True
+                and _map(data.get('source_repair')).get('status') != 'succeeded'
+                and data.get('execution_source') != 'patched_author_repository')
     metrics, used = [], set()
-    for row in _rows(comparison.get('comparisons')) or _strict_rows(validation):
+    rows = _rows(comparison.get('comparisons')) or _strict_rows(validation)
+    if not rows and not comparison:
+        preset_records, rows = _preset_records(data, validation)
+        records.update(preset_records)
+    for row in rows:
         identifier = _map(row.get('actual')).get('id')
         if isinstance(identifier, str) and identifier not in used:
             used.add(identifier)

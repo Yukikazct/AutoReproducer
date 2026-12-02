@@ -62,6 +62,8 @@ class MethodReproduction:
         from src.run_lifecycle import cancellation_signals
         request = {**request, "use_llm_review": False, "optimization_mode": "off", "enable_optimization": False}
         request['resource_options'] = normalize_resource_request(request)
+        from src.reproducibility_analysis import analysis_config
+        request['reproducibility_analysis_config'] = analysis_config(request.get('reproducibility_weights'))
         # Reject impossible requests and recover abandoned studies before this run
         # claims any record, so a refused request leaves no run directory behind.
         prepare_only, prepare_env = bool(request.get("prepare_only")), bool(request.get("prepare_environment"))
@@ -129,9 +131,8 @@ class MethodReproduction:
                                      "optimization_modes", ("off", "suggest", "validate"))), "mode": mode},
                 "analysis_status": "frozen_protocol", "total_llm_calls": 0}
         data['resource_assessment'] = assessment
-        if exploring:
-            from src.reproducibility_analysis import analysis_config
-            data['reproducibility_analysis_config'] = analysis_config()
+        if not (resource_only or prepare_only or prepare_env):
+            data['reproducibility_analysis_config'] = request['reproducibility_analysis_config']
         write_json(run_dir / 'resource_assessment.json', assessment)
         if request.get("title_resolution"):
             data["title_resolution"] = deepcopy(request["title_resolution"])

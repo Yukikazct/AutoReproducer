@@ -501,8 +501,10 @@ with st.sidebar:
                 mib = st.number_input('显存上限（MiB，0 使用当前可用显存）', 0, 262144, 0,
                                       step=128, key='resource_vram_cap')
                 resource_options['vram_mib'] = mib or None
-    if input_mode == '上传PDF' and uploaded_file and experiment_profile and not st.session_state.mock_mode:
-        if st.checkbox('仅评估资源', key='preset_pdf_resource_only', disabled=st.session_state.running):
+    if experiment_profile and not method_selected and not st.session_state.mock_mode:
+        preparing = input_mode == '官方仓库预设' and st.session_state.get('repository_prepare_only', False)
+        resource_key = 'preset_pdf_resource_only' if input_mode == '上传PDF' else 'preset_resource_only'
+        if st.checkbox('仅评估资源', key=resource_key, disabled=st.session_state.running or preparing) and not preparing:
             resource_options = {'mode': 'assess'}
     if (input_mode == "上传PDF" and uploaded_file and not st.session_state.mock_mode
             and not experiment_profile and not corpus_paper):
@@ -510,11 +512,16 @@ with st.sidebar:
                                     help='冻结作者源码和命令，给出资源估算与本机可行性。')
         if resource_only:
             resource_options = {'mode': 'assess'}
+    if (not st.session_state.mock_mode and not corpus_paper and
+            (experiment_profile or input_mode == "上传PDF" and uploaded_file) and
+            (resource_options or {}).get('mode') != 'assess'):
         with st.expander('可复现性评分权重'):
             if st.checkbox('自定义评分权重', key='custom_reproducibility_weights'):
                 reproducibility_weights = {name: st.number_input(label, 0, 100, default, key=f'weight_{name}')
                     for name, label, default in (('environment', '环境匹配', 30), ('metrics', '指标偏差', 40),
                                                   ('code', '代码完整性', 30))}
+    if (input_mode == "上传PDF" and uploaded_file and not st.session_state.mock_mode
+            and not experiment_profile and not corpus_paper):
         requested_method = st.text_input(
             "实验方法 / 模型（可选）", key="pdf_requested_method", max_chars=128,
             disabled=st.session_state.running,

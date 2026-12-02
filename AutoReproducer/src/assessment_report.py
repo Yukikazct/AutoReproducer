@@ -43,13 +43,17 @@ def _resource_lines(assessment):
     for field, label in (('minimum_vram_bytes', '显存'), ('minimum_ram_bytes', '内存')):
         if estimate.get(field):
             lines.append(f'- {label}静态下界 {estimate[field] / 1024**2:.3f} MiB（只计已知对象）')
-    labels = {'batch_size': '批量', 'steps': '训练步数', 'epochs': '轮数', 'repetitions': '重复次数',
+    labels = {'batch_size': '批量', 'steps': '训练步数', 'max_steps': '每次训练步数上限',
+              'epochs': '轮数', 'repetitions': '重复次数',
               'training_samples': '训练样本数'}
     for key, fact in assessment.get('workload', {}).items():
         source = fact.get('source') or {}
-        locator = (f"{source['path']}:{source['line']}（声明默认值）" if source.get('path') else
+        locator = (f"冻结捕获协议 {source['field']}" if source.get('kind') == 'frozen_capture' else
+                   f"{source['path']}:{source['line']}（声明默认值）" if source.get('path') else
                    f"冻结命令 {source['step']}" if source.get('step') else '冻结预设')
         lines.append(f"- {labels.get(key, key)} {fact['value']}，依据 {_text(locator)}")
+    if estimate.get('steps_per_epoch') and estimate.get('steps_per_run'):
+        lines.append(f"- 按冻结配置估算，每轮 {estimate['steps_per_epoch']} 步，单次运行 {estimate['steps_per_run']} 步。")
     if probe.get('reason'):
         lines.append('- 短探针 ' + _text(probe['reason']))
     if recommendation.get('strategy'):

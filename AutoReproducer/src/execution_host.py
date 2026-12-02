@@ -190,6 +190,8 @@ def probe_host_capacity():
         physical = selected
     result.update(gpu_status='visible' if physical else 'none',
                   gpus=[{**gpu, 'logical_index': i} for i, gpu in enumerate(physical)])
+    if physical and mask is not None and mask.split(',')[0].strip() == physical[0]['uuid']:
+        result['default_gpu_uuid'] = physical[0]['uuid']
     return result
 
 

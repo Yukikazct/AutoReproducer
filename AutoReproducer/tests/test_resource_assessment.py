@@ -70,6 +70,49 @@ def test_device_visibility_and_memory_ceiling():
     assert result['recommendation']['available_vram_bytes'] == 1100*MiB
 
 
+def test_multiple_gpus_use_the_fixed_method_device_only():
+    host = deepcopy(CUDA)
+    host['gpus'][0]['uuid'] = 'GPU-first'
+    host['gpus'].append({'uuid': 'GPU-second', 'free_bytes': 20 * MiB})
+    host['default_gpu_uuid'] = 'GPU-first'
+    options = normalize_resource_request({})
+    result = assess_resources(options, spec_sha256='siren', profile=method_profile('siren_camera_quick'),
+                              capacity=host)
+    assert result['recommendation']['available_vram_bytes'] == 4096 * MiB
+    plan = {'steps': [], 'capture': {'device': 'cuda'}}
+    generic = assess_resources(options, spec_sha256='author', plan=plan, packet={}, capacity=host)
+    assert generic['recommendation']['available_vram_bytes'] is None
+    host.pop('default_gpu_uuid')
+    unspecified = assess_resources(options, spec_sha256='siren', profile=method_profile('siren_camera_quick'),
+                                   capacity=host)
+    assert unspecified['recommendation']['available_vram_bytes'] is None
+
+
+def test_rezero_complete_workload_comes_from_frozen_profile():
+    from src.repository_profiles import get_profile
+
+    result = assess_resources(normalize_resource_request({}), spec_sha256='rezero',
+                              profile=get_profile('rezero_cifar10_reference'), capacity=CUDA)
+    assert result['estimate']['steps_per_epoch'] == 98
+    assert result['estimate']['steps_per_run'] == 4410
+    assert result['estimate']['repeat_count'] == 1
+    assert result['workload']['training_samples']['source']['field'] == 'dataset.train_samples'
+
+
+@pytest.mark.parametrize('completion', ['fixed_steps', 'author_epoch_counter'])
+def test_frozen_native_series_distinguishes_exact_steps_from_stopping_limit(completion):
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', '--steps', '100']}],
+            'capture': {'kind': 'torch_classification_series', 'device': 'cpu', 'expected_runs': 10,
+                        'expected_optimizer_steps': 200, 'completion': {'kind': completion}, 'citations': ['code']}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet={}, capacity=CPU)
+    estimate = result['estimate']
+    assert estimate['repeat_count'] == 10
+    assert estimate['steps_per_run'] == (200 if completion == 'fixed_steps' else None)
+    assert estimate['max_steps_per_run'] == (None if completion == 'fixed_steps' else 200)
+    fact = result['workload']['steps' if completion == 'fixed_steps' else 'max_steps']
+    assert fact['source']['citations'] == ['code']
+
+
 def test_host_capacity_reads_visible_device_and_preserves_gpu_memory_units(monkeypatch):
     monkeypatch.setenv('CUDA_VISIBLE_DEVICES', 'GPU-second')
     monkeypatch.setattr('src.execution_host.shutil.which', lambda _: 'nvidia-smi')
@@ -78,6 +121,7 @@ def test_host_capacity_reads_visible_device_and_preserves_gpu_memory_units(monke
                         lambda *a, **k: SimpleNamespace(stdout=rows, stderr='', returncode=0))
     result = probe_host_capacity()
     assert result['gpu_status'] == 'visible'
+    assert result['default_gpu_uuid'] == 'GPU-second'
     assert [(gpu['logical_index'], gpu['free_bytes'], gpu['total_bytes']) for gpu in result['gpus']] == [
         (0, 5120*MiB, 8192*MiB)]
 
@@ -92,6 +136,26 @@ def test_cuda_allocator_limit_uses_a_concrete_runtime_index(monkeypatch):
     runtime = Path(__file__).parents[1] / 'src/experiments/method_telemetry.py'
     runpy.run_path(str(runtime))['apply_cuda_allocator_limit'](SimpleNamespace(index=None))
     assert calls == [(.25, 2)]
+
+
+def test_probe_measures_updates_shorter_than_a_windows_scheduler_tick(tmp_path, monkeypatch):
+    import json
+
+    runtime = Path(__file__).parents[1] / 'src/experiments/method_telemetry.py'
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(device=lambda _: SimpleNamespace(type='cpu')))
+    measure = runpy.run_path(str(runtime))['Measurements']
+    readings = iter([1., 1.001, 1.002, 1.003, 1.004])
+    monkeypatch.setitem(measure.__init__.__globals__, 'time', SimpleNamespace(
+        monotonic=lambda: 1., perf_counter=lambda: next(readings)))
+    measurements = measure('cpu')
+    measurements.start()
+    measurements.step()
+    measurements.step()
+    measurements.save(tmp_path, 'frozen', probe=True)
+    record = json.loads((tmp_path / 'resource_measurements.json').read_text(encoding='utf-8'))
+    assert record['update_seconds'] == pytest.approx([.001, .001])
+    assert record['setup_seconds'] == pytest.approx(.001)
+    assert record['finish_seconds'] == pytest.approx(.001)
 
 
 def test_resource_only_preset_fetches_no_sources_data_or_environment(tmp_path, monkeypatch):

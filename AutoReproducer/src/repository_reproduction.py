@@ -516,7 +516,9 @@ class RepositoryReproduction:
             return MethodReproduction(self.root, self.logger, self.runner, self.llm).run(
                 {**input_data, "use_docker": self.use_docker}, on_event)
         from src.resource_assessment import assess_resources, normalize_resource_request
+        from src.reproducibility_analysis import analysis_config
         options = normalize_resource_request(input_data)
+        scoring = analysis_config(input_data.get('reproducibility_weights'))
         if options['mode'] == 'explore':
             raise ValueError('自动调优目前支持 Neural ODE 和 SIREN 预设')
         if input_data.get("prepare_environment"):
@@ -612,6 +614,11 @@ class RepositoryReproduction:
             data.update(paper_title=profile["paper"]["title"], paper_info=profile["paper"],
                         experiment_spec=profile, spec_sha256=spec_digest(profile))
             prepare_only = bool(input_data.get("prepare_only"))
+            assessment = assess_resources(options, spec_sha256=data['spec_sha256'], profile=profile)
+            data['resource_assessment'] = assessment
+            write_json(run_dir / 'resource_assessment.json', assessment)
+            if not prepare_only:
+                data['reproducibility_analysis_config'] = scoring
             stages = [
                 ("select_experiment", "PaperReader", "选择运行命令", "读取作者实验参数", True),
                 ("prepare_repository", "ResourceFinder", "准备源码与数据", "取得作者代码及输入数据", True),
