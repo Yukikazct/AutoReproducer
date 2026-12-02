@@ -19,6 +19,7 @@ Mock 模式按 `task` 任务标识精确分发确定性响应，杜绝关键词�
 import json
 import math
 import os
+from threading import local
 import urllib.request
 import urllib.error
 import time
@@ -158,6 +159,7 @@ class LLMClient:
         # 最近一次真实调用的 finish_reason（"stop"/"length"/...）。
         # 供上层诊断"输出被截断"——"length"表示撞到 max_tokens。
         self.last_finish_reason = ""
+        self._planner_retry = local()
 
     def chat(self, prompt: str, system_prompt: str = "",
              temperature: float = 0.3, task: str = "") -> str:
@@ -167,13 +169,12 @@ class LLMClient:
             prompt: 用户提示词。
             system_prompt: 系统提示词（真实模式生效）。
             temperature: 采样温度。
-            task: 任务标识（如 "paper_reader"）。Mock 模式下按此精确分发；
-                  真实模式仅用于统计，不参与调用。
+            task: 任务标识。Mock 模式按此分发，真实规划重试也据此匹配前一次调用。
         """
         self.call_count += 1
         if self.mock_mode:
             return self._mock_response(prompt, task)
-        return self._real_chat(prompt, system_prompt, temperature)
+        return self._real_chat(prompt, system_prompt, temperature, task)
 
     # ---------------- 真实模式（远程 API） ----------------
 
@@ -185,7 +186,7 @@ class LLMClient:
         return f"{base}/v1/chat/completions"
 
     def _real_chat(self, prompt: str, system_prompt: str,
-                   temperature: float) -> str:
+                   temperature: float, task: str = "") -> str:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
         if not self.base_url:
             return ("[LLM API Error: 未配置 base_url——请传入 base_url 参数或"
@@ -211,22 +212,33 @@ class LLMClient:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
+        # Let the planner own the retry and its request budget. A reasoning-only
+        # cutoff can otherwise use the entire output allowance on both attempts.
+        retry_identity = (self.base_url, self.model, task)
+        if getattr(self._planner_retry, "identity", None) == retry_identity:
+            payload["thinking"] = {"type": "disabled"}
+        self._planner_retry.identity = None
         try:
-            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            req = urllib.request.Request(self._endpoint(), data=data,
-                                         headers=headers)
+            req = urllib.request.Request(self._endpoint(),
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=headers)
             t0 = time.monotonic()
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 result = json.loads(resp.read().decode("utf-8"))
-                elapsed = time.monotonic() - t0
-                try:
-                    choice = result["choices"][0]
-                    # 记录 finish_reason，便于上层判断输出是否被 max_tokens 截断
-                    self.last_finish_reason = str(choice.get("finish_reason") or "")
-                    self._record_usage(result, elapsed)
-                    return choice["message"]["content"] or ""
-                except (KeyError, IndexError, TypeError):
-                    return f"[LLM API Error: 响应缺少 choices[0].message.content: {json.dumps(result, ensure_ascii=False)[:200]}]"
+            choice = result["choices"][0]
+            message = choice["message"]
+            self.last_finish_reason = str(choice.get("finish_reason") or "")
+            self._record_usage(result, time.monotonic() - t0)
+            content = message["content"] or ""
+            if ("thinking" not in payload and not content.strip() and message.get("reasoning_content")
+                    and self.last_finish_reason == "length"
+                    and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
+                    and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"}
+                    and task in {"experiment_protocol", "discovered_repository_plan",
+                                 "discovered_repository_plan_review", "author_execution_plan", "repository_identity_review"}):
+                self._planner_retry.identity = retry_identity
+            return content
+        except (KeyError, IndexError, TypeError):
+            return "[LLM API Error: 响应缺少 choices[0].message.content]"
         except urllib.error.HTTPError as e:
             body = ""
             try:

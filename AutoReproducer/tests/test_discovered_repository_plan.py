@@ -161,6 +161,35 @@ def test_pdf_page_mutation_fails_even_if_quote_still_present(experiment):
         validate(experiment)
 
 
+def test_derived_capture_diagnostics_receive_validated_command_and_citations(experiment, monkeypatch):
+    proposal = deepcopy(experiment['proposal'])
+    proposal['capture']['expected_test_samples'] = {'kind': 'stratified_remainder'}
+    citations = planner._citations(proposal, experiment['packet'], experiment['workspace'])
+    steps = planner._steps(proposal['steps'], citations, experiment['packet'], experiment['workspace'])
+    capture_validator = Mock(return_value=deepcopy(proposal['capture']))
+    monkeypatch.setattr(planner, '_validate_capture', capture_validator)
+    primary = planner.PlanEvidenceError('Independent loader rejection')
+    problems = planner._planning_diagnostics(proposal, experiment['packet'], experiment['workspace'], primary)
+    assert problems == ['PlanEvidenceError: Independent loader rejection']
+    capture_validator.assert_called_once_with(proposal['capture'], experiment['packet'], experiment['workspace'],
+        selected_steps=steps, selected_citations=list(citations.values()))
+    assert capture_validator.call_args.kwargs['selected_steps'] is not proposal['steps']
+    assert capture_validator.call_args.kwargs['selected_steps'][0]['required'] is True
+
+
+def test_derived_capture_diagnostics_never_use_invalid_author_command(experiment, monkeypatch):
+    proposal = deepcopy(experiment['proposal'])
+    proposal['capture']['expected_test_samples'] = {'kind': 'stratified_remainder'}
+    proposal['steps'][0]['argv'] = ['python', '-c', 'print(1)']
+    capture_validator = Mock()
+    monkeypatch.setattr(planner, '_validate_capture', capture_validator)
+    problems = planner._planning_diagnostics(proposal, experiment['packet'], experiment['workspace'],
+                                             planner.PlanEvidenceError('Independent loader rejection'))
+    assert any('Generated code' in problem for problem in problems)
+    assert not any('validated author command' in problem for problem in problems)
+    capture_validator.assert_not_called()
+
+
 @pytest.mark.parametrize("failure", ["wrong_row", "train_split", "shortened_epochs", "wrong_flag_value"])
 def test_independent_semantic_rejection_is_final_before_execution(experiment, failure):
     proposal = deepcopy(experiment["proposal"])

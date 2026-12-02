@@ -67,6 +67,42 @@ class TestExtractTokenUsage:
 
 # ---------------- 2. LLMClient 真实模式 hook ----------------
 
+@pytest.mark.parametrize("url,task,reason,visible,reasoning,retry", [
+    ("https://api.deepseek.com/v1", "experiment_protocol", "length", "", "yes", True),
+    ("https://api.deepseek.com", "discovered_repository_plan", "length", "  ", "yes", True),
+    ("https://api.deepseek.com", "experiment_protocol", "length", '{"partial":', "yes", False),
+    ("https://api.deepseek.com", "experiment_protocol", "stop", "", "yes", False),
+    ("https://api.deepseek.com", "experiment_protocol", "length", "", "", False),
+    ("https://compatible.example", "experiment_protocol", "length", "", "yes", False),
+    ("https://api.deepseek.com", "code_generation", "length", "", "yes", False),
+])
+def test_retry_only_reasoning_exhausted_official_planner(monkeypatch, url, task, reason, visible, reasoning, retry):
+    from src.llm import llm_client
+    requests = []
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        assert len(requests) <= 2
+        first = len(requests) == 1
+        message = {"content": visible if first else "{}", "reasoning_content": reasoning if first else ""}
+        usage = {"prompt_tokens": 40, "completion_tokens": 12}
+        return io.BytesIO(json.dumps({"choices": [{"message": message, "finish_reason": reason if first else "stop"}],
+                                      "usage": usage}).encode())
+
+    monkeypatch.setattr(llm_client.urllib.request, "urlopen", reply)
+    client = LLMClient(base_url=url, model="deepseek-flash")
+    assert client.chat("p", task=task) == visible
+    assert len(requests) == client.get_call_count() == 1
+    assert "thinking" not in requests[0]
+    assert client.chat("p", task=task) == "{}"
+    assert len(requests) == client.get_call_count() == 2
+    if retry:
+        assert requests[1] == {**requests[0], "thinking": {"type": "disabled"}}
+        assert client.last_finish_reason == "stop"
+    else:
+        assert requests[1] == requests[0]
+    assert client.total_completion_tokens == len(requests) * 12
+
+
 class TestLLMClientUsageHook:
     @staticmethod
     def _client():

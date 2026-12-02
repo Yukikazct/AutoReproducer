@@ -103,6 +103,68 @@ def _source_epoch_offset(tree, counter):
     return 1 - start.value
 
 
+def _reject_early_stopping_fixed_steps(tree, container, scope, selection=None):
+    """A source loop with a possible early exit cannot promise exact updates."""
+    from src.native_loop import owned_nodes
+
+    functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
+    helpers = set()
+
+    def trains(node):
+        calls = [item.func for item in owned_nodes(node) if isinstance(item, ast.Call)]
+        # A scheduler, environment or iterator may also expose step().
+        # Only use an identifiable original optimizer as a static training hint.
+        optimizers = {ast.dump(call.value) for call in calls
+                      if isinstance(call, ast.Attribute) and call.attr == 'zero_grad'}
+        return any(isinstance(call, ast.Name) and call.id in helpers or
+                   isinstance(call, ast.Attribute) and call.attr == 'step' and
+                   (ast.dump(call.value) in optimizers or
+                    isinstance(call.value, ast.Name) and call.value.id == 'optimizer')
+                   for call in calls)
+
+    # Original training work can live in a local helper, as in train(model,
+    # optimizer, data). Follow only the pinned top-level calls, never imports.
+    for _ in functions:
+        found = {function.name for function in functions if trains(function)}
+        if found <= helpers:
+            break
+        helpers.update(found)
+
+    if 'loop_counter' in scope:
+        # A second, independent experiment may exist in the same module.
+        container = next(node for node in owned_nodes(container)
+                         if isinstance(node, ast.For) and node.lineno == selection['loop_line'])
+    nodes = list(owned_nodes(container))
+    parents = {child: parent for parent in nodes for child in ast.iter_child_nodes(parent)}
+    loops = [node for node in nodes if isinstance(node, (ast.For, ast.While))]
+    selection_line = selection.get('selection_start') if selection else None
+    for loop in loops:
+        if (isinstance(loop, ast.For) and isinstance(loop.target, ast.Name)
+                and loop.target.id == scope.get('loop_counter')):
+            continue  # The native repetition loop is not a per-run epoch loop.
+        selected = selection_line is not None and loop.lineno <= selection_line <= loop.end_lineno
+        if not selected and not trains(loop):
+            continue
+        # A normal return in for/while-else runs only after full exhaustion.
+        for instruction in (item for statement in loop.body for item in owned_nodes(statement)):
+            if not isinstance(instruction, (ast.Break, ast.Return)):
+                continue
+            parent = parents.get(instruction)
+            while parent is not None and parent is not loop:
+                if isinstance(instruction, ast.Break) and isinstance(parent, (ast.For, ast.While)):
+                    break  # An inner loop's break does not terminate this loop.
+                parent = parents.get(parent)
+            if parent is not loop:
+                continue
+            counter = loop.target.id if isinstance(loop, ast.For) and isinstance(loop.target, ast.Name) else None
+            hint = f' with epoch_counter={counter!r}' if counter else ' with the original epoch counter'
+            raise ValueError(
+                f"fixed_steps cannot describe a potentially early-stopping training loop at "
+                f"{scope['path']}:{loop.lineno}; replan using completion.kind=author_epoch_counter"
+                f"{hint}, source-backed epoch_offset and updates_per_epoch. "
+                "Keep expected_optimizer_steps as the per-run upper bound and preserve the original author command.")
+
+
 def validate_capture(capture, packet, workspace, *, selected_steps=None, selected_citations=None):
     """Only named author globals are selectable; no expressions or new programs."""
     if not isinstance(capture, dict) or capture.get("kind") not in {"torch_classification", "torch_classification_series"}:
@@ -187,9 +249,10 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
                 or not scope['path'].endswith('.py')):
             raise ValueError("Capture scope must name pinned author Python source")
         tree = ast.parse(packet["repository"]["files"][scope["path"]]["text"])
+        selection = None
         if 'loop_counter' in scope:
             from src.native_loop import resolve_module_loop
-            resolve_module_loop(packet['repository']['files'][scope['path']]['text'], scope)
+            selection = resolve_module_loop(packet['repository']['files'][scope['path']]['text'], scope)
         else:
             if (set(scope) not in ({'path','function'}, {'path','function','selection'}) or not isinstance(scope['function'], str)
                     or not _IDENTIFIER.fullmatch(scope['function'])):
@@ -200,13 +263,16 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
                 raise ValueError("Capture scope must resolve to one unique synchronous top-level author function")
             if 'selection' in scope:
                 from src.native_loop import resolve_function_selection
-                resolve_function_selection(packet['repository']['files'][scope['path']]['text'], scope)
+                selection = resolve_function_selection(packet['repository']['files'][scope['path']]['text'], scope)
+        container = next((node for node in tree.body if isinstance(node, ast.FunctionDef)
+                          and node.name == scope.get('function')), tree)
         completion = capture["completion"]
         if not isinstance(completion, dict):
             raise ValueError("Series completion must have a fixed, non-executable rule")
         if completion.get("kind") == "fixed_steps":
             if set(completion) != {"kind"}:
                 raise ValueError("Fixed-step completion cannot carry executable or extra fields")
+            _reject_early_stopping_fixed_steps(tree, container, scope, selection)
         elif completion.get("kind") == "author_epoch_counter":
             if (set(completion) != {"kind", "epoch_counter", "epoch_offset", "updates_per_epoch"}
                     or not isinstance(completion["epoch_counter"], str)
@@ -215,8 +281,6 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
                     or type(completion["updates_per_epoch"]) is not int
                     or not 0 < completion["updates_per_epoch"] <= capture["expected_optimizer_steps"]):
                 raise ValueError("Author epoch completion needs a local counter and fixed source-backed multiplier")
-            container = next((node for node in tree.body if isinstance(node, ast.FunctionDef)
-                              and node.name == scope.get('function')), tree)
             offset = _source_epoch_offset(container, completion['epoch_counter'])
             if offset is not None:
                 completion['epoch_offset'] = offset

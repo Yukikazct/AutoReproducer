@@ -40,7 +40,7 @@ def original_slice(source, declaration, module):
     """Compile only hash-bound, unchanged original definitions and imports."""
     if declaration.get('version') != 1:
         raise ValueError('Original loading slice has an unsupported version')
-    text = source.read_text('utf-8')
+    text = source.read_bytes().decode('utf-8-sig')
     tree = ast.parse(text, filename=str(source))
     available = {(type(node).__name__, node.lineno): node for node in tree.body}
     retained, seen = [], set()

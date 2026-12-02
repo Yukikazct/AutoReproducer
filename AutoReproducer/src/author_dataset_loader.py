@@ -355,8 +355,9 @@ def _compile_author_loader(declaration, files, workspace, train, effective, *, w
     source_path = workspace_path(workspace, path, 'author loader', must_exist=True, forbid_git=True)
     source = original['text']
     import hashlib
-    if (hashlib.sha256(source_path.read_bytes()).hexdigest() != original['sha256']
-            or source_path.read_text('utf-8') != source):
+    source_bytes = source_path.read_bytes()
+    if (hashlib.sha256(source_bytes).hexdigest() != original['sha256']
+            or source_bytes.decode('utf-8-sig') != source):
         raise AuthorLoaderUnsupported('Author loader source changed after discovery')
     tree = ast.parse(source)
     for node in tree.body:
@@ -409,8 +410,9 @@ def _compile_author_loader(declaration, files, workspace, train, effective, *, w
     entry = str(PurePosixPath(train['cwd']) / argv[position])
     entry_source = files[entry]['text']
     entry_path = workspace_path(workspace, entry, 'author loader entrypoint', must_exist=True, forbid_git=True)
-    if (hashlib.sha256(entry_path.read_bytes()).hexdigest() != files[entry]['sha256']
-            or entry_path.read_text('utf-8') != entry_source):
+    entry_bytes = entry_path.read_bytes()
+    if (hashlib.sha256(entry_bytes).hexdigest() != files[entry]['sha256']
+            or entry_bytes.decode('utf-8-sig') != entry_source):
         raise AuthorLoaderUnsupported('Author loader entrypoint source changed after discovery')
     entry_tree = ast.parse(entry_source)
     call_names = set()
@@ -558,7 +560,7 @@ def _compile_author_loader(declaration, files, workspace, train, effective, *, w
         wildcard_path = workspace_path(workspace, matched, 'wildcard import source', must_exist=True, forbid_git=True)
         wildcard_bytes = wildcard_path.read_bytes()
         if (hashlib.sha256(wildcard_bytes).hexdigest() != files[matched]['sha256']
-                or wildcard_path.read_text('utf-8') != files[matched]['text']):
+                or wildcard_bytes.decode('utf-8-sig') != files[matched]['text']):
             raise AuthorLoaderUnsupported('Original wildcard import source changed after discovery')
         exports, explicit = set(), None
         for statement in ast.parse(files[matched]['text']).body:
