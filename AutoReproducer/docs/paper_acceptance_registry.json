@@ -2080,15 +2080,21 @@
       ],
       "repository_url": "https://github.com/marblet/GCNmf",
       "repository_revision": "e55a2a32a6d6e42e15156888ac7aa656c3efc70b",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "outcome": "registered_unused_candidate",
           "date": "2026-12-02",
           "evidence": "https://arxiv.org/pdf/2007.04583v2",
           "note": "Static review before execution. Page 6 links the author repository. Its node-classification README example targets Citeseer with structural 10% missingness and 20 repetitions. Table 3 reports 70.44% test accuracy for that condition. The source prints individual metrics and two bare aggregate values. Link-prediction testing uses validation edges and is ineligible for this comparison."
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "completed_20_test_runs_then_compared_with_grouped_table_in_replay",
+          "evidence": "docs/evidence/gcnmf_browser_replay_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The first browser run finished the original test evaluations. Bare final summaries and a grouped parameter table exposed comparison gaps."
     },
     {
       "id": "feature-propagation",
@@ -2161,6 +2167,29 @@
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "evidence": "https://arxiv.org/pdf/2205.10803"
+        }
+      ]
+    },
+    {
+      "id": "hamiltonian-neural-networks",
+      "title": "Hamiltonian Neural Networks",
+      "aliases": [
+        "HNN"
+      ],
+      "source_ids": [
+        "arxiv:1906.01563"
+      ],
+      "pdf_sha256": [
+        "bd83fe321874ddad9471f83a642ae94ab7412fd9eb0add8caae84a0ee20d168b"
+      ],
+      "repository_url": "https://github.com/greydanus/hamiltonian-nn",
+      "repository_revision": "bcc362235dc623ffe48f22ccc22417e02e9803b4",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/1906.01563"
         }
       ]
     }
