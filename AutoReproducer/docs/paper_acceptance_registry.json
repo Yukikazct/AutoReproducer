@@ -2258,15 +2258,21 @@
       ],
       "repository_url": "https://github.com/TaoLbr1993/LON-GNN",
       "repository_revision": "0923bfa010a83855ab0939c6db15852e7eac710c",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "experiment": "Table 5 Jacobi+OrthNorm ablation on Texas",
           "evidence": "https://arxiv.org/pdf/2303.13750"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "strict_planner_conflated_two_ablations_then_author_forward_failed_at_generated_pyg_dispatch",
+          "evidence": "docs/evidence/lon_gnn_browser_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The frozen strict trial rejected the selected Table 5 ablation. Ordinary execution of its original Texas command reached a PyG-generated signature error before its first update."
     }
   ]
 }
