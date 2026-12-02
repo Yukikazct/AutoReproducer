@@ -229,9 +229,10 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
                 lines.append(requirement)
         effective.update(requirements_txt='\n'.join(lines) + '\n', auto_prepare=True, require_prepared=False,
                          exclude_environment_preparation_from_deadline=True)
-        imports = effective.setdefault('dependency_health_imports', [])
-        if fix['module'] not in imports:
-            imports.append(fix['module'])
+        if effective.get('dependency_health_check'):
+            imports = effective.setdefault('dependency_health_imports', [])
+            if fix['module'] not in imports:
+                imports.append(fix['module'])
         effective.pop('deadline_monotonic', None)
         write_json(run_dir / 'runtime_repair_environment.json', effective)
         record_repair(run_dir, data, on_event, result, 'install_missing_dependency',
