@@ -11,6 +11,10 @@ DATA_URL = (f"https://raw.githubusercontent.com/zhouhaoyi/ETDataset/{DATA_REVISI
             "/ETT-small/ETTh1.csv")
 DATA_SHA256 = "f18de3ad269cef59bb07b5438d79bb3042d3be49bdeecf01c1cd6d29695ee066"
 
+# Immutable public input identity is shared by the preset and discovered author runs.
+ETTH1_DATASET = {"name": "ETTh1", "url": DATA_URL, "revision": DATA_REVISION,
+                 "sha256": DATA_SHA256, "bytes": 2589657, "rows": 17420}
+
 PROFILE_LABELS = {
     "dlinear_etth1_reference": "DLinear · ETTh1 · 完整实验（作者训练协议）",
     "dlinear_etth1_smoke": "DLinear · ETTh1 · 快速诊断（1轮）",
@@ -49,8 +53,7 @@ def get_profile(profile_id):
                   "required_metrics": ["mse", "mae"],
                   "reference_source": "https://arxiv.org/html/2205.13504v3#S5.T2"},
         "repository": {"url": REPO_URL, "revision": REPO_SHA},
-        "dataset": {"name": "ETTh1", "url": DATA_URL, "revision": DATA_REVISION,
-                    "sha256": DATA_SHA256, "bytes": 2589657, "rows": 17420,
+        "dataset": {**ETTH1_DATASET,
                     "target": "dataset/ETTh1.csv", "kind": "real",
                     "split": "官方时间切分：训练前8640行，验证至11520行，测试至14400行；scaler只拟合训练集"},
         "parameters": params,

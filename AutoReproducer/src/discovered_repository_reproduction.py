@@ -1238,11 +1238,13 @@ class DiscoveredRepositoryReproduction:
                                      'action': analysis['action'], 'llm_calls': analysis['llm_calls']}}})
                     return suggestion
                 def repair_missing_data(result):
-                    if not execution_only or not request.get('source_repair_auto') or request.get('offline'):
+                    if not execution_only:
                         return None
                     from src.author_data_repair import recover_author_data
                     recovered = recover_author_data(self.llm, result, plan, packet, workspace,
-                                                    run_dir, data, verify_frozen_inputs)
+                                                    run_dir, data, verify_frozen_inputs, data_root=self.root,
+                                                    allow_source_selection=bool(request.get('source_repair_auto')),
+                                                    offline=bool(request.get('offline')))
                     if recovered is not None:
                         data['dataset_provenance'].setdefault('recovered_files', []).append(deepcopy(recovered))
                         write_json(run_dir / 'dataset.json', data['dataset_provenance'])
