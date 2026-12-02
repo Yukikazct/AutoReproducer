@@ -41,14 +41,14 @@ _NAMED_SUMMARY_RE = re.compile(
     r'(?:\s+(?:for|of|over|across|from)\s+[^:;|=\r\n]+?)?'
     r'\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])(?!\s*[:=])\s*(?P<percent>%)?', re.I)
 _BARE_UNCERTAINTY_RE = re.compile(
-    r'(?:±|\+/-|\\pm(?![A-Za-z]))\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])', re.I)
+    r'(?:±|\+/?-|\\pm(?![A-Za-z]))\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])', re.I)
 _NONOBSERVATION_RE = re.compile(r'\b(?:planned|expected|hypothetical|not|never)\b', re.I)
 _RUNS_RE = re.compile(r'(?<![\w.,+−–—-])(?:(?P<before>' + _RUN_COUNT + r')\s+'
     r'(?:(?:independent|random|repeated)\s+)?(?:runs|trials|seeds|repeats)|'
     r'(?P<label>runs|trials|seeds|repeats)\s*[:=]\s*(?P<after>' + _RUN_COUNT + r'))\b', re.I)
 _RUN_WORDS = re.compile(r'\b(?:runs|trials|seeds|repeats)\b', re.I)
 _STD_RE = re.compile(r"(?:\b(?:std(?:dev)?|stdev|standard\s+deviation)\s*[:=]?\s*|"
-                     r"(?:±|\+/-)\s*)(?P<std>" + NUMBER_PATTERN + r")(?![\w.])", re.I)
+                     r"(?:±|\+/?-)\s*)(?P<std>" + NUMBER_PATTERN + r")(?![\w.])", re.I)
 _OTHER_UNCERTAINTY = re.compile(r"\b(?:ci|confidence\s+interval|sem|stderr|standard\s+error)\b", re.I)
 _REFERENCE_RE = re.compile(r"论文|声明|参考|目标|\b(?:paper|declared|reference|target)\b", re.I)
 _FINAL_STAGES = {"final", "full", "test", "eval", "evaluation"}
@@ -238,6 +238,9 @@ def _statistics(prefix, suffix, summary=None):
                                uncertainty_context, re.I)
         if confidence and 0 < float(confidence[1]) < 100:
             fields['confidence_level'] = float(confidence[1])
+    elif std and std.group().startswith('+-'):
+        fields['reported_uncertainty'] = metric_number(std.group('std'))
+        fields['uncertainty_kind'] = 'unknown'
     elif std:
         fields['std'] = metric_number(std.group('std'))
         # Unqualified mean ± standard deviation is a conventional summary,
