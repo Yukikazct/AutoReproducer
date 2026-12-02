@@ -71,6 +71,8 @@ class TestExtractTokenUsage:
     ("https://api.deepseek.com/v1", "experiment_protocol", "length", "", "yes", True),
     ("https://api.deepseek.com", "author_claim_comparison", "length", "", "yes", True),
     ("https://api.deepseek.com", "discovered_repository_plan", "length", "  ", "yes", True),
+    ("https://api.deepseek.com", "discovered_repository_plan_review", "length", "", "yes", True),
+    ("https://compatible.example", "discovered_repository_plan_review", "length", "", "yes", False),
     ("https://api.deepseek.com", "experiment_protocol", "length", '{"partial":', "yes", False),
     ("https://api.deepseek.com", "experiment_protocol", "stop", "", "yes", False),
     ("https://api.deepseek.com", "experiment_protocol", "length", "", "", False),
@@ -93,8 +95,11 @@ def test_retry_only_reasoning_exhausted_official_planner(monkeypatch, url, task,
     client = LLMClient(base_url=url, model="deepseek-flash")
     assert client.chat("p", task=task) == visible
     assert len(requests) == client.get_call_count() == 1
+    assert client.has_reasoning_cutoff_retry(task) is retry
+    assert client.has_reasoning_cutoff_retry("unrelated_task") is False
     assert "thinking" not in requests[0]
     assert client.chat("p", task=task) == "{}"
+    assert client.has_reasoning_cutoff_retry(task) is False
     assert len(requests) == client.get_call_count() == 2
     if retry:
         assert requests[1] == {**requests[0], "thinking": {"type": "disabled"}}

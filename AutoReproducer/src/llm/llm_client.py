@@ -185,6 +185,10 @@ class LLMClient:
             return f"{base}/chat/completions"
         return f"{base}/v1/chat/completions"
 
+    def has_reasoning_cutoff_retry(self, task: str) -> bool:
+        """Whether the last response on this thread confirmed a recoverable empty cutoff for this task."""
+        return getattr(self._planner_retry, "identity", None) == (self.base_url, self.model, task)
+
     def _real_chat(self, prompt: str, system_prompt: str,
                    temperature: float, task: str = "") -> str:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
@@ -215,7 +219,7 @@ class LLMClient:
         # Let the planner own the retry and its request budget. A reasoning-only
         # cutoff can otherwise use the entire output allowance on both attempts.
         retry_identity = (self.base_url, self.model, task)
-        if getattr(self._planner_retry, "identity", None) == retry_identity:
+        if self.has_reasoning_cutoff_retry(task):
             payload["thinking"] = {"type": "disabled"}
         self._planner_retry.identity = None
         try:

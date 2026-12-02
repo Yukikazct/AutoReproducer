@@ -1,6 +1,7 @@
 """Planning gates run before any execution and use complete original evidence."""
 from copy import deepcopy
 import hashlib
+import io
 import json
 from unittest.mock import Mock
 
@@ -24,6 +25,68 @@ def experiment(tmp_path, monkeypatch):
 
 def validate(fixture, proposal=None):
     return planner.validate_plan(proposal or fixture["proposal"], fixture["packet"], fixture["workspace"])
+
+
+@pytest.mark.parametrize('first,second,request_limit,outcome,expected_requests', [
+    ('cutoff', 'accepted', 2, 'accepted', 2),
+    ('cutoff', 'cutoff', 3, 'invalid', 2),
+    ('cutoff', 'invalid', 3, 'invalid', 2),
+    ('cutoff', 'rejected', 3, 'rejected', 2),
+    ('cutoff', None, 1, 'budget_exhausted', 1),
+    ('invalid', None, 2, 'invalid', 1),
+    ('rejected', None, 2, 'rejected', 1),
+    ('empty_stop', None, 2, 'invalid', 1),
+])
+def test_semantic_review_transport_retains_frozen_inputs_and_shared_budget(
+        experiment, monkeypatch, first, second, request_limit, outcome, expected_requests):
+    from src.intelligent_recovery import RecoveryBudgetExceeded, RecoverySession
+    from src.llm import llm_client
+
+    credential = 'test-credential-for-review'
+    private_reasoning = 'private provider reasoning for test'
+    rejected = accepted_review()
+    rejected['checks']['same_experiment'].update(passed=False, reason='different author experiment')
+    messages = {'cutoff': '', 'empty_stop': '', 'accepted': json.dumps(accepted_review()),
+                'invalid': 'invalid ' + credential, 'rejected': json.dumps(rejected)}
+    responses = iter([first, second])
+    requests = []
+
+    def reply(request, timeout):
+        kind = next(responses)
+        requests.append(json.loads(request.data))
+        assert kind is not None, 'unexpected transport attempt'
+        choice = {'finish_reason': 'length' if kind in ('cutoff', 'invalid') else 'stop',
+                  'message': {'content': messages[kind], 'reasoning_content': private_reasoning}}
+        return io.BytesIO(json.dumps({'choices': [choice], 'usage': {
+            'prompt_tokens': 30, 'completion_tokens': 10, 'total_tokens': 40}}).encode())
+
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = llm_client.LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash', api_key=credential)
+    session = RecoverySession(client, budget={'max_model_requests': request_limit})
+    plan = validate(experiment)
+    original = deepcopy(plan)
+    if outcome == 'accepted':
+        result = planner.review_plan(session.wrap_llm(), plan, experiment['packet'])
+        evidence = result['semantic_review']
+        assert evidence['accepted'] and evidence['reviewed_plan_sha256'] == original['plan_sha256']
+    else:
+        error_type = RecoveryBudgetExceeded if outcome == 'budget_exhausted' else planner.PlanEvidenceError
+        with pytest.raises(error_type) as error:
+            planner.review_plan(session.wrap_llm(), plan, experiment['packet'])
+        evidence = getattr(error.value, 'planning_evidence', {})
+        if outcome == 'rejected':
+            assert 'different author experiment' in str(error.value)
+    assert plan == original
+    assert len(requests) == client.get_call_count() == expected_requests
+    usage = session.state['usage']['roles']['discovered_repository_plan_review']
+    assert usage['model_requests'] == expected_requests and usage['total_tokens'] == expected_requests * 40
+    if expected_requests == 2:
+        assert requests[1] == {**requests[0], 'thinking': {'type': 'disabled'}}
+        assert evidence['transport_retry'] == {'reason': 'provider_reasoning_only_length', 'requests': 2}
+    else:
+        assert 'transport_retry' not in evidence
+    for value in (credential, private_reasoning):
+        assert value not in json.dumps([evidence, session.state])
 
 
 def test_original_downloader_import_uses_reviewed_pin_only_when_required(tmp_path):
