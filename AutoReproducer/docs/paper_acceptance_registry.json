@@ -2298,6 +2298,30 @@
           "evidence": "https://proceedings.mlr.press/v198/dai22b/dai22b.pdf"
         }
       ]
+    },
+    {
+      "id": "adaspec-graph-node-distinguishability",
+      "title": "AdaSpec: Adaptive Spectrum for Enhanced Node Distinguishability",
+      "aliases": [
+        "AdaSpec"
+      ],
+      "source_ids": [
+        "https://proceedings.iclr.cc/paper_files/paper/2026/file/8a724af64e891da5c84078af2c308a72-Paper-Conference.pdf"
+      ],
+      "pdf_sha256": [
+        "818cfab6df66cf40c2797a5d5cdba4419bff05583b428da4d9e064aa5a7b3cbd"
+      ],
+      "repository_url": "https://github.com/Mia-321/AdaSpec",
+      "repository_revision": "d76aa64d3075a73b014345548473d672f103045a",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 2 ChebNet(M) with AdaSpec on Cornell, original small/script_small.sh",
+          "evidence": "https://proceedings.iclr.cc/paper_files/paper/2026/file/8a724af64e891da5c84078af2c308a72-Paper-Conference.pdf"
+        }
+      ]
     }
   ]
 }
