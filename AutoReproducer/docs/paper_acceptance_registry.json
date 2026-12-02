@@ -2190,14 +2190,20 @@
       ],
       "repository_url": "https://github.com/greydanus/hamiltonian-nn",
       "repository_revision": "bcc362235dc623ffe48f22ccc22417e02e9803b4",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "evidence": "https://arxiv.org/pdf/1906.01563"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "ordinary_author_execution_failed_before_training_at_dependency_import",
+          "evidence": "docs/evidence/hnn_browser_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The original frozen browser trial exposed an isolated health check importing a distribution's display name instead of the Python module named in the author's traceback."
     }
   ]
 }
