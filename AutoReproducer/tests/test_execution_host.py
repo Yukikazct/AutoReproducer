@@ -75,6 +75,33 @@ def test_hardware_probe_respects_visible_numeric_devices(monkeypatch):
     assert execution_host.probe_execution_host()['gpu_probe_confirmed'] is False
 
 
+@pytest.mark.parametrize('flag,action,guard,argv,disabled', [
+    ('--cuda', 'store_false', 'args.cuda', ['--cuda'], True),
+    ('--cuda', 'store_false', 'args.cuda', [], False),
+    ('--cuda', 'store_true', 'args.cuda', [], True),
+    ('--cuda', 'store_true', 'args.cuda', ['--cuda'], False),
+    ('--no-cuda', 'store_true', 'not args.no_cuda', ['--no-cuda'], True),
+    ('--cuda', 'store_true', 'args.cuda', ['--cu'], False),
+])
+def test_author_bool_selects_actual_cuda_branch(flag, action, guard, argv, disabled):
+    source = ('import argparse\nparser = argparse.ArgumentParser()\n'
+              f'parser.add_argument({flag!r}, action={action!r})\n'
+              f'args = parser.parse_args()\nif {guard}:\n    model.cuda()\n    features.to("cuda")\n')
+    evidence = execution_host.disabled_cuda_placement(source, argv, inventory={}, source_path='train.py')
+    assert bool(evidence) is disabled
+    if disabled:
+        assert len(evidence) == 1
+        assert evidence[0]['option'] == flag and evidence[0]['guard'] == guard
+
+
+@pytest.mark.parametrize('other_code', ['model.cuda()', 'args.cuda = True', 'adjust(args)'])
+def test_uncertain_or_unconditional_cuda_is_not_disabled_by_a_guard(other_code):
+    source = ("import argparse\nparser = argparse.ArgumentParser()\n"
+              "parser.add_argument('--cuda', action='store_false')\nargs = parser.parse_args()\n"
+              f'{other_code}\nif args.cuda:\n    model.cuda()\n')
+    assert not execution_host.disabled_cuda_placement(source, ['--cuda'], inventory={}, source_path='train.py')
+
+
 @pytest.mark.parametrize('operation', ["sys.path.append('models/')", "sys.path.insert(0, 'models/')"])
 def test_literal_author_search_path_resolves_fixed_local_source(tmp_path, operation):
     fixture = make_experiment(tmp_path)

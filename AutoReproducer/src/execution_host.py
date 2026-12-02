@@ -1,5 +1,6 @@
 """Read actual GPU placement and original CLI options without importing author code."""
 import ast
+from collections import Counter
 import csv
 import os
 import shutil
@@ -28,6 +29,101 @@ def probe_execution_host():
     except (OSError, subprocess.TimeoutExpired):
         pass
     return result
+
+
+def _cuda_placement_call(node):
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    if node.func.attr == 'cuda':
+        return True
+    if (node.func.attr in {'set_device', 'synchronize', 'current_device', 'init'}
+            and isinstance(node.func.value, ast.Attribute) and node.func.value.attr == 'cuda'):
+        return True
+    if node.func.attr not in {'to', 'device'}:
+        return False
+    values = [*node.args[:1], *(item.value for item in node.keywords if item.arg == 'device')]
+    return any(isinstance(value, ast.Constant) and isinstance(value.value, str)
+               and value.value.split(':', 1)[0] == 'cuda' for value in values)
+
+
+def disabled_cuda_placement(source, arguments, *, inventory, source_path):
+    """Identify direct CUDA placement guarded off by an original argparse boolean."""
+    from src.author_cli_inference import infer_cli
+
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    nodes = list(ast.walk(tree))
+    calls = [node for node in nodes if _cuda_placement_call(node)]
+    if not calls:
+        return []
+    parsers = [node for node in tree.body if isinstance(node, ast.Assign) and len(node.targets) == 1
+               and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Call)
+               and isinstance(node.value.func, ast.Attribute) and node.value.func.attr == 'parse_args'
+               and not node.value.args and not node.value.keywords]
+    if len(parsers) != 1:
+        return []
+    namespace = parsers[0].targets[0].id
+    parents = {child: parent for parent in nodes for child in ast.iter_child_nodes(parent)}
+    for node in nodes:
+        if isinstance(node, ast.arg) and node.arg == namespace:
+            return []
+        if not isinstance(node, ast.Name) or node.id != namespace or node is parsers[0].targets[0]:
+            continue
+        parent = parents[node]
+        direct_read = (isinstance(parent, ast.Attribute) and isinstance(parent.ctx, ast.Load))
+        print_read = (isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name)
+                      and parent.func.id == 'print' and node in parent.args)
+        if not isinstance(node.ctx, ast.Load) or not (direct_read or print_read):
+            return []
+    cli = infer_cli(source, inventory=inventory, source_path=source_path)
+    if not cli or not cli['complete'] or not any(
+            item['line'] == parsers[0].value.lineno and item['quote'] == ast.get_source_segment(source, parsers[0].value)
+            for item in cli['evidence'] if 'line' in item):
+        return []
+    tokens = arguments[:arguments.index('--')] if '--' in arguments else arguments
+    switches = {}
+    destinations = Counter(option['dest'] for option in cli['options'])
+    defaults = {item['dest']: item['value'] for item in cli['defaults']}
+    for option in cli['options']:
+        if (option['action'] not in {'store_true', 'store_false'}
+                or destinations[option['dest']] != 1):
+            continue
+        flags = option['flags']
+        if any(token.startswith('--') and token not in flags and any(flag.startswith(token) for flag in flags)
+               for token in tokens):
+            continue
+        supplied = next((token for token in tokens if token in flags), None)
+        default = defaults.get(option['dest'])
+        value = option['action'] == 'store_true' if supplied else default
+        if type(value) is bool:
+            switches[option['dest']] = {'option': supplied or flags[0], 'explicit': supplied is not None,
+                'value': value, 'action': option['action'], 'line': option['line'], 'quote': option['quote']}
+    evidence = []
+    recorded_guards = set()
+    for call in calls:
+        child = call
+        while child in parents:
+            parent = parents[child]
+            if isinstance(parent, ast.If) and child is not parent.test:
+                guard = parent.test
+                negated = isinstance(guard, ast.UnaryOp) and isinstance(guard.op, ast.Not)
+                expression = guard.operand if negated else guard
+                if (isinstance(expression, ast.Attribute) and isinstance(expression.value, ast.Name)
+                        and expression.value.id == namespace and expression.attr in switches):
+                    switch = switches[expression.attr]
+                    branch = (not switch['value']) if negated else switch['value']
+                    if branch != (child in parent.body):
+                        if len(evidence) < 8 and parent not in recorded_guards:
+                            recorded_guards.add(parent)
+                            evidence.append({**switch, 'guard_line': guard.lineno,
+                                'guard': ast.get_source_segment(source, guard), 'placement_line': call.lineno})
+                        break
+            child = parent
+        else:
+            return []
+    return evidence
 
 
 def _memory_capacity():
