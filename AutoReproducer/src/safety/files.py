@@ -1,10 +1,23 @@
-"""Directory removal that handles Windows read-only repository objects."""
+"""Filesystem operations for managed repository files and directories."""
 import os
 import shutil
 import stat
+import time
 from pathlib import Path
 
 from src.safety.paths import filesystem_path, is_link
+
+
+def replace_file(source: Path, destination: Path) -> None:
+    """Briefly retry Windows sharing conflicts; permanent locks still fail."""
+    for attempt in range(11):
+        try:
+            os.replace(source, destination)
+            return
+        except OSError as exc:
+            if attempt == 10 or getattr(exc, "winerror", None) not in (5, 32, 33):
+                raise
+            time.sleep(0.05)
 
 
 def directory_bytes(directory):
