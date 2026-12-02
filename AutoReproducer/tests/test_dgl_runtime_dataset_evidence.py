@@ -9,6 +9,7 @@ import subprocess
 import pytest
 
 from src.runtime_dataset_evidence import audit_runtime_datasets, compile_runtime_dataset, discover_runtime_constructors, verify_runtime_datasets
+from src.experiments.observe_dgl_datasets import DGL_S3_REPO
 from test_runtime_dataset_evidence import setup
 
 
@@ -134,7 +135,8 @@ print('DGL_RECEIPT='+json.dumps({'records':records,'framework_version':dgl.__ver
 '''
     result = subprocess.run([str(executable), '-I', '-X', 'utf8', '-c', program, str(deps), str(Path.cwd()),
         str(workspace), str(root / 'actual_cora'), json.dumps(declaration)],
-        env={**os.environ, 'DGLBACKEND': 'pytorch'}, capture_output=True, text=True, encoding='utf-8', timeout=180)
+        env={**os.environ, 'DGLBACKEND': 'pytorch', 'DGL_REPO': DGL_S3_REPO},
+        capture_output=True, text=True, encoding='utf-8', timeout=180)
     assert result.returncode == 0, result.stderr
     output = json.loads(next(line for line in result.stdout.splitlines() if line.startswith('DGL_RECEIPT=')).split('=', 1)[1])
     assert output['framework_version'] == '1.1.2'
@@ -151,8 +153,28 @@ def test_actual_native_dgl_cora_binds_all_files_and_split_metadata(native_cora):
     assert record['mask_counts'] == {'train': 140, 'validation': 500, 'test': 1000}
     assert len([f for f in record['files'].values() if f['role'] == 'raw']) == 8
     assert len([f for f in record['files'].values() if f['role'] == 'processed']) == 2
-    assert record['source_url'] == 'https://data.dgl.ai/dataset/cora_v2.zip'
-    assert verify_runtime_datasets({'datasets': [declaration]}, [{'native_datasets': output['records']}], workspace)[0]['verified']
+    assert record['source_url'] == DGL_S3_REPO + 'dataset/cora_v2.zip'
+    result = audit_runtime_datasets({'datasets': [declaration]}, [{'native_datasets': output['records']}], workspace)
+    assert result['verified'] and result['benchmark_inputs_verified']
+
+
+def test_public_split_check_rejects_a_different_mask_with_the_same_size(native_cora):
+    from src.runtime_dataset_reference import audit_dgl_benchmark
+    from src.agents.report_generator import _runtime_dataset_lines
+    workspace, declaration, output = native_cora
+    source, = verify_runtime_datasets({'datasets': [declaration]}, [{'native_datasets': output['records']}], workspace)
+    source = deepcopy(source)
+    later = deepcopy(source['observations'][0])
+    later['tensor_evidence']['test_mask']['sha256'] = 'e' * 64
+    source['observations'].append(later)
+    comparison = audit_dgl_benchmark(source)
+    assert comparison['status'] == 'mismatch' and comparison['raw_files_match'] is True
+    assert comparison['mask_mismatches'] == [{'observation_index': 1, 'mask': 'test_mask'}]
+    assert comparison['public_masks_match'] is False
+    source['benchmark_reference_audit'] = comparison
+    report = '\n'.join(_runtime_dataset_lines({'sources': [source]}))
+    assert '固定 GCN 基准 raw 文件**: 一致' in report
+    assert '固定 GCN 基准公开划分 mask**: 存在差异' in report
 
 
 @pytest.mark.parametrize('damage', ['missing_raw', 'native_identity', 'version', 'mask_count'])
@@ -216,7 +238,8 @@ runpy.run_path(str(runtime/'observe_author.py'),run_name='__main__')
 '''
     result = subprocess.run([os.environ['AUTOREPRO_TEST_DGL_PYTHON'], '-I', '-X', 'utf8', '-c', program,
         str(runtime), os.environ['AUTOREPRO_TEST_DGL_DEPS'], str(Path.cwd())], cwd=workspace,
-        env={**os.environ, 'DGLBACKEND': 'pytorch', 'CUDA_VISIBLE_DEVICES': '', 'OMP_NUM_THREADS': '1'},
+        env={**os.environ, 'DGLBACKEND': 'pytorch', 'DGL_REPO': DGL_S3_REPO,
+             'CUDA_VISIBLE_DEVICES': '', 'OMP_NUM_THREADS': '1'},
         capture_output=True, text=True, encoding='utf-8', timeout=120)
     assert result.returncode == 0, result.stderr
     assert 'DGL_AUTHOR_COMPLETED' in result.stdout
@@ -226,7 +249,9 @@ runpy.run_path(str(runtime/'observe_author.py'),run_name='__main__')
     execution = {'success': True, 'steps': [{'id': 'train', 'executed': True, 'success': True,
                   'exit_code': 0, 'stdout': result.stdout, 'stderr': result.stderr}]}
     verified = verify_author_execution(plan, workspace, execution, 'a' * 64)
-    assert audit_runtime_datasets(plan, verified['author_execution'], workspace)['verified'] is True
+    audit = audit_runtime_datasets(plan, verified['author_execution'], workspace, compare_canonical_source=True)
+    assert audit['verified'] and audit['benchmark_inputs_verified'] and audit['canonical_source_match_verified']
+    assert not audit['paper_protocol_verified']
     assert verified['paper_metrics_verified'] is False and verified['is_reproduced'] is None
     assert hashlib.sha256(path.read_bytes()).hexdigest() == sha
     assert materialized['files'][f'{CAPTURE_DIR}/observe_dgl_datasets.py']

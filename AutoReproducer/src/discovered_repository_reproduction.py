@@ -1437,12 +1437,16 @@ class DiscoveredRepositoryReproduction:
                 data['runtime_dataset_evidence'] = validation['runtime_dataset_evidence'] = dataset_audit
                 validation['dataset_observation_verified'] = dataset_audit['verified']
                 validation['canonical_source_match_verified'] = dataset_audit['canonical_source_match_verified']
+                validation['benchmark_inputs_verified'] = dataset_audit.get('benchmark_inputs_verified', False)
                 data['dataset_provenance']['runtime_observation'] = dataset_audit
                 data['dataset_provenance']['reason'] = ('实际输入已按原加载器观测并在运行结束后核对；尚未与独立官方参考摘要核对。'
                     if dataset_audit['verified'] else '原作者代码已结束，完整输入观测未通过或尚未覆盖；保留未知状态。')
                 if dataset_audit['canonical_source_match_verified']:
                     data['dataset_provenance']['reason'] = ('实际 raw 输入与独立下载的当前 DGL 官方源逐文件一致；'
                         '上游不可变摘要、processed 图与论文完整协议仍未独立核验。')
+                if dataset_audit.get('benchmark_inputs_verified'):
+                    data['dataset_provenance']['reason'] = ('原加载器的八个 raw 文件与固定版本 GCN 基准逐文件一致，'
+                        '训练、验证及测试 mask 与该基准逐节点一致。论文采用的完整协议需另行核对。')
                 for filename, value in [('runtime_dataset_evidence.json', dataset_audit),
                                         ('dataset.json', data['dataset_provenance'])]:
                     try:
