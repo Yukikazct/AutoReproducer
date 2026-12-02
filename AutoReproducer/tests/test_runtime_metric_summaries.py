@@ -14,6 +14,46 @@ Dataset: cora Test accuracy of 10 runs: mean 0.83280, std 0.00040
 """
 
 
+@pytest.mark.parametrize('intervening,second_operand,expected', [
+    ('', 'early_scores', [.0044, .0056]),
+    ('', 'other_scores', [None, None]),
+    ('final_sd = 0.0\n', 'early_scores', [None, None]),
+    ('mutate()\n', 'early_scores', [None, None]),
+])
+def test_selection_summary_pairs_bind_distinct_frozen_reductions(tmp_path, intervening, second_operand, expected):
+    source = ('import numpy as np\n'
+              'value, final_sd = np.mean(scores), np.std(scores)\n'
+              f'early, early_sd = np.mean(early_scores), np.std({second_operand})\n'
+              + intervening +
+              'print(f"# final_acc: {value:.4f}±{final_sd:.4f}")\n'
+              'print(f"# early-stopping_acc: {early:.4f}±{early_sd:.4f}")\n').encode()
+    (tmp_path / 'main.py').write_bytes(source)
+    lines = ['# final_acc: 0.8397±0.0044', '# early-stopping_acc: 0.8386±0.0056']
+    execution = {'steps': [{'id': 'train', 'success': True, 'exit_code': 0, 'stdout': '\n'.join(lines),
+                            'stderr': 'Epoch 299: test_acc: 0.8400'}]}
+    plan = {'steps': [{'id': 'train', 'entrypoint': {'source_path': 'main.py'}}]}
+    rows, errors = collect_author_metrics(execution, workspace=tmp_path, plan=plan,
+        sources={'main.py': hashlib.sha256(source).hexdigest()})
+    assert not errors and len(rows) == 3 and rows[-1]['split'] == 'test'
+    assert [row['source_quote'] for row in rows[:2]] == lines
+    assert [row['output_label'] for row in rows[:2]] == ['final_acc', 'early-stopping_acc']
+    assert [row['value'] for row in rows[:2]] == [.8397, .8386]
+    assert [row.get('std') for row in rows[:2]] == expected
+    for row, std in zip(rows, expected):
+        assert row['name'] == 'accuracy' and row['split'] == row['unit'] == '' and 'runs' not in row
+        if std is None:
+            assert row['uncertainty_kind'] == 'unknown' and 'aggregation' not in row
+        else:
+            assert row['aggregation'] == 'mean' and row['uncertainty_source']['path'] == 'main.py'
+
+
+def test_selection_summary_does_not_parse_target_or_choose_an_unqualified_checkpoint():
+    for line in ['# final_acc: 0.7±0.02 expected', 'Paper final_acc: 0.7±0.02',
+                 '# final_acc: 0.7±2%', '# final_train: 0.7±0.02']:
+        assert parse_runtime_metrics(line, preserve_contexts=True) == ([], [])
+    assert parse_runtime_metrics('# early-stopping_acc: 0.7±0.02') == ([], [])
+
+
 @pytest.mark.parametrize('sd_operand,expected', [('scores', 0.1864), ('losses', None)])
 def test_scalar_tensor_statistics_keep_original_log_and_source_bindings(tmp_path, sd_operand, expected):
     raw = ("print('Average accuracy:', scores.mean())\n" + f"print('STD:', {sd_operand}.std())\n").encode()

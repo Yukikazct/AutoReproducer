@@ -46,6 +46,10 @@ _FINAL_SPACE_METRIC = re.compile(
     r'\s*Final\s+(?P<split>train|test|validation)\s+(?P<name>' + _METRIC_LABEL + r')\s+'
     r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
     r'(?:\s*(?:±|\+/-)\s*(?P<spread>' + NUMBER_PATTERN + r')\s*(?P<spread_percent>%)?)?\s*', re.I)
+_SELECTION_SUMMARY = re.compile(
+    r'\s*#?\s*(?P<label>(?:final|early[-_]stopping)[-_](?P<name>' + _METRIC_LABEL + r'))'
+    r'\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%?)\s*(?:±|\+/-)\s*'
+    r'(?P<spread>' + NUMBER_PATTERN + r')\s*(?P<spread_percent>%?)\s*', re.I)
 _NONOBSERVATION_RE = re.compile(r'\b(?:planned|expected|hypothetical|not|never)\b', re.I)
 _RUNS_RE = re.compile(r'(?<![\w.,+−–—-])(?:(?P<before>' + _RUN_COUNT + r')\s+'
     r'(?:(?:independent|random|repeated)\s+)?(?:runs|trials|seeds|repeats)|'
@@ -210,7 +214,8 @@ def _select_records(records, preserve_contexts=False):
         split = str(record.get("split") or "").lower()
         rank = (stage in _FINAL_STAGES, split in {"test", "eval", "evaluation"},
                 record.get('aggregation') in {'mean', 'median', 'best'})
-        identity = (key, split, record.get("dataset", ""), record.get("method", "")) if preserve_contexts else key
+        identity = (key, split, record.get("dataset", ""), record.get("method", ""),
+                    record.get("output_label", "")) if preserve_contexts else key
         if identity not in ranks or rank >= ranks[identity]:
             selected[identity], ranks[identity] = {**record, "name": key}, rank
     return list(selected.values())
@@ -362,6 +367,17 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                 pending_summary = {'ambiguous': True}
             continue
         line_start = len(records)
+        selected = _SELECTION_SUMMARY.fullmatch(line) if preserve_contexts else None
+        if (selected and norm_metric_key(selected['name']) in known_names
+                and (not selected['spread_percent'] or selected['percent'])):
+            # The label identifies which weights were scored. It establishes
+            # neither the evaluated split nor the meaning of the uncertainty.
+            records.append({'name': norm_metric_key(selected['name']), 'output_label': selected['label'],
+                            'value': metric_number(selected['value']), 'stage': 'final', 'split': '',
+                            'unit': 'percent' if selected['percent'] else '',
+                            'reported_uncertainty': metric_number(selected['spread']), 'uncertainty_kind': 'unknown',
+                            'source': f'stdout:{line_number}', 'source_quote': line.strip()})
+            continue
         final_metric = _FINAL_SPACE_METRIC.fullmatch(line)
         if final_metric and norm_metric_key(final_metric['name']) in known_names:
             split = final_metric['split'].lower()

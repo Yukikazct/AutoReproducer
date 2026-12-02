@@ -109,30 +109,46 @@ def _summary_std_candidates(record, match, fields, literals, numpy_aliases):
     return candidates
 
 
+def _reduction_pair(statement, numpy_aliases):
+    if not (isinstance(statement, ast.Assign) and len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Tuple) and isinstance(statement.value, ast.Tuple)):
+        return None
+    targets, reductions = statement.targets[0].elts, statement.value.elts
+    if (len(targets) != 2 or len(reductions) != 2 or not all(isinstance(t, ast.Name) for t in targets)
+            or targets[0].id == targets[1].id or any(t.id in numpy_aliases for t in targets)):
+        return None
+    if not all(isinstance(call, ast.Call) and len(call.args) == 1 and not call.keywords
+               and isinstance(call.args[0], ast.Name) and _attribute(call.func) in
+               [[alias, op] for alias in numpy_aliases] for call, op in zip(reductions, ('mean', 'std'))):
+        return None
+    if reductions[0].args[0].id == reductions[1].args[0].id:
+        return targets, reductions, statement.lineno
+    return None
+
+
 def _assigned_reductions(tree, numpy_aliases):
-    """Bind a pair of local reductions to the immediately following print statement."""
+    """Track adjacent reduction pairs and side-effect-free summary prints in one block."""
     assigned = {}
     for block in ast.walk(tree):
         for _, statements in ast.iter_fields(block):
             if not isinstance(statements, list):
                 continue
-            for definition, statement in zip(statements, statements[1:]):
-                if not (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call)
-                        and isinstance(definition, ast.Assign) and len(definition.targets) == 1
-                        and isinstance(definition.targets[0], ast.Tuple) and isinstance(definition.value, ast.Tuple)):
+            pairs = {}
+            for statement in statements:
+                pair = _reduction_pair(statement, numpy_aliases)
+                if pair:
+                    names = tuple(t.id for t in pair[0])
+                    pairs = {k: v for k, v in pairs.items() if set(k).isdisjoint(names)}
+                    pairs[names] = pair
                     continue
-                targets, reductions = definition.targets[0].elts, definition.value.elts
-                if (len(targets) != 2 or len(reductions) != 2
-                        or not all(isinstance(target, ast.Name) for target in targets)
-                        or targets[0].id == targets[1].id):
-                    continue
-                if not all(isinstance(call, ast.Call) and len(call.args) == 1 and not call.keywords
-                           and isinstance(call.args[0], ast.Name)
-                           and _attribute(call.func) in [[alias, op] for alias in numpy_aliases]
-                           for call, op in zip(reductions, ('mean', 'std'))):
-                    continue
-                if reductions[0].args[0].id == reductions[1].args[0].id:
-                    assigned[statement.value] = (targets, reductions, definition.lineno)
+                if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+                    call = statement.value
+                    if (_print_template(call, numpy_aliases) is not None and not call.keywords and
+                            all(isinstance(n, (ast.JoinedStr, ast.FormattedValue, ast.Constant, ast.Name,
+                                               ast.Load, ast.BinOp, ast.Mult)) for n in ast.walk(call.args[0]))):
+                        assigned[call] = list(pairs.values())
+                        continue
+                pairs.clear()
     return assigned
 
 
@@ -149,7 +165,7 @@ def _assigned_summary_candidate(record, node, fields, literals, match, assignmen
                                      and re.fullmatch(r'(?:\.\d{1,2})?[fFeEgG]', str(spec.values[0].value))):
             return None
     label = re.search(r'([A-Za-z][\w-]*)\s*[:=]\s*$', literals[0])
-    if not label or norm_metric_key(label[1]) != record['name']:
+    if not label or norm_metric_key(label[1]) != norm_metric_key(record.get('output_label') or record['name']):
         return None
     targets, reductions, line = assignment
     scales = []
@@ -193,9 +209,10 @@ def _annotate_summary_std(records, tree, numpy_aliases, path, source_sha256):
                 candidates.extend((*candidate, None) for candidate in
                     _summary_std_candidates(record, match, fields, literals, numpy_aliases))
             elif node in assigned:
-                candidate = _assigned_summary_candidate(record, node, fields, literals, match, assigned[node])
-                if candidate:
-                    candidates.append(candidate)
+                for assignment in assigned[node]:
+                    candidate = _assigned_summary_candidate(record, node, fields, literals, match, assignment)
+                    if candidate:
+                        candidates.append(candidate)
             if not candidates:
                 # A different helper can print the exact same line using SEM
                 # or an untyped value. Static source matching cannot identify
