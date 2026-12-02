@@ -77,6 +77,35 @@ def train(model, optimizer, data):
     assert accepted['completion'] == capture['completion']
 
 
+@pytest.mark.parametrize('iterator,offered,expected', [
+    ('range(1000)', '0', 1),
+    ('range(1, 1001)', '1', 0),
+    ('range(start, stop)', 0, 0),
+])
+def test_author_epoch_offset_preserves_numeric_contract_and_uses_original_range(tmp_path, iterator, offered, expected):
+    capture, packet, _ = contract_fixture(tmp_path, f'for epoch in {iterator}:\n    optimizer.step()')
+    capture['completion'] = {'kind': 'author_epoch_counter', 'epoch_counter': 'epoch',
+                             'epoch_offset': offered, 'updates_per_epoch': 1}
+    accepted = validate_capture(capture, packet, tmp_path)
+    assert accepted['completion']['epoch_offset'] == expected
+    assert type(accepted['completion']['epoch_offset']) is int
+    assert capture['completion']['epoch_offset'] == offered
+
+
+@pytest.mark.parametrize('iterator,offered', [
+    ('range(start, stop)', '0'), ('range(0, 1000, 2)', '1'),
+    ('range(1000)', '01'), ('range(1000)', ' 0'), ('range(1000)', '０'),
+    ('range(1000)', '2'), ('range(1000)', True), ('range(1000)', 1.0),
+    ('range(1000)', -1), ('range(1000)', None), ('range(1000)', {}),
+])
+def test_author_epoch_offset_rejects_invalid_values_before_capture(tmp_path, iterator, offered):
+    capture, packet, _ = contract_fixture(tmp_path, f'for epoch in {iterator}:\n    optimizer.step()')
+    capture['completion'] = {'kind': 'author_epoch_counter', 'epoch_counter': 'epoch',
+                             'epoch_offset': offered, 'updates_per_epoch': 1}
+    with pytest.raises(ValueError, match=r'completion\.epoch_offset must be the JSON integer 0 or 1'):
+        validate_capture(capture, packet, tmp_path)
+
+
 @pytest.mark.parametrize('body,helpers', [
     ('for epoch in range(1000):\n    optimizer.step()\nreturn model', ''),
     ('''

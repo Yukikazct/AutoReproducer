@@ -1565,7 +1565,11 @@ flat object starting with kind; never return {single_run:{...}} or
 {native_series:{...}}. model names the trained instance variable, not its class.
 The only kind literals are torch_classification and torch_classification_series;
 native_series is an option heading, never a kind. For fixed_steps use exactly
-completion:{kind:'fixed_steps'}, with no epoch-counter fields. Series
+completion:{kind:'fixed_steps'}, with no epoch-counter fields. For author_epoch_counter
+use native JSON integers for epoch_offset (0 or 1) and updates_per_epoch (positive).
+For example, a zero-based loop with one optimizer update per epoch has
+{"kind":"author_epoch_counter","epoch_counter":"epoch","epoch_offset":1,"updates_per_epoch":1}.
+Use the original counter name and counts from the selected author source. Series
 expected_optimizer_steps is PER native run, not the sum over repetitions.
 When the selected original command fixes a test count, use that integer;
 stratified_remainder is only for its separately supported source algorithm.

@@ -31,10 +31,8 @@ SERIES_CAPTURE_SCHEMA = {
     "expected_runs": "positive_source_cited_integer",
     "expected_test_samples": "ordered source-cited integer list OR {kind:'stratified_remainder',mode:'dense|sparse',rate_source:{path,function},sampler_source:{path,function}}; the complete original split functions must be cited, fractions are compiled from their source",
     "expected_optimizer_steps": "source_cited_per_run_maximum_optimizer_steps",
-    "completion": {"kind": "fixed_steps OR author_epoch_counter",
-                   "epoch_counter": "local_identifier_only_for_author_epoch_counter",
-                   "epoch_offset": "0_or_1_only_for_author_epoch_counter",
-                   "updates_per_epoch": "positive_source_cited_integer_only_for_author_epoch_counter"},
+    "completion": {"kind": "author_epoch_counter", "epoch_counter": "original_local_identifier",
+                   "epoch_offset": 1, "updates_per_epoch": 1},
     "aggregation": "mean",
 }
 CAPTURE_SCHEMA = {"single_run": SINGLE_CAPTURE_SCHEMA, "native_series": SERIES_CAPTURE_SCHEMA}
@@ -277,13 +275,18 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             if (set(completion) != {"kind", "epoch_counter", "epoch_offset", "updates_per_epoch"}
                     or not isinstance(completion["epoch_counter"], str)
                     or not _IDENTIFIER.fullmatch(completion["epoch_counter"])
-                    or type(completion["epoch_offset"]) is not int or completion["epoch_offset"] not in {0, 1}
                     or type(completion["updates_per_epoch"]) is not int
                     or not 0 < completion["updates_per_epoch"] <= capture["expected_optimizer_steps"]):
                 raise ValueError("Author epoch completion needs a local counter and fixed source-backed multiplier")
-            offset = _source_epoch_offset(container, completion['epoch_counter'])
-            if offset is not None:
-                completion['epoch_offset'] = offset
+            offset = completion['epoch_offset']
+            source_offset = _source_epoch_offset(container, completion['epoch_counter'])
+            numeric_offset = type(offset) is int and offset in (0, 1)
+            source_backed_digit = source_offset is not None and type(offset) is str and offset in ('0', '1')
+            if not (numeric_offset or source_backed_digit):
+                raise ValueError("completion.epoch_offset must be the JSON integer 0 or 1; "
+                                 "a quoted digit requires an unambiguous pinned author range")
+            if source_offset is not None:
+                completion['epoch_offset'] = source_offset
         else:
             raise ValueError("Unknown native series completion rule")
     reported = capture.get("reported_metric")
