@@ -2140,6 +2140,11 @@ class CodeExecutorAgent(BaseAgent):
                             in MODULE_TO_PYPI.items()}
             # Multiple aliases exist for BeautifulSoup; use its public module.
             import_names["beautifulsoup4"] = "bs4"
+            observed_imports = {}
+            for module in env_config.get("dependency_health_imports", []):
+                if isinstance(module, str) and module.isidentifier():
+                    package = canonicalize_name(python_package_for(module))
+                    observed_imports.setdefault(package, []).append(module)
             parsed = []
             for raw in requirements.splitlines():
                 line = raw.strip()
@@ -2151,9 +2156,13 @@ class CodeExecutorAgent(BaseAgent):
                     continue
                 requirement = Requirement(line)
                 name = canonicalize_name(requirement.name)
-                parsed.append({"name": name, "specifier": str(requirement.specifier),
-                               "marker": str(requirement.marker) if requirement.marker else "",
-                               "module": import_names.get(name, requirement.name.replace("-", "_"))})
+                modules = list(observed_imports.get(name, []))
+                if name in import_names:
+                    modules.append(import_names[name])
+                for module in dict.fromkeys(modules or [requirement.name.replace("-", "_")]):
+                    parsed.append({"name": name, "specifier": str(requirement.specifier),
+                                   "marker": str(requirement.marker) if requirement.marker else "",
+                                   "module": module, "distribution_spelling_only": not modules})
             env = self._pip_env()
             env["MPLBACKEND"] = "Agg"
             env["PYTHONNOUSERSITE"] = "1"

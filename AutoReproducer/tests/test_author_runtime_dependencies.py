@@ -53,6 +53,7 @@ def test_unknown_imports_use_author_declarations_or_wait_for_actual_error(tmp_pa
     assert compiled['deferred_runtime_imports'][0]['module'] == 'missing_dependency'
     environment = environment_for_plan({**plan(), 'requirements': compiled})
     assert 'einops==0.8.0' in environment['requirements_txt']
+    assert 'einops' in environment['dependency_health_imports']
     packet['author_execution_only'] = False
     with pytest.raises(ValueError, match='outside the reviewed runtime'):
         _requirements(fixture['proposal']['requirements'], citations, packet, step=fixture['proposal']['steps'][0])
@@ -84,6 +85,7 @@ def test_two_missing_modules_install_and_retry_same_author_argv_without_ending_t
     assert all(call[1].get('deadline_monotonic') is None for call in runner.calls)
     assert 'einops==0.8.0' in runner.calls[1][1]['requirements_txt']
     assert 'pyyaml==6.0.2' in runner.calls[2][1]['requirements_txt']
+    assert runner.calls[2][1]['dependency_health_imports'] == ['einops', 'yaml']
     assert runner.calls[1][1]['auto_prepare'] is True and runner.calls[1][1]['require_prepared'] is False
     assert len(data['dependency_repair_attempts']) == 2 and len(validations) == 3
     assert 'einops==0.8.0' in result['effective_env_config']['requirements_txt']

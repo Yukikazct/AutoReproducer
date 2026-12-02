@@ -140,6 +140,36 @@ def test_google_drive_distribution_uses_original_public_import(layout):
             assert 'broken downloader dependency' in error
 
 
+@pytest.mark.parametrize(('wheel_entries', 'source_import', 'expected_error'), [
+    ('top_level', None, None),
+    ('record', None, None),
+    ('top_level', 'mixedwidget', None),
+    ('top_level', 'MixedWidget', "No module named 'MixedWidget'"),
+    ('ambiguous', None, 'ambiguous import casing'),
+    ('unrelated', None, "No module named 'MixedWidget'"),
+])
+def test_wheel_import_casing_preserves_explicit_source_imports(wheel_entries, source_import, expected_error):
+    directory = ce.DEPS_CACHE_ROOT / 'cased-wheel'
+    metadata = directory / 'mixedwidget-1.0.dist-info'
+    metadata.mkdir(parents=True)
+    (metadata / 'METADATA').write_text('Name: MixedWidget\nVersion: 1.0\n', encoding='utf-8')
+    name = 'somethingelse' if wheel_entries == 'unrelated' else 'mixedwidget'
+    (directory / (name + '.py')).write_text('VALUE = 1\n', encoding='utf-8')
+    if wheel_entries == 'record':
+        (metadata / 'RECORD').write_text(name + '.py,,\n', encoding='utf-8')
+    else:
+        names = [name, 'MixedWidget'] if wheel_entries == 'ambiguous' else [name]
+        (metadata / 'top_level.txt').write_text('\n'.join(names), encoding='utf-8')
+    instance = executor()
+    if source_import:
+        instance.env_config['dependency_health_imports'] = [source_import]
+    error = instance._check_local_dependency_health(directory, 'MixedWidget==1.0', 'import_casing')
+    if expected_error:
+        assert expected_error in (error or '')
+    else:
+        assert error is None, error
+
+
 @pytest.mark.parametrize("state", ["missing", "corrupt", "healthy"])
 def test_offline_presets_only_use_healthy_cached_dependencies(monkeypatch, tmp_path, state):
     directory = ce.DEPS_CACHE_ROOT / ce.reqs_digest(REQUIREMENTS)

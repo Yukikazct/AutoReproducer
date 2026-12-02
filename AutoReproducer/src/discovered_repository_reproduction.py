@@ -314,11 +314,14 @@ def environment_for_plan(plan):
         raise ValueError("缺少冻结的本次执行依赖")
     graph_wheels = any(value.split('==')[0] in {'torch-sparse', 'torch-scatter'} for value in checked)
     wheel_options = f"--find-links {GRAPH_WHEEL_LINKS[device]}\n" if graph_wheels else ''
+    source_imports = {item['module'].split('.')[0] for item in requirements.get('import_evidence', [])
+                      if isinstance(item, dict) and isinstance(item.get('module'), str)}
     return {"requirements_txt": f"--extra-index-url {index_url}\n" + wheel_options + "\n".join(checked) + "\n",
             "author_requirements": deepcopy(requirements.get("author", [])),
             "compatibility_reason": requirements.get("reason", ""),
             "note": f"基于作者依赖与源码导入选择的项目 {device.upper()} 兼容环境；不是论文原始运行环境的等价声明。",
             "auto_prepare": True, "dependency_health_check": True,
+            "dependency_health_imports": sorted(source_imports),
             "cache_lock_timeout_s": AUTO_PREPARATION_LOCK_TIMEOUT,
             **reviewed_python_requirement(checked, device)}
 
