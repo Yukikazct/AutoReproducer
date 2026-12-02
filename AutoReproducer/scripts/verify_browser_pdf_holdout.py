@@ -944,6 +944,9 @@ def main(args):
             try:
                 if args.allow_no_preview_link:
                     page.get_by_text(re.compile(re.escape("已上传：" + pdf.name))).wait_for(timeout=240000)
+                    # The upload receipt renders before PDF extraction. Wait for the
+                    # controls for this route before configuring or submitting it.
+                    page.get_by_label("AI 自动修复：失败后修复并重试", exact=True).wait_for(timeout=240000)
                 else:
                     page.get_by_text(re.compile(
                         r"PDF (?:原文代码声明|仓库候选)链接：" + re.escape(args.repo), re.I)).wait_for(timeout=240000)
