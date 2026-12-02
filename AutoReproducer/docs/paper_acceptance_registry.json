@@ -2328,6 +2328,30 @@
           "evidence": "https://proceedings.iclr.cc/paper_files/paper/2026/file/8a724af64e891da5c84078af2c308a72-Paper-Conference.pdf"
         }
       ]
+    },
+    {
+      "id": "csna",
+      "title": "Cost-Sensitive Neighborhood Aggregation for Heterophilous Graphs: When Does Per-Edge Routing Help?",
+      "aliases": [
+        "CSNA"
+      ],
+      "source_ids": [
+        "arxiv:2603.24291"
+      ],
+      "pdf_sha256": [
+        "8795bd03da4e9db6b7bf9486b558a180015344f5c47dd9259b2f8f6cc009a158"
+      ],
+      "repository_url": "https://github.com/eyal-weiss/CSNA-public",
+      "repository_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 3, CSNA lite, Texas first-layer edge concordance; 10 splits. The original run command writes Texas results before summarization.",
+          "evidence": "https://arxiv.org/pdf/2603.24291"
+        }
+      ]
     }
   ]
 }
