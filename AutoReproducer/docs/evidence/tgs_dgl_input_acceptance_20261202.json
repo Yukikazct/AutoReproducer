@@ -1,0 +1,305 @@
+{
+  "issue": 34,
+  "date": "2026-12-02",
+  "scope": "Fresh PDF and pinned original author command; independently verifies original DGL citation inputs and the selected paper’s Cora public split.",
+  "entry": "manual PDF + original command with product observer; no LLM planning/browser",
+  "paper": {
+    "title": "A Teacher-Free Graph Knowledge Distillation Framework with Dual Self-Distillation",
+    "source_ids": [
+      "arxiv:2403.03483"
+    ],
+    "repository_url": "https://github.com/LirongWu/TGS",
+    "repository_revision": "2c449e7b4855be64f1e5ce8d2f4e47a48c2b1cc7",
+    "pdf_url": "https://arxiv.org/pdf/2403.03483",
+    "pdf_sha256": "519d26e03da9e02e6ec1815f63349255f745b0465b1562dc16db9dc41a866977",
+    "pdf_pages": 11,
+    "repository_link_page": 2
+  },
+  "paper_data_protocol": {
+    "paper_page": 5,
+    "quote": "For the two small-scale datasets, Cora and Citeseer, we follow the data splitting strategy in [35].",
+    "reference_35": {
+      "page": 10,
+      "work": "T. N. Kipf and M. Welling, Semi-supervised classification with graph convolutional networks, arXiv:1609.02907."
+    },
+    "table_1_page": 6,
+    "table_1_cora": {
+      "nodes": 2708,
+      "undirected_edges": 5278,
+      "features": 1433,
+      "classes": 7
+    },
+    "author_mask_usage_file": "code/dataset.py",
+    "author_mask_usage_source_sha256": "cd5eb59963467af06d72b0b6d96c338693efd15e214bf93cb73ec0edca59dcb9",
+    "author_mask_usage": "For Cora and model_mode=0, the author reads the original graph.ndata train_mask/val_mask/test_mask directly; alternate label-rate and noise branches are inactive. The observed native masks match the cited GCN public split node-for-node."
+  },
+  "freeze": {
+    "product_base_commit": "37d36af9b2b2410e762d7a5cadb43146597b1e68",
+    "product_files": 219,
+    "product_source_sha256_before": "53107aa9305e864d1ea46c9d01bb1e37be635d369d58a5e5b8f3e3c5ba848c8a",
+    "product_source_sha256_after": "53107aa9305e864d1ea46c9d01bb1e37be635d369d58a5e5b8f3e3c5ba848c8a",
+    "dgl_product_files_sha256": {
+      "src/dgl_benchmark_reference.py": "a0f9df851af6b2a214b6e8ecfd616987b5298c39492150493352d35839bb866c",
+      "src/experiments/observe_datasets.py": "6ec74c48883a8c0f05f47f56c895a629a93a1079be02acab3aad463994c5f756",
+      "src/experiments/observe_dgl_datasets.py": "5049e6aa2e0f7ba86e3b3a37cb5c76bad8f840ed3a0339b80429b1070ed07df0",
+      "src/runtime_dataset_evidence.py": "5f57c492f0853967e9f26565f7d4f16e878a5667b70a2bad610d7b5c1bf0cbb6",
+      "src/runtime_dataset_reference.py": "aaf4009ede91dad61bbecedda7eb3cd4da1fdf72e0009b86d91a6b83996c530f"
+    },
+    "eligibility_checked_before": {
+      "independent": true,
+      "paper_id": "tgs",
+      "pdf_sha256": "519d26e03da9e02e6ec1815f63349255f745b0465b1562dc16db9dc41a866977",
+      "source_sha256": "53107aa9305e864d1ea46c9d01bb1e37be635d369d58a5e5b8f3e3c5ba848c8a",
+      "registry_sha256": "0d56373434e4d3b6064ee0e331bd2555ac55a1545f58bfcc6e03e47e33e86e39"
+    },
+    "eligibility_checked_after": {
+      "independent": true,
+      "paper_id": "tgs",
+      "pdf_sha256": "519d26e03da9e02e6ec1815f63349255f745b0465b1562dc16db9dc41a866977",
+      "source_sha256": "53107aa9305e864d1ea46c9d01bb1e37be635d369d58a5e5b8f3e3c5ba848c8a",
+      "registry_sha256": "0d56373434e4d3b6064ee0e331bd2555ac55a1545f58bfcc6e03e47e33e86e39"
+    },
+    "author_tracked_files": 24,
+    "author_files_sha256_before": "8097a1dcb88e7bbc79662454048b2a09f3ae85548ecae69363aec1d0575e0a0b",
+    "author_files_sha256_after": "8097a1dcb88e7bbc79662454048b2a09f3ae85548ecae69363aec1d0575e0a0b",
+    "author_config_sha256": "f97f93c88d38a15c96d5998db2942832a6c4554b647e49d7977c4ac1abc9305e",
+    "execution_plan_sha256": "0e2d1dc829c2bd08190d0e50a76277437907fc72948fe40f87646af8845a73a9"
+  },
+  "run": {
+    "cwd": "code",
+    "argv": [
+      "python",
+      "main.py",
+      "--dataset",
+      "cora"
+    ],
+    "command_source": "README.md",
+    "config": {
+      "dataset": "cora",
+      "hid_dim": 1024,
+      "n_layers": 2,
+      "dropout": 0.5,
+      "ratio": 0.7,
+      "alpha": 0.8,
+      "epochs": 200,
+      "batch_size": 512,
+      "lr": 0.01,
+      "weight_decay": 0.0005,
+      "seed": 0,
+      "save_mode": 1,
+      "data_mode": 0,
+      "model_mode": 0
+    },
+    "runtime": "DGL 1.1.2, torch 2.5.1 CPU, Python 3.11; README lists DGL 0.6.1 and torch 1.6.0. DGL_REPO official S3; DGL_DOWNLOAD_DIR dedicated fresh cache. No author file edited.",
+    "duration_seconds": 2120.3,
+    "exit_code": 0,
+    "natural_return": true,
+    "optimizer_updates": 28140,
+    "training_observed": true,
+    "owned_child_exit_confirmed": true,
+    "observed_descendants": 1,
+    "active_descendants_after_exit": 0,
+    "author_log_sha256": "0db5e1c3d04ea6c41513f4cc77d45cdfa272bcc3e74c8589f5cf43852ec849e1",
+    "author_csv_sha256": "ea5d6ef23b9d4e57609a0f0362afe2d5ccbeed499c64ac8040fa69bf388212a6",
+    "author_test_at_best_validation_by_seed": [
+      0.8370000123977661,
+      0.8320000171661377,
+      0.8289999961853027,
+      0.8370000123977661,
+      0.8519999980926514
+    ],
+    "author_test_at_best_validation_mean_fraction": 0.8374000072479248,
+    "author_test_at_best_validation_std_fraction": 0.00791454108792138,
+    "paper_metrics_verified": false,
+    "is_reproduced": null
+  },
+  "dgl": {
+    "loader": {
+      "kind": "author_runtime",
+      "path": "code/dataset.py",
+      "function": "dataloader",
+      "dataset_class": "CoraGraphDataset",
+      "dataset_name": "cora",
+      "source_sha256": "cd5eb59963467af06d72b0b6d96c338693efd15e214bf93cb73ec0edca59dcb9",
+      "framework": "dgl.data",
+      "constructor_quotes": [
+        "dgl.data.CoraGraphDataset()"
+      ],
+      "framework_version": "1.1.2",
+      "framework_dataset_name": "cora_v2"
+    },
+    "loaded_before_training": true,
+    "postrun_input_files_checked": 10,
+    "source_url": "https://dgl-data.s3-accelerate.amazonaws.com/dataset/cora_v2.zip",
+    "graph": {
+      "sample_count": 1,
+      "num_nodes": 2708,
+      "num_edges": 10556,
+      "num_features": 1433,
+      "num_classes": 7,
+      "mask_counts": {
+        "train": 140,
+        "validation": 500,
+        "test": 1000
+      }
+    },
+    "files": {
+      "ind.cora_v2.x": {
+        "sha256": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+        "bytes": 22119,
+        "role": "raw"
+      },
+      "ind.cora_v2.y": {
+        "sha256": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+        "bytes": 4054,
+        "role": "raw"
+      },
+      "ind.cora_v2.tx": {
+        "sha256": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+        "bytes": 148025,
+        "role": "raw"
+      },
+      "ind.cora_v2.ty": {
+        "sha256": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+        "bytes": 28135,
+        "role": "raw"
+      },
+      "ind.cora_v2.allx": {
+        "sha256": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+        "bytes": 257305,
+        "role": "raw"
+      },
+      "ind.cora_v2.ally": {
+        "sha256": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+        "bytes": 47959,
+        "role": "raw"
+      },
+      "ind.cora_v2.graph": {
+        "sha256": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+        "bytes": 59847,
+        "role": "raw"
+      },
+      "ind.cora_v2.test.index": {
+        "sha256": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+        "bytes": 5000,
+        "role": "raw"
+      },
+      "cora_v2_dgl_graph.bin": {
+        "sha256": "353bd863f59d6302273d039d9cac391399b0c33aab9b5a879f34f10243a08241",
+        "bytes": 15726120,
+        "role": "processed"
+      },
+      "cora_v2_dgl_graph.pkl": {
+        "sha256": "558645f950c66edb97c190741bc43ceb194dcfb462d229eca9c6dbc7740e1166",
+        "bytes": 31,
+        "role": "processed"
+      }
+    },
+    "native_tensor_evidence": {
+      "feat": {
+        "shape": [
+          2708,
+          1433
+        ],
+        "dtype": "torch.float32",
+        "sha256": "1a213087243ca1ee26967d0809d04997d276f0911fe5f8d994f49b3aa873b675"
+      },
+      "label": {
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.int64",
+        "sha256": "d0018d7ffd314eb25a4904973f2c7eb1b7be135d668de42d453714724f8e9d03"
+      },
+      "train_mask": {
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.bool",
+        "sha256": "b211325c561d6f73f978a4b0f3d44571c58eb70ca55a2aa27b9d4988344476c1"
+      },
+      "val_mask": {
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.bool",
+        "sha256": "96c8f5dc197fc3c014b3d655f1c28d0d276221e867ca01d64f74edb39cfb7173"
+      },
+      "test_mask": {
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.bool",
+        "sha256": "ec05c123cc125ff38ad3963cba5d85415a2e7b125dc68064bbf65fb0661644e6"
+      }
+    },
+    "current_reference": {
+      "source_url": "https://dgl-data.s3-accelerate.amazonaws.com/dataset/cora_v2.zip",
+      "final_url": "https://dgl-data.s3-accelerate.amazonaws.com/dataset/cora_v2.zip",
+      "fetched_at": "2026-12-02T06:32:23.310557+00:00",
+      "archive_bytes": 132173,
+      "archive_sha256": "3f6099861562a320cfaf046eb158c52b74b8950bf06debdcc66e80dcef480b13"
+    },
+    "all_eight_current_reference_members_match": true,
+    "benchmark_reference": {
+      "status": "verified",
+      "raw_files_match": true,
+      "public_masks_match": true,
+      "reference_url": "https://github.com/tkipf/gcn/tree/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/data",
+      "split_source_url": "https://github.com/tkipf/gcn/blob/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/utils.py",
+      "dataset": "cora",
+      "observations": 1,
+      "raw_mismatches": [],
+      "mask_mismatches": []
+    },
+    "rendered_report_checked": true
+  },
+  "supplementary_native_input_checks": {
+    "citeseer": {
+      "raw_fixture_origin": "https://github.com/tkipf/gcn/tree/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/data",
+      "download_method": "GCN raw blobs checked against fixed SHA256 prior to native DGL construction; no live DGL ZIP comparison or paper training claimed",
+      "native_dgl": "1.1.2",
+      "masks": {
+        "train": 120,
+        "validation": 500,
+        "test": 1000
+      },
+      "nodes": 3327,
+      "files_checked": 10,
+      "benchmark": {
+        "status": "verified",
+        "raw_files_match": true,
+        "public_masks_match": true,
+        "reference_url": "https://github.com/tkipf/gcn/tree/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/data",
+        "split_source_url": "https://github.com/tkipf/gcn/blob/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/utils.py",
+        "dataset": "citeseer",
+        "observations": 1,
+        "raw_mismatches": [],
+        "mask_mismatches": []
+      }
+    },
+    "pubmed": {
+      "raw_fixture_origin": "https://github.com/tkipf/gcn/tree/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/data",
+      "download_method": "GCN raw blobs checked against fixed SHA256 prior to native DGL construction; no live DGL ZIP comparison or paper training claimed",
+      "native_dgl": "1.1.2",
+      "masks": {
+        "train": 60,
+        "validation": 500,
+        "test": 1000
+      },
+      "nodes": 19717,
+      "files_checked": 10,
+      "benchmark": {
+        "status": "verified",
+        "raw_files_match": true,
+        "public_masks_match": true,
+        "reference_url": "https://github.com/tkipf/gcn/tree/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/data",
+        "split_source_url": "https://github.com/tkipf/gcn/blob/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/utils.py",
+        "dataset": "pubmed",
+        "observations": 1,
+        "raw_mismatches": [],
+        "mask_mismatches": []
+      }
+    }
+  }
+}

@@ -1994,14 +1994,20 @@
       ],
       "repository_url": "https://github.com/zpeng27/GMI",
       "repository_revision": "3491e8ca0bd722f053a5b5cf86d85b687b232e73",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "outcome": "registered_unused_candidate",
           "evidence": "https://arxiv.org/pdf/2002.01169",
           "date": "2026-12-02"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "original_author_completed_then_comparison_replayed",
+          "evidence": "docs/evidence/priority_validation_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "This PDF exposed scalar metric extraction and multi-task table pairing errors after the original CUDA author command completed."
     },
     {
       "id": "homogcl",
@@ -2015,12 +2021,96 @@
       ],
       "repository_url": "https://github.com/wenzhilics/HomoGCL",
       "repository_revision": "a253ee1a0c0cbbb75850398ae7b680248f42277a",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "outcome": "registered_unused_candidate",
           "evidence": "https://arxiv.org/pdf/2306.09614",
           "date": "2026-12-02"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "original_environment_unavailable_before_training",
+          "evidence": "docs/evidence/priority_validation_20261202.json"
+        }
+      ],
+      "retirement_reason": "The original author environment failed to install and exposed an incorrect pip constraint attribution."
+    },
+    {
+      "id": "tgs",
+      "title": "A Teacher-Free Graph Knowledge Distillation Framework with Dual Self-Distillation",
+      "aliases": [
+        "TGS"
+      ],
+      "source_ids": [
+        "arxiv:2403.03483"
+      ],
+      "pdf_sha256": [
+        "519d26e03da9e02e6ec1815f63349255f745b0465b1562dc16db9dc41a866977"
+      ],
+      "repository_url": "https://github.com/LirongWu/TGS",
+      "repository_revision": "2c449e7b4855be64f1e5ce8d2f4e47a48c2b1cc7",
+      "status": "regression",
+      "retirement_reason": "Used for the independent DGL Cora input and public split acceptance on 2026-12-02.",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2403.03483",
+          "date": "2026-12-02"
+        },
+        {
+          "outcome": "dgl_data_and_public_split_verified_on_original_author_command",
+          "evidence": "docs/evidence/tgs_dgl_input_acceptance_20261202.json",
+          "date": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "id": "gcnmf",
+      "title": "Graph Convolutional Networks for Graphs Containing Missing Features",
+      "aliases": [
+        "GCNmf"
+      ],
+      "source_ids": [
+        "arxiv:2007.04583v2",
+        "doi:10.1016/j.future.2020.11.016"
+      ],
+      "pdf_sha256": [
+        "65c7f4454581c7b08560145966b5ca5f6cae7867669a8248cf29824959940d48"
+      ],
+      "repository_url": "https://github.com/marblet/GCNmf",
+      "repository_revision": "e55a2a32a6d6e42e15156888ac7aa656c3efc70b",
+      "status": "candidate",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "date": "2026-12-02",
+          "evidence": "https://arxiv.org/pdf/2007.04583v2",
+          "note": "Static review before execution. Page 6 links the author repository. Its node-classification README example targets Citeseer with structural 10% missingness and 20 repetitions. Table 3 reports 70.44% test accuracy for that condition. The source prints individual metrics and two bare aggregate values. Link-prediction testing uses validation edges and is ineligible for this comparison."
+        }
+      ]
+    },
+    {
+      "id": "feature-propagation",
+      "title": "On the Unreasonable Effectiveness of Feature Propagation in Learning on Graphs with Missing Node Features",
+      "aliases": [
+        "Feature Propagation for Learning on Graphs with Missing Node Features"
+      ],
+      "source_ids": [
+        "arxiv:2111.12128",
+        "pmlr:v198/rossi22a"
+      ],
+      "pdf_sha256": [
+        "c0a7e42c85492168f49379cd4faae1b962b8aba8d08e13604f32c4fd60739375"
+      ],
+      "repository_url": "https://github.com/twitter-research/feature-propagation",
+      "repository_revision": "af2733589eab4023fca67f7e71a3b46ddbbea8cd",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://proceedings.mlr.press/v198/rossi22a/rossi22a.pdf"
         }
       ]
     }
