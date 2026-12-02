@@ -2243,6 +2243,30 @@
         }
       ],
       "retirement_reason": "The frozen trial completed all author Cora runs. Strict planning could not bind the published configuration, and two incomplete JSON comparison responses led to a transport diagnostic."
+    },
+    {
+      "id": "lon-gnn",
+      "title": "LON-GNN: Spectral GNNs with Learnable Orthonormal Basis",
+      "aliases": [
+        "LON-GNN"
+      ],
+      "source_ids": [
+        "arxiv:2303.13750"
+      ],
+      "pdf_sha256": [
+        "397f05da108e82ebe78f50fe65539aa4f71e089a0d1ee4a16906c99ab07ae18e"
+      ],
+      "repository_url": "https://github.com/TaoLbr1993/LON-GNN",
+      "repository_revision": "0923bfa010a83855ab0939c6db15852e7eac710c",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 5 Jacobi+OrthNorm ablation on Texas",
+          "evidence": "https://arxiv.org/pdf/2303.13750"
+        }
+      ]
     }
   ]
 }
