@@ -1,0 +1,427 @@
+{
+  "date": "2026-12-02",
+  "paper_id": "lon-gnn",
+  "method": "Jacobi+OrthNorm (Table 5 ablation)",
+  "dataset": "Texas",
+  "browser_evidence": "docs/evidence/lon_gnn_browser_20261202.json",
+  "original_browser_run": "repository_4935c9a6d5384878b8e98cd082111560",
+  "original_execution_id": "0fbe34a20e2f4bc99d590d3c805f9d3e",
+  "author_revision": "0923bfa010a83855ab0939c6db15852e7eac710c",
+  "browser_original_command": {
+    "outcome": "failed before the first training update",
+    "strict": "unavailable",
+    "completed_repetitions": 0,
+    "terminal_error": "TypeError: propagate() got an unexpected keyword argument 'x'",
+    "stderr_sha256": "f8324b2c5c0c969c3c676c006e001a243d5fc5ebe3367d2d7f02ee6e59887b61",
+    "source_repair": "not_requested",
+    "ordinary_runtime_self_repair": "blocked"
+  },
+  "isolated_candidate": {
+    "inventory_files_checked": 163,
+    "only_changed_file": "LON-GNN/LONGNN/OrthSGNN.py",
+    "original_sha256": "66cfcfa529166ddee927786df1d3c0ef49f7e54050eb572dfe2922af4657a2ef",
+    "candidate_sha256": "859ffce01020690ac730bec3fcef9cfda9ebe17ce395afebcfbc77c2ff742120",
+    "class": "LapMP",
+    "class_at_original_line": 55,
+    "inserted_line": "    # propagate_type: (x: th.Tensor, norm: th.Tensor)",
+    "all_author_python_ast_identical": true,
+    "original_generated_propagate_signature": "(edge_index: Union[torch.Tensor, torch_sparse.tensor.SparseTensor], size: Optional[Tuple[int, int]] = None) -> torch.Tensor",
+    "candidate_generated_propagate_signature": "(edge_index: Union[torch.Tensor, torch_sparse.tensor.SparseTensor], x: torch.Tensor, norm: torch.Tensor, size: Optional[Tuple[int, int]] = None) -> torch.Tensor"
+  },
+  "existing_opt_in_validation": {
+    "product_commit": "30101e5940c731b88d083419bc0165d67ebd107b",
+    "automatic_file_selection": {
+      "mode": "terminal_traceback",
+      "max_files": 3,
+      "selected": [
+        "LON-GNN/LONGNN/OrthSGNN.py"
+      ],
+      "missing_names": [
+        "x"
+      ],
+      "traceback_frames": [
+        {
+          "path": "LON-GNN/train_model.py",
+          "line": 229
+        },
+        {
+          "path": "LON-GNN/train_model.py",
+          "line": 113
+        },
+        {
+          "path": "LON-GNN/train_model.py",
+          "line": 66
+        },
+        {
+          "path": "LON-GNN/train_model.py",
+          "line": 19
+        },
+        {
+          "path": "LON-GNN/LONGNN/OrthSGNN.py",
+          "line": 207
+        },
+        {
+          "path": "LON-GNN/LONGNN/OrthSGNN.py",
+          "line": 312
+        }
+      ],
+      "rejected": [
+        {
+          "path": "LON-GNN/train_model.py",
+          "line": 19,
+          "reason": "missing_api_not_in_source"
+        }
+      ],
+      "exception": "TypeError: propagate() got an unexpected keyword argument 'x'",
+      "compatibility_kind": "keyword",
+      "reason": "已从最终 traceback 与固定源码派生兼容补丁范围。"
+    },
+    "validate_repair_sources": "passed",
+    "validate_compatibility_proposal": "passed",
+    "validate_compatibility_changes": "passed",
+    "actual_preflight_using_original_inventory": {
+      "source_files": 163,
+      "bytes_in_source_and_frozen_data": 269041044,
+      "unique_files_in_source_and_frozen_data": 163,
+      "max_files": 4096,
+      "max_bytes": 268435456,
+      "bytes_over_limit": 605588,
+      "entrypoint": "src.source_repair._repair_author_failure",
+      "status": "resource_limit",
+      "returned_original_failed_execution": true,
+      "candidate_workspace_created": false,
+      "model_called": false
+    }
+  },
+  "cpu_runtime": {
+    "torch": "2.5.1+cpu",
+    "torch-geometric": "2.6.1",
+    "torch-scatter": "2.1.2+pt25cpu",
+    "torch-sparse": "0.6.18+pt25cpu",
+    "numpy": "1.26.4"
+  },
+  "seed_zero_dispatch_comparison": {
+    "reference": "Call unmodified torch_geometric.nn.MessagePassing.propagate on the single original model instance; avoid the faulty generated signature only for this reference comparison.",
+    "candidate": "The annotated class uses its generated PyG dispatch.",
+    "seed": 0,
+    "mask_counts_train_validation_test": [
+      85,
+      37,
+      61
+    ],
+    "matched_arrays": 26,
+    "equal_shapes_dtypes_and_bytes": true,
+    "matched_array_content_sha256": {
+      "edges": "5f6b90dd6b9e748f338450847cf708db3a5fd16faee13b9ba8727a342681ff7a",
+      "evaluation_log_probabilities": "a23b7dd036544dbf7d4e8d8d529973f0adb69f59e37d271336f43ecdc539412a",
+      "grad_lap_coefs": "324f76d314bf5e2d6151d26a64a80c649065c9b80951156e27ce85768c9e8d85",
+      "grad_mf_weights": "8280e218731c5fa2f351c8ddff1bb329a906d7b1c20fb0142df5c90691c6247d",
+      "grad_mlp.lin1.bias": "b9009b69d5818b33a035d704119a4a2c9906e6354c09464bd6d34b38d68fc9ed",
+      "grad_mlp.lin1.weight": "84dcc2cbaf2cb64d6237c3e7514792b066d0483e04bb6b5b62d85424dcb4e0b4",
+      "grad_mlp.lin2.bias": "119d97f915091517418b02bf453191b36b52983127012aabb14a810a8330cd87",
+      "grad_mlp.lin2.weight": "a26bfedfcb1c3147c07213e6be08facf1a218f6a10e734388852c4291dc644bd",
+      "init_a": "d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57",
+      "init_b": "c34fde18c1b8ec18aa9dd952cdbbcce00cf0505358e6cfcce5a6fe795e1d019b",
+      "init_edge_index": "5f6b90dd6b9e748f338450847cf708db3a5fd16faee13b9ba8727a342681ff7a",
+      "init_lap_coefs": "0fc199d0d3c7e3a36ae939fe70a36262579106a3302358011f28da03e9cf42d9",
+      "init_mf_weights": "33870d0697a2e187f31e37b7610a7b0a930582e93b374e30e8532f02c01688f2",
+      "init_mlp.lin1.bias": "4a00fa55d857c4fe31809a378785703d70bd7c8301c9b8885c3d94c55a06aaa5",
+      "init_mlp.lin1.weight": "b24caa51a969e183e18fe9fc05d53512ee2b18e1435f9ace8c580f8ab8e956af",
+      "init_mlp.lin2.bias": "afe3320274334d3bbbab80c93423cfca2434d9ce7bf9d480d4c069de249ae93b",
+      "init_mlp.lin2.weight": "2a01b2da8df3cd03fdaf624960a4e0632147349337adfdfea659bda43f02cb8d",
+      "init_prop_norm": "c64b022ecb18c00439a2d29857475cb5738769d8d28ba4fedbf52862aed3f158",
+      "input_gradient": "23a7eca6b1f2384d2e58c80bcb62b208d514bf7a78640b71989507872b485fb9",
+      "labels": "ad6aab2bba7360ed4179ee9b9b60f850f8dcdbfe0c52b960b9ab0e3a61a9758f",
+      "loss": "fa40aced408492f85a145e206193820a52052ef12cbce54b46c97d44def67f7b",
+      "node_features": "f85a1aa906664c17a64566cbc7585151fee3d15ef0b8042c48796ab201b84a1b",
+      "test_mask": "ff619c858a1c2a00b162b439fc09762005bee34450cd122eb3fc021b03757f1a",
+      "train_log_probabilities": "e358aa8acca26cef0e1b047945b7114d3fa441b13738e94ea2ad56c11bb70f14",
+      "train_mask": "70617c9970221b22d9dcc8e81ae583c9660f8128767755ac82e52e5508662cd6",
+      "validation_mask": "c4d9a595177d182f76d0e09b42269641e63dc2337048fa939170d0497d47f657"
+    }
+  },
+  "unobserved_author_command_on_isolated_annotated_copy": {
+    "argv": [
+      "python",
+      "train_model.py",
+      "--model",
+      "StdJacobiSGNN",
+      "--dataset",
+      "texas",
+      "--alpha",
+      "0.5",
+      "--dpr_con",
+      "0.5",
+      "--dropout",
+      "0.3",
+      "--jacob_a",
+      "0.5",
+      "--jacob_b",
+      "-0.5",
+      "--lr_comb",
+      "0.05",
+      "--lr_lap",
+      "0.0005",
+      "--lr_mlp",
+      "0.05",
+      "--wd_comb",
+      "0.0",
+      "--wd_lap",
+      "0.001",
+      "--wd_mlp",
+      "0.0005",
+      "--gpu_id",
+      "0",
+      "--coef_upd",
+      "pcd",
+      "--emb",
+      "mlp"
+    ],
+    "cwd": "LON-GNN",
+    "elapsed_s": 37.994,
+    "exit_code": 0,
+    "platform": "CPU PyTorch 2.5.1, PyG 2.6.1; original author auto-device selection",
+    "completed_repetitions": 10,
+    "original_seed_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "repeat": 10,
+    "epochs_cap": 1000,
+    "early_stop": 200,
+    "test_accuracy_percent": 85.24590163934427,
+    "test_std_percent": 8.16386858884507,
+    "validation_accuracy_percent": 94.5945945945946,
+    "table5_texas_jacobi_orthnorm_percent": 84.43,
+    "test_minus_paper_percentage_points": 0.81590164,
+    "author_stdout_sha256": "67fea962211de0e91c403a5696a5abc29c059f9f7ae5b4d3e92b102c9c22b509",
+    "author_stderr_sha256": "24258762179227f6e47854d484e2167e7084429eafaf81862c1ab17864654a02",
+    "author_stdout_text": [
+      "Namespace(dataset='texas', train_rate=0.6, val_rate=0.2, model='StdJacobiSGNN', ds_fp=None, repeat=10, epochs=1000, lr_mlp=0.05, lr_lap=0.0005, lr_comb=0.05, lr_ab=0.01, early_stop=200, early_stop_cond=1, stop_mode='loss', gpu_id=0, K=10, emb='mlp', wd_mlp=0.0005, wd_lap=0.001, wd_comb=0.0, wd_ab=0.0, hidden=64, dropout=0.3, dpr_con=0.5, mulfilter=True, coef_upd='pcd', jacob_a=0.5, jacob_b=-0.5, alpha=0.5, heads=2, output_heads=2, alph_curve=False, show_filter=False, eph_filter=-1, param_search=False, storage=None, n_trials=400)",
+      "Dataset texas: test accu: 85.24590163934427, std: 8.16386858884507, val_accu: 94.5945945945946"
+    ],
+    "scope": "Author-selected epochs and author-reported cross-seed metrics on the separate CPU copy. Independent model reload and independent accuracy assessment remain unavailable."
+  },
+  "validation_tests": {
+    "files": [
+      "tests/test_holdout_registry.py",
+      "tests/test_source_repair_auto.py"
+    ],
+    "passed": 99,
+    "warnings": 1
+  },
+  "per_seed_author_function_replay": {
+    "protocol": "Each seed ran in a fresh CPU interpreter. The worker parsed the saved author command arguments, invoked the original init_seed and single_run with StdJacobiSGNN, and copied the three masks at the return of the original rand_split. It recorded the two final accuracies returned by the author routine.",
+    "python": "3.12.10",
+    "worker_sha256": "9428099a14e036e83a3e649e15c5a5cfe86b92baa451f989f17eb2bdd2859e39",
+    "exit_codes_in_seed_order": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "node_order": "183 Texas nodes in the copied author dataset order",
+    "mask_hex_format": "Each row contains train, validation and test masks in that order. Each hex string has 23 bytes. Node i uses bit (i % 8) in byte (i // 8), least significant bit first. The final padding bit is zero.",
+    "distinct_exhaustive_disjoint_partitions": 10,
+    "repetitions": [
+      {
+        "repetition": 1,
+        "seed": 0,
+        "test_accuracy": 0.9016393442622951,
+        "validation_accuracy": 0.8918918918918919,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "9782146e13d744be46131f9130df20e088102afc966b7b",
+          "4870818004008800b00020048720151560620503400000",
+          "200d6a11e828334109ecc06a4800ca0a178dd000299404"
+        ]
+      },
+      {
+        "repetition": 2,
+        "seed": 1,
+        "test_accuracy": 0.9016393442622951,
+        "validation_accuracy": 0.8918918918918919,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "d68422a251cf45370c061d197294f4f6ae95a8f88f6910",
+          "201940092c108a00100102c68460000840080506308005",
+          "09629d54822030c8e3f8e020090b0b011162520140166a"
+        ]
+      },
+      {
+        "repetition": 3,
+        "seed": 2,
+        "test_accuracy": 0.8360655737704918,
+        "validation_accuracy": 0.9459459459459459,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "b682166355c2140646471dd3689b22bbac34e8f9b43233",
+          "486d011ca228a960092000209100014000800102030008",
+          "0110e88008154299b098e20c0664dc04534b160448cd44"
+        ]
+      },
+      {
+        "repetition": 4,
+        "seed": 3,
+        "test_accuracy": 0.9016393442622951,
+        "validation_accuracy": 0.972972972972973,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "5e870ca31dc9151f4562fe8339122ee68e14ace1846962",
+          "00282148021480003a140058402cc01101a21000029210",
+          "a150d214e0226ae08089012486c111087049431e79040d"
+        ]
+      },
+      {
+        "repetition": 5,
+        "seed": 4,
+        "test_accuracy": 0.639344262295082,
+        "validation_accuracy": 0.8648648648648649,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "56323123b4c3a57fa15675d1741625e2ef1438b0962013",
+          "2885840c423802004220022600404800000b820c21c400",
+          "81484ad0090458801c8988088ba9921d10e04543481b6c"
+        ]
+      },
+      {
+        "repetition": 6,
+        "seed": 5,
+        "test_accuracy": 0.9016393442622951,
+        "validation_accuracy": 0.972972972972973,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "960206221dc684f6c01f14116ff267ea8c90e9b29d691f",
+          "68999149c20120000000028800088014230f0000421240",
+          "0164689420385b093fe0e966900518015060164d208420"
+        ]
+      },
+      {
+        "repetition": 7,
+        "seed": 6,
+        "test_accuracy": 0.8360655737704918,
+        "validation_accuracy": 1.0,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "fca2172290e10d3e64747d8160946cec0c1eaee0d4ed52",
+          "001cc0c82308b0801001005e18210000418040130a0020",
+          "034128154c1642418b8a8220874a9313b261110c21120d"
+        ]
+      },
+      {
+        "repetition": 8,
+        "seed": 7,
+        "test_accuracy": 0.7868852459016393,
+        "validation_accuracy": 1.0,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "14a25e721dc401fe44751cb138beb2f0645fa8b1b46910",
+          "e11000808033c000a802800a00410c091080000642142a",
+          "0a4da10d62083e0113886344c70041068b205748098245"
+        ]
+      },
+      {
+        "repetition": 9,
+        "seed": 8,
+        "test_accuracy": 0.9016393442622951,
+        "validation_accuracy": 0.9459459459459459,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "5604b2321de71d3f04975c3d68dc26faa0558ae0a26832",
+          "015948816000000050600102900090005a8244015c0501",
+          "a8a2054c8218e2c0ab08a2c0072349050528311e01924c"
+        ]
+      },
+      {
+        "repetition": 10,
+        "seed": 9,
+        "test_accuracy": 0.9180327868852459,
+        "validation_accuracy": 0.972972972972973,
+        "counts": [
+          85,
+          37,
+          61
+        ],
+        "mask_hex": [
+          "f7821c263dc58727c00e3d95099026e4ac550eb0d67e51",
+          "000c21d1c23218880051002804011800428a1102008004",
+          "0871c208000860503fa0c242f26ec11b1120e04d29012a"
+        ]
+      }
+    ],
+    "statistics_reaggregated_from_author_return_values": {
+      "test_accuracy_percent": 85.24590163934427,
+      "test_std_percent": 8.16386858884507,
+      "validation_accuracy_percent": 94.5945945945946
+    },
+    "original_full_command_statistics_match_exactly": true,
+    "previous_whole_command_instrumentation_attempts": [
+      {
+        "observer": "CPython function-return monitoring",
+        "exit_code": 3221225477,
+        "completed_rows": 5,
+        "completed_rows_match_isolated_seed_replay": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "bbf5013ed79c89e5c794946b9a405d505971c54cf26f3e8018f60489e612a43c"
+      },
+      {
+        "observer": "pass-through split and single-run hooks in one process",
+        "exit_code": 3221225477,
+        "completed_rows": 3,
+        "completed_rows_match_isolated_seed_replay": true,
+        "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderr_sha256": "6021920d25b06c67e14c8a00690b13e2652dbf7fcde5e1aff2032b94545210e7"
+      }
+    ]
+  }
+}

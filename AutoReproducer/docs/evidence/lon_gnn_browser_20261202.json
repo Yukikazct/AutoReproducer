@@ -1,7 +1,7 @@
 {
   "date": "2026-12-02",
   "paper_id": "lon-gnn",
-  "input": "Real Edge upload via application UI, DeepSeek official endpoint, strict validation requested.",
+  "input": "Real Codex in-app browser upload via application UI, DeepSeek official endpoint, strict validation requested.",
   "method": "Jacobi+OrthNorm (Table 5 ablation)",
   "dataset": "Texas",
   "paper_url": "https://arxiv.org/pdf/2303.13750",
@@ -29,7 +29,7 @@
     "failure_kind": "missing_information",
     "original_reason": "Paper/repository experiment insufficient: The requested method 'Jacobi+OrthNorm' (Table 5 ablation, JacobiConv+Learnable repo) and dataset Texas are supported by the JacobiConv+Learnable/RealWorld.py pipeline, but the paper's Table 5 Texas value for Jacobi+OrthNorm (84.43) is reported alongside LON-GNN's own Table 4 Texas value (87.54), while the LON-GNN repo's test_Jacobi+Orthnorm.sh Texas run uses StdJacobiSGNN with different hyperparameters and a different split mechanism (rand_split per repetition in train_model.py) than the JacobiConv+Learnable RealWorld.py dense split. The paper does not specify which repository produced the Table 5 Jacobi+OrthNorm Texas number, and the two repos use incompatible split construction (LON-GNN rand_split vs JacobiConv+Learnable datasets.split dense), so the exact published protocol cannot be bound to a single script without an explicit source statement.",
     "evidence_review": "The author README lines 44-47 explicitly assign the orthonormal ablation to LON-GNN/test_Jacobi+Orthnorm.sh. Lines 50-54 assign the separate learnable ablation to a second script. The strict rejection conflated those two pipelines. Table 5 reports them in separate columns.",
-    "reporting_scope": "Full author training, selected-model replay and numerical verification all remain incomplete."
+    "reporting_scope": "In the frozen browser trial, full author training, selected-model replay and numerical verification remained incomplete."
   },
   "fallback": {
     "scope": "author_code_execution",
@@ -232,5 +232,11 @@
       "archived_execution": "failed",
       "archived_independent": "unavailable"
     }
+  },
+  "external_replay": {
+    "evidence": "docs/evidence/lon_gnn_pyg_replay_20261202.json",
+    "scope": "separate annotated author-source execution",
+    "browser_completed_repetitions": 0,
+    "browser_independent": "unavailable"
   }
 }
