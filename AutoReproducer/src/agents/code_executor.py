@@ -121,10 +121,38 @@ def _safe_install_diagnostic(value) -> str:
     return text
 
 
-def _requested_python_conflict(detail: str, requirements: str) -> dict | None:
+def _public_release_python_bound(name, version):
+    """Require every non-yanked artifact in the named PyPI release to agree."""
+    from http.client import HTTPException
+    from packaging.specifiers import SpecifierSet
+    from packaging.utils import canonicalize_name
+    from urllib.parse import quote
+    from urllib.request import urlopen
+
+    url = f'https://pypi.org/pypi/{quote(name, safe="")}/{quote(version, safe="")}/json'
+    try:
+        with urlopen(url, timeout=5) as response:
+            raw = response.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            return None
+        release = json.loads(raw)
+        info = release['info']
+        if canonicalize_name(info['name']) != name or info['version'] != version:
+            return None
+        bounds = {str(SpecifierSet(file.get('requires_python') or ''))
+                  for file in release['urls'] if not file.get('yanked')}
+        if len(bounds) == 1:
+            return bounds.pop() or None
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def _requested_python_conflict(detail: str, requirements: str, *, release_lookup=None) -> dict | None:
     """Only trust Requires-Python evidence for an actually requested exact pin."""
     from packaging.requirements import InvalidRequirement, Requirement
     from packaging.utils import canonicalize_name
+    from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
     requested = {}
     for raw in (requirements or '').splitlines():
@@ -137,15 +165,22 @@ def _requested_python_conflict(detail: str, requirements: str) -> dict | None:
         if len(exact) == 1:
             requested[canonicalize_name(item.name)] = exact[0]
     for match in re.finditer(
-            r"(?i)Package\s+['\"]?([\w.-]+)['\"]?\s+(?:==\s*([\w.+!-]+)\s+)?"
-            r"requires a different Python[^\n]*", detail or ''):
+            r"(?i)Package\s+['\"]?([\w.-]+)['\"]?(?:\s*==\s*([\w.+!-]+))?"
+            r"\s+requires a different Python[^\n]*", detail or ''):
         name = canonicalize_name(match.group(1))
         if name in requested and (not match.group(2) or match.group(2) == requested[name]):
             bound = re.search(r"(?i)not in\s+['\"]([^'\"]+)['\"]", match.group(0))
-            return {'package': name, 'version': requested[name], 'evidence': match.group(0)[:500],
-                    'requires_python': bound.group(1) if bound else None}
-    # pip lists many skipped releases. A skipped version is relevant only when
-    # it is the exact version pinned by the author or compatibility resolver.
+            try:
+                if bound and str(SpecifierSet(bound.group(1))):
+                    return {'package': name, 'version': requested[name],
+                            'evidence': f'pip named {name} in its interpreter rejection',
+                            'requires_python': bound.group(1)}
+            except InvalidSpecifier:
+                pass
+    # Pip aggregates skipped versions across all packages, including transitive
+    # dependencies. A matching version number cannot identify the package.
+    if release_lookup is None:
+        return None
     for name, version in requested.items():
         escaped = re.escape(version)
         missing = re.search(r'(?i)No matching distribution found for\s+'
@@ -154,9 +189,13 @@ def _requested_python_conflict(detail: str, requirements: str) -> dict | None:
         bound = re.search(r'(?i)(?:^|[;\s,])' + escaped
                           + r'\s+Requires-Python\s*([^;\n]+)', detail or '')
         if missing and bound:
-            return {'package': name, 'version': version,
-                    'evidence': 'requested version ' + version + ' Requires-Python',
-                    'requires_python': bound.group(1).strip()}
+            confirmed = release_lookup(name, version)
+            try:
+                if confirmed and SpecifierSet(confirmed) == SpecifierSet(bound.group(1).strip()):
+                    return {'package': name, 'version': version, 'requires_python': confirmed,
+                            'evidence': f'PyPI {name}=={version} artifact metadata and pip Requires-Python'}
+            except InvalidSpecifier:
+                pass
     return None
 
 
@@ -2562,6 +2601,11 @@ class CodeExecutorAgent(BaseAgent):
                 except Exception as exc:
                     detail = f"依赖安装异常: {exc}"
                 safe_detail = _safe_install_diagnostic(detail)[-1600:]
+                python_conflict = None
+                if exit_code and not timed_out:
+                    lookup = (_public_release_python_bound if index.rstrip('/') == _OFFICIAL_PIP_INDEX
+                              and _allow_official_pip_fallback(reqs) else None)
+                    python_conflict = _requested_python_conflict(detail, reqs, release_lookup=lookup)
                 health_error, health_failure_kind = None, None
                 if exit_code == 0:
                     if layer:
@@ -2580,8 +2624,12 @@ class CodeExecutorAgent(BaseAgent):
                                  "success": exit_code == 0 and not health_error, "exit_code": exit_code,
                                  "timed_out": timed_out, "timeout_s": timeout_s, "diagnostic": safe_detail,
                                  "health_diagnostic": health_error or "",
+                                 **({"python_conflict": python_conflict} if python_conflict else {}),
                                  "failure_kind": health_failure_kind or _install_failure_kind(health_error or detail, timed_out, reqs)
                                      if exit_code != 0 or health_error else None})
+                if python_conflict:
+                    attempts[-1]['failure_kind'] = 'python_incompatible'
+                    break
                 if health_error:
                     if health_failure_kind == 'native_abi_incompatible':
                         break
