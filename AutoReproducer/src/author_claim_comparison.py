@@ -839,10 +839,15 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             raise ValueError('Model cannot relabel the observed split')
         if settings.get('status') not in {'matched', 'different', 'unknown'} or not settings.get('reason'):
             raise ValueError('Settings need an explicit assessment and explanation')
-        if settings['status'] != 'unknown':
+        settings.pop('citation_error', None)
+        settings.pop('rejected_assessment', None)
+        if settings['status'] != 'unknown' or (allow_reference_only and settings.get('citations', []) != []):
             try:
-                _references(settings.get('citations'), citations, 'pdf')
-                _references(settings.get('citations'), citations, 'repository')
+                if settings['status'] == 'unknown':
+                    _references(settings.get('citations'), citations)
+                else:
+                    _references(settings.get('citations'), citations, 'pdf')
+                    _references(settings.get('citations'), citations, 'repository')
             except ValueError as exc:
                 if not allow_reference_only:
                     raise
@@ -853,6 +858,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                             'reason': '实验设置引用未能同时绑定到论文和作者源码，原设置判断未采纳。',
                             'rejected_assessment': settings, 'citation_error': str(exc)}
         settings.update(settings_evidence(settings, citations))
+        if 'citation_error' in settings:
+            settings['assessment_basis'] = 'unverified_settings_citations'
         reference['field_evidence'] = _context_check('reference', context_evidence, reference, pdf_refs, source_texts=source_texts)
         actual['field_evidence'] = _context_check('actual_context', context_evidence,
             {**actual, 'name': record['name']}, repo_refs, observed=record, source_texts=source_texts)
