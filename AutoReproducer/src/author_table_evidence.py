@@ -300,6 +300,103 @@ def _metric_name(label):
     return norm_metric_key(value) if _METRIC_LABEL.fullmatch(value) else None
 
 
+def _grouped_metric_header(header):
+    """Read an explicit dataset/method corner and fully named metric columns.
+
+    Some PDF extractors join adjacent labels and wrap inside ``Val. Acc.``.
+    This bounded lexer consumes every character; neither row values nor the
+    proposed metric determine the number or order of columns.
+    """
+    corner = re.match(r'^\s*datasets?\s+models?\s+', header, re.I)
+    if corner is None:
+        return None
+    token = re.compile(
+        r'(?:(?:train(?:ing)?|val(?:idation)?|test(?:ing)?)\.?\s*'
+        r'(?:acc(?:uracy)?\.?|loss)|'
+        r'(?:macro|micro|weighted)[_\s-]?f1(?:[_\s-]?score)?|'
+        r'f1(?:[_\s-]?score)?|roc[_\s-]?auc|auc|acc(?:uracy)?\.?|'
+        r'precision|recall|mse|rmse|mae|loss|'
+        r'time(?:\s*\((?:seconds?|secs?|s)\))?|#(?:params|parameters))', re.I)
+    labels, position = [], corner.end()
+    while position < len(header):
+        while position < len(header) and header[position].isspace():
+            position += 1
+        if position == len(header):
+            break
+        match = token.match(header, position)
+        if match is None or len(labels) >= _MAX_COLUMNS:
+            return None
+        labels.append(header[position:match.end()])
+        position = match.end()
+    return labels if labels and any(metric_header_identity(x)[0] for x in labels) else None
+
+
+def metric_header_identity(label):
+    """Read one complete original metric label and its explicit split only."""
+    if not isinstance(label, str):
+        return None, None
+    label = label.strip()
+    match = re.match(r'^(train(?:ing)?|val(?:idation)?|test(?:ing)?)\.?\s*', label, re.I)
+    split = None
+    if match:
+        prefix = match[1].casefold()
+        split = 'train' if prefix.startswith('train') else 'validation' if prefix.startswith('val') else 'test'
+        label = label[match.end():]
+    return _metric_name(label.rstrip('.')), split
+
+
+def _grouped_method_tail(reference, row):
+    dataset = reference.get('dataset')
+    if not isinstance(dataset, str) or not dataset.strip():
+        return None
+    match = re.match(r'^\s*' + re.escape(dataset) + r'\s*', row, re.I)
+    if match is None:
+        return None
+    tail = _method_tail(reference.get('method'), row[match.end():])
+    return match.end() + tail if tail is not None else None
+
+
+def dataset_grouped_method(reference, row, header):
+    """Recognize exact glued dataset/method labels; not a value verification."""
+    return bool(isinstance(header, str) and isinstance(row, str)
+                and _grouped_metric_header(header) and _grouped_method_tail(reference, row) is not None)
+
+
+def _first_dataset_group(reference, quote, between, row_start, header_end):
+    """Bind a first dataset label immediately adjacent to its first method.
+
+    A later or wrapped group whose boundary cannot be reconstructed remains
+    unknown. In particular a trailing dataset-name fragment after ``Other-``
+    cannot become a new first group. A complete intervening numeric row could
+    itself carry a glued new dataset label, so it cannot extend this scope.
+    """
+    dataset = str(reference.get('dataset') or '')
+    if not dataset:
+        return None
+    nonempty = [(m.start(), m.group()) for m in re.finditer(r'[^\r\n]+', between) if m.group().strip()]
+    if not nonempty:
+        tail = _grouped_method_tail(reference, quote)
+        if tail is None:
+            return None
+        leading = len(quote) - len(quote.lstrip())
+        return tail, {'quote': quote[leading:leading + len(dataset)],
+                      'span': [row_start + leading, row_start + leading + len(dataset)],
+                      'basis': 'explicit_first_dataset_row_group'}
+    offset, first = nonempty[0]
+    # Only the immediately adjacent first method is certified. Complete rows
+    # do not prove that an omitted/merged dataset boundary was not crossed.
+    if len(nonempty) != 1 or _label(first) != _label(dataset):
+        return None
+    end = offset + len(first)
+    tail = _method_tail(reference.get('method'), quote)
+    if tail is None:
+        return None
+    leading = len(first) - len(first.lstrip())
+    return tail, {'quote': first.strip(),
+                  'span': [header_end + offset + leading, header_end + end - len(first) + len(first.rstrip())],
+                  'basis': 'explicit_first_dataset_row_group'}
+
+
 def _known_row_prefix(reference, prefix):
     """Only explicit dataset and evaluation-split labels are row metadata."""
     labels = {str(reference.get('dataset') or '')}
@@ -341,6 +438,30 @@ def _select(reference, paths, row_prefix):
     if len(selected_paths) != 1:
         return None, 'Requested dataset/metric/header path is missing or ambiguous'
     return selected_paths[0], None
+
+
+def _select_grouped(reference, paths):
+    metric = norm_metric_key(reference.get('name'))
+    split = str(reference.get('split') or '').casefold()
+    candidates = []
+    for index, path in enumerate(paths):
+        name, label_split = metric_header_identity(path[-1])
+        if name == metric and (label_split is None or split == label_split):
+            candidates.append(index)
+    labels = reference.get('column_labels')
+    if labels is not None:
+        if (not isinstance(labels, list) or not labels
+                or any(not isinstance(x, str) or not x.strip() for x in labels)):
+            return None, 'column_labels must be a nonempty original header path'
+        candidates = [i for i in candidates if [_label(x) for x in paths[i]] == [_label(x) for x in labels]]
+    subgroup = reference.get('column_subgroup')
+    if subgroup is not None:
+        if not isinstance(subgroup, str) or not subgroup.strip():
+            return None, 'column_subgroup must name an original header label'
+        candidates = [i for i in candidates if _label(subgroup) == _label(paths[i][-1])]
+    if len(candidates) != 1:
+        return None, 'Requested dataset/metric/header path is missing or ambiguous'
+    return candidates[0], None
 
 
 def _extraction_table_scope(text, header_span, row_span):
@@ -558,7 +679,14 @@ def locate_table_value(reference, quote, header, *, page_text=None):
     selected_reference = dict(reference)
     if transposed:
         selected_reference.update(method=reference['dataset'], dataset=reference['method'])
+    grouped_labels = None if transposed else _grouped_metric_header(header)
+    dataset_group = None
+    between = page_text[header_span[1]:row_span[0]]
+    group = (_first_dataset_group(reference, quote, between, row_span[0], header_span[1])
+             if grouped_labels else None)
     start = _method_tail(selected_reference.get('method'), quote)
+    if group is not None:
+        start, dataset_group = group
     metadata = None if transposed else _leading_metadata_column(header)
     metadata_location = None
     if start is None:
@@ -575,10 +703,12 @@ def locate_table_value(reference, quote, header, *, page_text=None):
             part['span'] = [x + start for x in part['span']]
     levels = _header_levels(header)
     paths, rules = _paths(levels) if levels else (None, None)
+    if dataset_group is not None:
+        paths = [[dataset_group['quote'], label] for label in grouped_labels]
+        rules = ['complete_named_metric_header', dataset_group['basis']]
     if paths is None or len(cells) != len(paths):
         return _result('unknown', 'Complete header/row widths do not establish a unique table layout')
-    between = page_text[header_span[1]:row_span[0]]
-    intervening = _body_layout(between, len(paths))
+    intervening = [] if dataset_group is not None else _body_layout(between, len(paths))
     if intervening is None and metadata_location is not None:
         intervening = _metadata_body_layout(between, len(paths))
     if intervening is None and all(cell.get('std') is not None and 'parts' not in cell for cell in cells):
@@ -592,7 +722,8 @@ def locate_table_value(reference, quote, header, *, page_text=None):
                 table_scope = scope
     if intervening is None:
         return _result('unknown', 'Header is incomplete or separated from the row by another table/prose')
-    index, selection_error = _select(selected_reference, paths, quote[start:start + first_cell])
+    index, selection_error = (_select_grouped(reference, paths) if dataset_group is not None
+                              else _select(selected_reference, paths, quote[start:start + first_cell]))
     if index is None:
         return _result('unknown', selection_error)
     selected = cells[index]
@@ -603,6 +734,8 @@ def locate_table_value(reference, quote, header, *, page_text=None):
     if metadata_location is not None:
         evidence['leading_metadata'] = metadata_location
         evidence['basis'].append('explicit_leading_metadata_column')
+    if dataset_group is not None:
+        evidence['dataset_group'] = dataset_group
     if table_scope is not None:
         evidence['table_scope'] = table_scope
         evidence['basis'].append(table_scope['basis'])

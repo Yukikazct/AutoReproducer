@@ -13,7 +13,7 @@ from src.author_comparison_context import comparison_plan, comparison_view, froz
 from src.author_comparison_feedback import context_quote_hints, correction_source_view
 from src.author_literal_observations import collect_author_observations
 from src.author_comparison_semantics import _scopes, context_evidence, reference_uncertainty, repetition_count_supported, settings_evidence
-from src.author_table_evidence import dataset_row_header, locate_table_value
+from src.author_table_evidence import dataset_grouped_method, dataset_row_header, locate_table_value, metric_header_identity
 from src.discovered_repository_plan import (
     _canonical, _citations, _has_value, _json_response, _planning_excerpts, _read_source, _references,
 )
@@ -365,10 +365,20 @@ def _selected_paper_metric(reference, refs, pages):
     header = local(reference.get('column_quote'))
     column = reference.get('column_evidence') or {}
     if header and column.get('status') == 'verified':
-        names = _metric_order(' '.join(column.get('column_labels') or []))
-        selected = result(header, names)
-        if selected:
+        labels = column.get('column_labels') or []
+        name, split = metric_header_identity(labels[-1] if labels else None)
+        if name is not None:
+            selected = result(labels[-1], [name])
+            if split:
+                selected['split'] = split
             return selected
+        # A located dataset/subgroup column may inherit a unique table-wide
+        # metric caption (or an ordered tuple caption), but a different metric
+        # column cannot supply the selected cell's meaning. An unknown leaf
+        # under a multi-metric header must remain unknown.
+        if column.get('dataset_group') or _metric_order(header):
+            return {'status': 'unknown', 'reason': 'Selected column has no explicit recognized metric label',
+                    'page': page, 'quote': labels[-1] if labels else header}
     if header:
         selected = result(header, _metric_order(header))
         if selected:
@@ -592,8 +602,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         transposed = dataset_row_header(reference, quote, reference.get('column_quote'))
         if transposed and not any(quote in ref['quote'] and reference['column_quote'] in ref['quote'] for ref in pdf_refs):
             raise ValueError('Dataset row and method header must be exact same-page evidence')
+        needs_grouped_method = (not transposed
+            and not _label_present(reference.get('method'), [{'source': 'pdf', 'quote': quote}])
+            and dataset_grouped_method(reference, quote, reference.get('column_quote')))
         if (not transposed and (reference.get('method') or not allow_reference_only)
-                and not _label_present(reference.get('method'), [{'source': 'pdf', 'quote': quote}])):
+                and not _label_present(reference.get('method'), [{'source': 'pdf', 'quote': quote}])
+                and not needs_grouped_method):
             label = _quoted_method_typography(reference.get('method'), quote)
             if label is None:
                 if not allow_reference_only:
@@ -608,11 +622,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         # column checking, and model-provided verification flags never count.
         header = reference.get('column_quote')
         dataset_in_row = _label_present(reference.get('dataset'), [{'source': 'pdf', 'quote': quote}])
+        needs_dataset_group = False
         if reference.get('dataset') and not dataset_in_row:
             if (not isinstance(header, str) or not 4 <= len(header) <= 800
-                    or not _label_present(reference['dataset'], [{'source': 'pdf', 'quote': header}])
                     or not any(quote in ref['quote'] and header in ref['quote'] for ref in pdf_refs)):
                 raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            needs_dataset_group = not _label_present(reference['dataset'], [{'source': 'pdf', 'quote': header}])
         multiple_cells = len(re.findall(r'(?<![\w.])' + NUMBER_PATTERN + r'(?![\w.])'
             r'(?:\s*(?:±|\+/-|\x06)\s*' + NUMBER_PATTERN + r'(?![\w.]))?', quote, re.I)) > 1
         if header is not None or not dataset_in_row or multiple_cells:
@@ -642,6 +657,10 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             if evidence['status'] == 'rejected':
                 raise ValueError(evidence['reason'].replace('dataset/metric column',
                                                            'dataset column for the selected metric'))
+            if needs_dataset_group and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
+                raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            if needs_grouped_method and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
+                raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
         if reference['metric_evidence']['status'] == 'contradicted':
             if not allow_reference_only:

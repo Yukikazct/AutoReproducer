@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from discovered_fixtures import make_experiment
-from src.author_claim_comparison import collect_author_metrics, compare_author_claims, validate_comparisons
+from src.author_claim_comparison import _selected_paper_metric, collect_author_metrics, compare_author_claims, validate_comparisons
 from src.discovered_repository_plan import build_evidence_packet
 from src.agents.report_generator import ReportGeneratorAgent
 from src.runtime_metrics import parse_runtime_metrics
@@ -599,6 +599,81 @@ def test_transposed_table_comparison_keeps_dataset_method_identity(sources):
     payload['comparisons'][0]['reference']['value'] = 98.0
     with pytest.raises(ValueError, match='does not belong'):
         validate_comparisons(payload, packet, fixture['workspace'], records)
+
+
+@pytest.mark.parametrize('grouped', [False, True])
+def test_adjacent_dataset_row_group_uses_hashed_original_metric_position(sources, grouped):
+    header = 'Dataset Model Test Accuracy Recall'
+    row = 'SignGridSignal Linear 100.0 98.0' if grouped else 'Signal Linear 100.0 98.0'
+    fixture, packet, records, payload = _replace_comparison_table(sources, header,
+        row if grouped else 'SignGrid\n'+row)
+    reference = payload['comparisons'][0]['reference']
+    reference.update(value_quote=row, column_labels=['SignGrid', 'Test Accuracy'])
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    evidence = rows[0]['reference']['column_evidence']
+    assert evidence['status'] == 'verified' and evidence['column_index'] == 0
+    assert evidence['dataset_group']['quote'] == 'SignGrid'
+    page = next(page for page in packet['pdf']['pages'] if page['page'] == evidence['page'])
+    assert page['text'][slice(*evidence['dataset_group']['span'])] == 'SignGrid'
+    reference['value'] = 98.0
+    with pytest.raises(ValueError, match='does not belong'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
+def test_glued_method_cannot_bypass_group_verification_when_dataset_is_repeated_in_row(sources):
+    fixture, packet, records, payload = _replace_comparison_table(sources,
+        'Dataset Model Test Accuracy Recall Precision', 'SignGridSignal Linear SignGrid 100.0 98.0')
+    with pytest.raises(ValueError, match='Grouped dataset/method'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
+@pytest.mark.parametrize('metric,split,label,index,value', [
+    ('accuracy', 'train', 'Train.\nAcc.', 0, 100.0),
+    ('accuracy', 'validation', 'Val.\nAcc.', 1, 97.63),
+    ('f1_score', 'validation', 'F1', 2, 97.6),
+])
+def test_grouped_comparison_retains_selected_abbreviated_metric_and_observed_values(sources, metric, split, label, index, value):
+    header = 'Dataset Model Train.\nAcc.Val.\nAcc.F1'
+    native_row = 'SignGridSignal Linear 100.0 97.63 97.6'
+    fixture, packet, records, payload = _replace_comparison_table(sources, header, native_row)
+    reference = payload['comparisons'][0]['reference']
+    reference.update(name=metric, split=split, value=value, column_labels=['SignGrid', label])
+    observed = next(record for record in records if record['id'] == payload['comparisons'][0]['actual_id'])
+    original_records = deepcopy(records)
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    compared = rows[0]
+    assert compared['reference']['name'] == metric
+    assert compared['reference']['split'] == split and compared['reference']['value'] == value
+    assert compared['reference']['column_evidence']['column_index'] == index
+    assert compared['reference']['metric_evidence']['value'] == metric
+    assert compared['reference']['metric_evidence'].get('split') == (split if metric == 'accuracy' else None)
+    assert compared['actual']['name'] == observed['name']
+    assert compared['actual']['value'] == observed['value']
+    assert compared['actual'].get('std') in (None, observed.get('std'))
+    assert records == original_records
+    if metric == 'f1_score':
+        assert compared['reference']['name'] not in {'f1_macro', 'f1_micro', 'f1_weighted'}
+        assert compared['difference'] is None
+
+
+@pytest.mark.parametrize('leaf,metric,expected', [
+    ('Acc.', 'accuracy', 'accuracy'), ('Val.\nAcc.', 'accuracy', 'accuracy'),
+    ('Acc.', 'f1_score', 'accuracy'), ('F1', 'f1_score', 'f1_score'),
+    ('Macro-F1', 'f1_macro', 'f1_macro'), ('Score', 'f1_score', None),
+])
+def test_verified_selected_metric_leaf_cannot_borrow_semantics_from_other_header_columns(leaf, metric, expected):
+    header = 'Dataset Model Acc. Val.\nAcc. Score F1 Macro-F1'
+    row = 'AlphaSignal 90 91 92 93 94'
+    page = header+'\n'+row
+    reference = {'name': metric, 'value_quote': row, 'column_quote': header,
+                 'column_evidence': {'status': 'verified', 'column_labels': ['Alpha', leaf],
+                                     'dataset_group': {'quote': 'Alpha'}}}
+    evidence = _selected_paper_metric(reference, [{'page': 1, 'quote': page}], {1: page})
+    if expected is None:
+        assert evidence['status'] == 'unknown' and 'value' not in evidence
+    else:
+        assert evidence['value'] == expected
+        assert evidence['status'] == ('verified' if expected == metric else 'contradicted')
 
 
 def test_word_repetition_count_can_be_paired_without_changing_observed_runs(sources):

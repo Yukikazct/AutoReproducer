@@ -803,7 +803,7 @@ def verify_report_reconnect(page, args, progress, runtime, result):
             state_text = ('已有核验指标达到参考规则' if result['data']['validation']['is_reproduced'] else
                           '已有核验指标未全部达到参考规则')
             for marker in ('协议与独立指标复算已核验', state_text):
-                page.get_by_text(re.compile(re.escape(marker))).first.wait_for(timeout=30000)
+                page.get_by_text(re.compile(re.escape(marker))).filter(visible=True).first.wait_for(timeout=30000)
         return table.inner_text()
     displayed = show_report()
     content = []

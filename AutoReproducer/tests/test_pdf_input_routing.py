@@ -18,6 +18,14 @@ from src.orchestrator import Orchestrator
 TITLE = "Neural Ordinary Differential Equations"
 
 
+@pytest.fixture(autouse=True)
+def isolate_legacy_parser_pair(monkeypatch):
+    # These fixtures exercise the established PyPDF2/pdfplumber contracts;
+    # independent modern-reader recovery has its own real-PDF tests.
+    monkeypatch.setattr(pdf_input, '_extract_modern_pypdf', Mock(side_effect=ImportError('isolated parser pair')))
+    monkeypatch.setattr(pdf_input, '_extract_pdfium', Mock(side_effect=ImportError('isolated parser pair')))
+
+
 def write_pdf(path, lines=(), *, metadata_title=None, encrypted=False, later_pages=()):
     """Tiny real PDF fixture with independent header, metadata and body text."""
     writer = PdfWriter()

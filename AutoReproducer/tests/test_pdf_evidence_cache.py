@@ -78,7 +78,8 @@ def test_runs_and_unscoped_reads_never_share_the_cache(parser):
     assert second.snapshot()['evidence_cache']['hits'] == 0
 
 
-@pytest.mark.parametrize('change', ['parser', 'converter', 'dependency', 'source_generation'])
+@pytest.mark.parametrize('change', ['parser', 'modern_parser', 'pdfium_parser', 'converter', 'dependency',
+                                    'modern_dependency', 'pdfium_dependency', 'source_generation'])
 def test_parser_converter_dependency_or_source_identity_changes_cannot_reuse_old_evidence(
         parser, monkeypatch, change):
     path, primary, conversion = parser
@@ -88,14 +89,19 @@ def test_parser_converter_dependency_or_source_identity_changes_cannot_reuse_old
         if change == 'parser':
             replacement = Mock(return_value=(['Updated original page 82.5'], '', []))
             monkeypatch.setattr(pdf_input, '_extract_pypdf', replacement)
+        elif change == 'modern_parser':
+            monkeypatch.setattr(pdf_input, '_extract_modern_pypdf', Mock(side_effect=ImportError('changed parser')))
+        elif change == 'pdfium_parser':
+            monkeypatch.setattr(pdf_input, '_extract_pdfium', Mock(side_effect=ImportError('changed parser')))
         elif change == 'converter':
             replacement = Mock(wraps=conversion)
             monkeypatch.setattr(pdf_input, 'convert_pdf_pages', replacement)
-        elif change == 'dependency':
+        elif change in {'dependency', 'modern_dependency', 'pdfium_dependency'}:
             import importlib.metadata
             original = importlib.metadata.version
+            dependency = {'modern_dependency': 'pypdf', 'pdfium_dependency': 'pypdfium2'}.get(change, 'markitdown')
             monkeypatch.setattr(importlib.metadata, 'version', lambda name:
-                'changed-version' if name == 'markitdown' else original(name))
+                'changed-version' if name == dependency else original(name))
         else:
             monkeypatch.setattr(pdf_input, '_source_fingerprint', lambda: 'changed-source-generation')
         result = pdf_input.extract_pdf_input(path)
