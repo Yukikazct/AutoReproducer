@@ -19,6 +19,25 @@ def _range(values, divisor=1, unit=''):
     return '待估'
 
 
+def _requested_line(assessment):
+    """Echo only the options this request actually asked for, never the defaults."""
+    options = assessment.get('options') or {}
+    mode = options.get('mode')
+    if mode not in ('assess', 'explore'):
+        return ''  # A plain run never asked for an assessment; defaults stay out.
+    explore = mode == 'explore'
+    requested = ['按预算验证候选' if explore else '仅评估资源']
+    if explore and options.get('budget_seconds'):
+        requested.append(f"时间预算 {_text(options['budget_seconds'])} 秒")
+    if explore and options.get('max_candidates'):
+        requested.append(f"候选上限 {_text(options['max_candidates'])} 个")
+    if options.get('probe'):
+        requested.append('运行短程资源探针')
+    if options.get('vram_mib'):
+        requested.append(f"显存上限 {_text(options['vram_mib'])} MiB")
+    return '- 本次请求 ' + '，'.join(requested)
+
+
 def _resource_lines(assessment):
     estimate = assessment['estimate']
     host = assessment['host']
@@ -32,8 +51,11 @@ def _resource_lines(assessment):
         if gpu.get('max_sm_clock_mhz'):
             details.append(f"驱动报告的 SM 最高时钟 {gpu['max_sm_clock_mhz']} MHz")
         gpus.append(f"{_text(gpu['name'])}（{'，'.join(details)}）")
-    lines = ['## 资源评估', '',
-             '- 设备要求 ' + _text(assessment.get('device')),
+    lines = ['## 资源评估', '']
+    requested = _requested_line(assessment)
+    if requested:
+        lines.append(requested)
+    lines += ['- 设备要求 ' + _text(assessment.get('device')),
              '- 本机 CPU 逻辑核数 ' + _text(host.get('logical_cpus')) +
              (f"，可用内存 {host['available_ram_bytes'] / 1024**3:.1f} GiB" if host.get('available_ram_bytes') else ''),
              '- NVIDIA GPU ' + ('、'.join(gpus) or ('当前无可见设备' if host.get('gpu_status') == 'none' else '状态待核对')),
@@ -92,13 +114,21 @@ def _analysis_lines(analysis):
                      'unknown': '双方待核对', 'run_unknown': '本次运行待核对',
                      'paper_undocumented': '所引论文材料未交代'}
     for row in analysis['metrics']:
-        lines.append(f"- **{_text(row['metric'])}**　论文 {_text(row['paper_value'])} / 本次 {_text(row['actual_value'])}")
+        if row['paper_value'] is None and row['actual_value'] is None:
+            continue  # 没有任何证据时不生成指标行，避免占位文字被读成论文指标。
+        scope = f"（{_text(row['scope'])}）" if row.get('scope') else ''
+        lines.append(f"- **{_text(row['metric'])}**{scope}　论文 {_text(row['paper_value'])} / 本次 {_text(row['actual_value'])}")
         delta = row['difference']
         unit = ' 个百分点' if row['difference_unit'] == 'percentage_points' else ''
         if delta is not None:
             relative = (f"，相对偏差 {row['relative_difference']:+.2%}" if row['relative_difference'] is not None else '')
             qualifier = '（参考差值）' if row['comparability'] == 'reference_only' else ''
             lines.append(f'  - 实测减论文 {delta:+.6g}{unit}{relative}{qualifier}')
+            overstate = -delta if row['direction'] == 'higher' else delta if row['direction'] == 'lower' else None
+            if overstate is not None and overstate > 0:
+                basis = ('设置或统计尚未核对，仅作参考' if row['comparability'] == 'reference_only'
+                         else '按指标方向判定')
+                lines.append(f'  - 论文相对高估 {overstate:.6g}{unit}（{basis}）')
         if row['shortfall']:
             lines.append(f"  - 按指标方向，本次低于论文表现 {row['shortfall']:.6g}{unit}")
         for factor in row['factors']:
@@ -120,13 +150,20 @@ def _analysis_lines(analysis):
     else:
         lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
     score = analysis['score']
-    value = f"{score['value']:g}" if score['value'] is not None else _range(score['range'])
-    lines += ['', '## 可复现性评分', '', f"- {value} / 100，证据覆盖率 {score['coverage']:g}%",
-              '- 规则版本 v1。可比指标按绝对相对偏差 5% 判定，论文参考值为零时按绝对差判定（容差为 0）。',
+    lines += ['', '## 可复现性评分', '']
+    if not score['coverage']:
+        lines.append('- 尚无可评分证据（覆盖率 0%），本次不给分数或区间。')
+    else:
+        value = f"{score['value']:g}" if score['value'] is not None else _range(score['range'])
+        lines.append(f"- {value} / 100，证据覆盖率 {score['coverage']:g}%")
+    lines += ['- 规则版本 v1。可比指标按绝对相对偏差 5% 判定，论文参考值为零时按绝对差判定（容差为 0）。',
               '- 证据不足的评分项以 0–100 的可能范围计入区间。']
     labels = {'environment': '环境匹配', 'metrics': '指标偏差', 'code': '代码完整性'}
     for key, dimension in score['dimensions'].items():
-        lines.append(f"- {labels[key]}　权重 {dimension['weight']:g}，已得 {dimension['earned']:g} 分")
+        if dimension['coverage']:
+            lines.append(f"- {labels[key]}　权重 {dimension['weight']:g}，已得 {dimension['earned']:g} 分")
+        else:  # 缺证据不等于判零，也不能隐藏各检查项的待核对状态。
+            lines.append(f"- {labels[key]}　权重 {dimension['weight']:g}，本维度暂无评分证据")
         for check in dimension['checks']:
             result = '待核对' if check['score'] is None else '通过' if check['score'] else '未通过'
             lines.append(f"  - {_text(check['label'])} · {result}（权重 {check['weight']:g}）")

@@ -28,6 +28,33 @@ def _finite(value):
     return type(value) in (float, int) and math.isfinite(value)
 
 
+SPLIT_LABELS = {'test': '测试集', 'validation': '验证集', 'val': '验证集', 'dev': '验证集',
+                'train': '训练集', 'training': '训练集'}
+
+
+def metric_scope(node):
+    """Name the dataset, split or step a metric belongs to.
+
+    Rows from the same metric on different data are otherwise indistinguishable
+    in the report, and a raw stdout split name must not leak into the prose.
+    """
+    node = _map(node)
+    dataset = node.get('dataset')
+    split = node.get('split')
+    split = SPLIT_LABELS.get(str(split).casefold(), str(split)) if split not in (None, '') else ''
+    if dataset not in (None, '') and split:
+        return f'{dataset} · {split}'
+    if split or dataset not in (None, ''):
+        return split or str(dataset)
+    step = node.get('step')
+    return str(step) if step not in (None, '') else ''
+
+
+def metric_label(row):
+    """Disambiguate repeated metric names with the scope they were measured on."""
+    return f"{row['metric']}（{row['scope']}）" if row.get('scope') else str(row['metric'])
+
+
 def analysis_config(weights=None):
     weights = DEFAULT_WEIGHTS if weights is None else weights
     if (not isinstance(weights, dict) or weights.keys() != DEFAULT_WEIGHTS.keys()
@@ -139,10 +166,14 @@ def _metric(row, record, data, tolerance, eligible):
         within = (abs(relative) <= tolerance['relative'] if relative is not None
                   else abs(delta) <= tolerance['zero_reference_absolute'])
         score = 100 if within else 0
+    actual = _map(row.get('actual'))
+    dataset = actual.get('dataset') or _map(record).get('dataset')
+    scope = metric_scope({'dataset': dataset, 'split': actual.get('split') or _map(record).get('split'),
+                          'step': _map(record).get('step_id')})
     return {'metric': row.get('metric') or record.get('name') or '论文指标',
             'record_id': record.get('id'), 'paper_value': _map(row.get('reference')).get('value'),
-            'actual_value': _map(row.get('actual')).get('value', record.get('value')),
-            'dataset': _map(row.get('actual')).get('dataset') or record.get('dataset'),
+            'actual_value': actual.get('value', record.get('value')),
+            'dataset': dataset, 'scope': scope,
             'difference': delta, 'relative_difference': relative, 'difference_unit': unit,
             'direction': direction, 'shortfall': shortfall, 'comparability': status, 'score': score,
             'factors': factors, 'limitations': deepcopy(row.get('limitations') or []),
@@ -325,6 +356,6 @@ def build_analysis(data, conclusion):
                           for row in _rows(comparison.get('citations')) if isinstance(row.get('id'), str)},
             'factor_effects': [effect] if effect else [], 'generalization': _generalization(metrics, effect if eligible else None),
             'score': _score({'environment': environment,
-                             'metrics': [{'label': row['metric'], 'score': row['score'], 'evidence': row['evidence']}
+                             'metrics': [{'label': metric_label(row), 'score': row['score'], 'evidence': row['evidence']}
                                          for row in metrics],
                              'code': _code_checks(data, status)}, config['weights'])}
