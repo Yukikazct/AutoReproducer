@@ -592,7 +592,8 @@ class DiscoveredRepositoryReproduction:
                         # author-code statement in the PDF. This flag only controls
                         # evidence acquisition; execution mode skips the reviewer.
                         self.logger.log("ResourceFinder", phase, "RUNNING", "源码已就绪；正在读取 README、依赖声明与论文运行线索")
-                        packet = build_evidence_packet(request["pdf_path"], workspace, snapshot, for_identity_review=True)
+                        packet = build_evidence_packet(request["pdf_path"], workspace, snapshot,
+                            for_identity_review=True, reserve_protocol_reads=strict_requested)
                         packet['author_execution_only'] = not strict_requested
                         if request['experiment_request']:
                             packet['experiment_request'] = deepcopy(request['experiment_request'])
@@ -608,7 +609,8 @@ class DiscoveredRepositoryReproduction:
                         write_json(run_dir / f"repository_identity_packet_{index}.json", packet)
                         if snapshot.get('submodules_pending'):
                             materialize_submodules(self.root, snapshot, offline=offline)
-                            packet = build_evidence_packet(request['pdf_path'], workspace, snapshot, for_identity_review=True)
+                            packet = build_evidence_packet(request['pdf_path'], workspace, snapshot,
+                                for_identity_review=True, reserve_protocol_reads=strict_requested)
                             packet['author_execution_only'] = not strict_requested
                             if request['experiment_request']:
                                 packet['experiment_request'] = deepcopy(request['experiment_request'])

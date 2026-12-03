@@ -27,6 +27,82 @@ def validate(fixture, proposal=None):
     return planner.validate_plan(proposal or fixture["proposal"], fixture["packet"], fixture["workspace"])
 
 
+def test_strict_preload_leaves_room_to_read_a_later_experiment(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    for number in range(8):
+        name = f'variant-{number}/training.py'
+        source = ('# frozen author source\n' * 1100).encode()
+        (workspace / name).parent.mkdir()
+        (workspace / name).write_bytes(source)
+        snapshot['files'][name] = hashlib.sha256(source).hexdigest()
+
+    def packet(reserve):
+        return planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+            max_source_bytes=105000, reserve_protocol_reads=reserve)
+
+    requested = ['variant-6/training.py', 'variant-7/training.py']
+    unreserved = packet(False)
+    with pytest.raises(planner.PlanEvidenceError, match='bounded source budget'):
+        planner._add_requested_files(requested, unreserved, workspace)
+    strict = packet(True)
+    initially_read = dict(strict['repository']['files'])
+    space = planner._planning_view(strict)['remaining_source_budget']
+    assert space['bytes'] >= sum(strict['file_inventory'][name]['bytes'] for name in requested)
+    planner._add_requested_files(requested, strict, workspace)
+    for name in requested:
+        assert strict['repository']['files'][name]['sha256'] == snapshot['files'][name]
+    assert strict['limits'] == unreserved['limits']
+    assert all(strict['repository']['files'][name] == entry for name, entry in initially_read.items())
+    before = deepcopy(strict)
+    with pytest.raises(planner.PlanEvidenceError, match=r'bytes and \d+ files remain.*variant-5'):
+        planner._add_requested_files(['variant-4/training.py', 'variant-5/training.py'], strict, workspace)
+    assert strict == before
+
+
+def test_strict_preload_reserves_file_slots_for_many_small_sources(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    raw = b'# small source\n'
+    for number in range(70):
+        name = f'variant_{number:02}.py'
+        (workspace / name).write_bytes(raw)
+        snapshot['files'][name] = hashlib.sha256(raw).hexdigest()
+    strict = planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+        max_files=64, reserve_protocol_reads=True)
+    assert strict['limits']['source_files'] == 64
+    assert planner._planning_view(strict)['remaining_source_budget']['files'] == 32
+    target = 'variant_69.py'
+    assert target not in strict['repository']['files']
+    planner._add_requested_files([target], strict, workspace)
+    assert strict['repository']['files'][target]['sha256'] == snapshot['files'][target]
+
+
+def test_strict_preload_defers_a_readme_that_would_exhaust_the_budget(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    for name, raw in [('README.md', b'x' * 12000), ('selected.py', b'#' * 6200)]:
+        (workspace / name).write_bytes(raw)
+        snapshot['files'][name] = hashlib.sha256(raw).hexdigest()
+    strict = planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+        max_source_bytes=12000, reserve_protocol_reads=True)
+    assert 'README.md' not in strict['repository']['files']
+    assert 'selected.py' not in strict['repository']['files']
+    assert planner._planning_view(strict)['remaining_source_budget']['bytes'] >= 6200
+    planner._add_requested_files(['selected.py'], strict, workspace)
+    assert strict['repository']['files']['selected.py']['sha256'] == snapshot['files']['selected.py']
+
+
+def test_strict_preload_uses_smallest_seed_when_no_two_sources_fit(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    snapshot['files'] = {}
+    for name, raw in [('README.md', b'x' * 9000), ('selected.py', b'#' * 6100)]:
+        (workspace / name).write_bytes(raw)
+        snapshot['files'][name] = hashlib.sha256(raw).hexdigest()
+    strict = planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+        max_source_bytes=10000, reserve_protocol_reads=True)
+    assert list(strict['repository']['files']) == ['selected.py']
+    with pytest.raises(planner.PlanEvidenceError, match='3900 bytes.*README.md'):
+        planner._add_requested_files(['README.md'], strict, workspace)
+
+
 @pytest.mark.parametrize('first,second,request_limit,outcome,expected_requests', [
     ('cutoff', 'accepted', 2, 'accepted', 2),
     ('cutoff', 'cutoff', 3, 'invalid', 2),

@@ -168,7 +168,7 @@ def _read_dataset_summary(workspace, name, expected):
 
 
 def build_evidence_packet(pdf_path, workspace, snapshot, *, max_files=32, max_source_bytes=180000,
-                          for_identity_review=False):
+                          for_identity_review=False, reserve_protocol_reads=False):
     """Keep every PDF page and bounded, hash-checked source; omit local paths."""
     from src.pdf_input import extract_pdf_input
     raw = Path(pdf_path).read_bytes()
@@ -212,12 +212,24 @@ def build_evidence_packet(pdf_path, workspace, snapshot, *, max_files=32, max_so
                     dataset_summary_bytes += len(summary["text"])
             except (ValueError, OSError, ImportError, zipfile.BadZipFile):
                 pass  # Optional summaries never replace the original data.
+    candidates = sorted((name for name, item in inventory.items()
+                         if item["text_available"] and item["bytes"] <= max_source_bytes), key=_priority)
+    source_files = max(64, max_files)
+    preload_files, preload_bytes = max_files, max_source_bytes
+    if reserve_protocol_reads:
+        if len(candidates) > source_files:
+            preload_files = min(max_files, source_files // 2)
+        if sum(inventory[name]["bytes"] for name in candidates) > max_source_bytes:
+            preload_bytes = max_source_bytes // 2
+            # Keep priority order among files that fit. If none is readable,
+            # the smallest larger file leaves the most room after the required first read.
+            candidates.sort(key=lambda name: max(0, inventory[name]["bytes"] - preload_bytes))
     selected, size = {}, 0
-    for name in sorted(inventory, key=_priority):
+    for name in candidates:
+        if len(selected) >= preload_files:
+            break
         item = inventory[name]
-        if not item["text_available"] or len(selected) >= max_files:
-            continue
-        if size + item["bytes"] > max_source_bytes:
+        if size + item["bytes"] > (preload_bytes if selected else max_source_bytes):
             continue
         try:
             source = _read_source(workspace, name, item["sha256"])
@@ -242,7 +254,7 @@ def build_evidence_packet(pdf_path, workspace, snapshot, *, max_files=32, max_so
                 "repository_links": list(document.repository_links)},
         "repository": {"url": url, "revision": revision, "files": selected},
         "file_inventory": inventory,
-        "limits": {"source_bytes": max_source_bytes, "source_files": max(64, max_files),
+        "limits": {"source_bytes": max_source_bytes, "source_files": source_files,
                    "dataset_summary_bytes": 160000,
                    "training_timeout_s": 7200, "relative_tolerance": RELATIVE_TOLERANCE},
     }
@@ -335,6 +347,11 @@ def _planning_view(packet):
     view['source_catalog'] = {name: {'already_read': name in packet['repository']['files'],
                                    'bytes': entry['bytes']}
         for name, entry in packet['file_inventory'].items() if entry.get('text_available')}
+    sources = packet['repository']['files']
+    if 'source_bytes' in packet['limits'] and 'source_files' in packet['limits']:
+        view['remaining_source_budget'] = {
+            'bytes': max(0, packet['limits']['source_bytes'] - sum(item['bytes'] for item in sources.values())),
+            'files': max(0, packet['limits']['source_files'] - len(sources))}
     view['dataset_catalog'] = {name: {'summary_available': bool(entry.get('dataset_evidence')), 'bytes': entry['bytes']}
         for name, entry in packet['file_inventory'].items() if name.lower().endswith('.npz') and entry['bytes'] <= 2 * 1024 * 1024}
     if view.get('experiment_protocol'):
@@ -1670,10 +1687,15 @@ def _add_requested_files(names, packet, workspace):
             additions[name] = _read_source(workspace, name, item["sha256"])
         except UnicodeError as exc:
             raise PlanEvidenceError("Requested source contains binary or non-UTF-8 data") from exc
-    merged = {**packet["repository"]["files"], **additions}
+    sources = packet["repository"]["files"]
+    merged = {**sources, **additions}
     if (len(merged) > packet["limits"]["source_files"]
             or sum(item["bytes"] for item in merged.values()) > packet["limits"]["source_bytes"]):
-        raise PlanEvidenceError("Requested evidence exceeds the bounded source budget")
+        requested = {name: item["bytes"] for name, item in additions.items() if name not in sources}
+        remaining = packet["limits"]["source_bytes"] - sum(item["bytes"] for item in sources.values())
+        raise PlanEvidenceError("Requested evidence exceeds the bounded source budget: "
+            f"{max(0, remaining)} bytes and {max(0, packet['limits']['source_files'] - len(sources))} "
+            f"files remain; newly requested paths and bytes: {requested}. Request a smaller selection.")
     summary_bytes = sum(len((summaries.get(name) or item.get('dataset_evidence') or {}).get('text', ''))
         for name, item in packet['file_inventory'].items())
     if summary_bytes > packet['limits'].get('dataset_summary_bytes', 160000):
