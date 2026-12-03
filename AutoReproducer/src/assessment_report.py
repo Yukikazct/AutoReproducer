@@ -24,8 +24,14 @@ def _resource_lines(assessment):
     host = assessment['host']
     probe = assessment['probe']
     recommendation = assessment['recommendation']
-    gpus = [f"{_text(gpu['name'])}（总量 {gpu['total_bytes'] / 1024**2:.0f} MiB，可用 {gpu['free_bytes'] / 1024**2:.0f} MiB）"
-            for gpu in host.get('gpus', [])]
+    gpus = []
+    for gpu in host.get('gpus', []):
+        details = [f"显存总量 {gpu['total_bytes'] / 1024**2:.0f} MiB，可用 {gpu['free_bytes'] / 1024**2:.0f} MiB"]
+        if gpu.get('cuda_compute_capability'):
+            details.append('CUDA 计算能力版本 ' + _text(gpu['cuda_compute_capability']))
+        if gpu.get('max_sm_clock_mhz'):
+            details.append(f"驱动报告的 SM 最高时钟 {gpu['max_sm_clock_mhz']} MHz")
+        gpus.append(f"{_text(gpu['name'])}（{'，'.join(details)}）")
     lines = ['## 资源评估', '',
              '- 设备要求 ' + _text(assessment.get('device')),
              '- 本机 CPU 逻辑核数 ' + _text(host.get('logical_cpus')) +
@@ -38,18 +44,27 @@ def _resource_lines(assessment):
              '- 峰值显存 ' + _range(estimate.get('peak_vram_bytes'), 1024**2, ' MiB') +
              '，峰值进程内存 ' + _range(estimate.get('peak_ram_bytes'), 1024**2, ' MiB'),
              '- ' + _text(recommendation.get('reason'))]
+    throughput = probe.get('update_throughput')
+    if throughput:
+        lines.append(f"- 本次短探针跳过首步后共 {throughput['observed_updates']} 步，平均 "
+                     f"{throughput['average_updates_per_second']:.3g} 步/秒，最快单步折合 "
+                     f"{throughput['fastest_updates_per_second']:.3g} 步/秒。")
     if assessment['method'] == 'calibrated':
         lines.append('- 耗时区间包含训练进程启动及收尾。显存按 PyTorch 分配器保留量计，内存按训练进程峰值计。')
     for field, label in (('minimum_vram_bytes', '显存'), ('minimum_ram_bytes', '内存')):
         if estimate.get(field):
             lines.append(f'- {label}静态下界 {estimate[field] / 1024**2:.3f} MiB（只计已知对象）')
-    labels = {'batch_size': '批量', 'steps': '训练步数', 'epochs': '轮数', 'repetitions': '重复次数',
+    labels = {'batch_size': '批量', 'steps': '训练步数', 'max_steps': '每次训练步数上限',
+              'epochs': '轮数', 'repetitions': '重复次数',
               'training_samples': '训练样本数'}
     for key, fact in assessment.get('workload', {}).items():
         source = fact.get('source') or {}
-        locator = (f"{source['path']}:{source['line']}（声明默认值）" if source.get('path') else
+        locator = (f"冻结捕获协议 {source['field']}" if source.get('kind') == 'frozen_capture' else
+                   f"{source['path']}:{source['line']}（声明默认值）" if source.get('path') else
                    f"冻结命令 {source['step']}" if source.get('step') else '冻结预设')
         lines.append(f"- {labels.get(key, key)} {fact['value']}，依据 {_text(locator)}")
+    if estimate.get('steps_per_epoch') and estimate.get('steps_per_run'):
+        lines.append(f"- 按冻结配置估算，每轮 {estimate['steps_per_epoch']} 步，单次运行 {estimate['steps_per_run']} 步。")
     if probe.get('reason'):
         lines.append('- 短探针 ' + _text(probe['reason']))
     if recommendation.get('strategy'):
@@ -90,8 +105,20 @@ def _analysis_lines(analysis):
             lines.append(f"  - {FACTORS[factor['field']]} · {status_labels[factor['status']]}。"
                          f"论文 {_value(factor['paper'], analysis['citations'])} / "
                          f"本次 {_value(factor['actual'], analysis['citations'])}")
-    tested = analysis['generalization']['tested_settings']
-    lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
+    generalization = analysis['generalization']
+    holdout = generalization.get('holdout_confirmation')
+    tested = generalization['tested_settings']
+    if holdout:
+        candidate = f"{_text(holdout['parameter'])} = {_text(holdout['value'])}"
+        metric = _text(holdout['metric'])
+        if holdout['status'] == 'threshold_met':
+            lines.append(f'- 验证集候选 {candidate} 的 {metric} 提升在两个固定种子的留出集上均达到预设门槛。')
+        else:
+            seeds = '、'.join(map(str, holdout['seeds_below_threshold']))
+            lines.append(f'- 验证集候选 {candidate} 的 {metric} 提升在种子 {seeds} 的留出集上未达到预设门槛。')
+        lines.append('- 跨数据集泛化性待评估。')
+    else:
+        lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
     score = analysis['score']
     value = f"{score['value']:g}" if score['value'] is not None else _range(score['range'])
     lines += ['', '## 可复现性评分', '', f"- {value} / 100，证据覆盖率 {score['coverage']:g}%",

@@ -49,8 +49,8 @@ def main(argv=None):
     resource_options = None
     if args.assess_resources or args.resource_probe or args.explore or args.vram_mib is not None:
         from src.resource_assessment import normalize_resource_request
-        if args.profile not in ('neural_ode_spiral', 'siren_camera_quick'):
-            parser.error('资源评估和调优入口目前支持 Neural ODE 与 SIREN 预设')
+        if args.explore and args.profile not in ('neural_ode_spiral', 'siren_camera_quick'):
+            parser.error('按预算验证候选目前支持 Neural ODE 与 SIREN 预设')
         try:
             resource_options = normalize_resource_request({
                 'prepare_only': args.prepare_only, 'prepare_environment': args.prepare_environment,

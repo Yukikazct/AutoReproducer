@@ -957,7 +957,8 @@ def test_current_v6_renderer_passes_independent_comparison_audit(
                     'wrong_difference', 'wrong_comparability', 'wrong_live_actual', 'wrong_reloaded_actual',
                     'wrong_live_difference', 'wrong_reloaded_difference', 'wrong_live_comparability',
                     'wrong_reloaded_comparability', 'wrong_conclusion']
-] + [(True, matched, 'wrong_pass') for matched in [True, False]])
+] + [(True, matched, failure) for matched in [True, False]
+     for failure in ['wrong_pass', 'hidden_marker_only']])
 def test_browser_report_download_and_reload_preserve_each_mode_conclusion(
         completed_run, strict_completed_run, tmp_path, strict, matched, failure):
     result = strict_completed_run[0] if strict else completed_run[0]
@@ -1057,7 +1058,25 @@ def test_browser_report_download_and_reload_preserve_each_mode_conclusion(
 
         def get_by_text(self, marker):
             assert marker.search(report)
-            return SimpleNamespace(first=SimpleNamespace(wait_for=lambda **kwargs: None))
+            # Inactive overview tabs retain an earlier hidden copy. Selecting
+            # the first match before visibility filtering must not pass.
+            class Markers:
+                visible_only = False
+
+                def filter(self, *, visible):
+                    assert visible is True
+                    self.visible_only = True
+                    return self
+
+                @property
+                def first(self):
+                    return SimpleNamespace(wait_for=self.wait_for)
+
+                def wait_for(self, **kwargs):
+                    assert self.visible_only, 'First matching marker is hidden in the inactive overview'
+                    assert failure != 'hidden_marker_only', 'No visible matching report marker'
+
+            return Markers()
 
         @contextmanager
         def expect_download(self, **kwargs):

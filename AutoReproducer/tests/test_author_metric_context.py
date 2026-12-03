@@ -24,6 +24,42 @@ def records():
     return parsed
 
 
+ASSIGNED = """import numpy as np
+def evaluate(scores):
+    center, spread = np.mean(scores), np.std(scores)
+    print(f'Test Accuracy: {center * 100:.2f}% +- {spread * 100:.2f}')
+"""
+
+
+@pytest.mark.parametrize('edit', [None, 'different_input', 'different_scale', 'reassigned',
+                                  'shadowed_numpy', 'standard_error', 'ambiguous_printer'])
+def test_ascii_spread_requires_printed_reductions_of_the_same_measurement(edit):
+    source = ASSIGNED
+    if edit == 'different_input':
+        source = source.replace('np.std(scores)', 'np.std(losses)')
+    elif edit == 'different_scale':
+        source = source.replace('spread * 100', 'spread')
+    elif edit == 'reassigned':
+        source = source.replace('    print', '    spread = estimate\n    print')
+    elif edit == 'shadowed_numpy':
+        source = source.replace('def evaluate(scores)', 'def evaluate(scores, np)')
+    elif edit == 'standard_error':
+        source = source.replace('np.std(scores)', 'np.std(scores) / len(scores) ** 0.5')
+    elif edit == 'ambiguous_printer':
+        source += "def preview(a,b):\n    print(f'Test Accuracy: {a:.2f}% +- {b:.2f}')\n"
+    stdout = 'Test Accuracy: 75.12% +- 1.13'
+    parsed, errors = parse_runtime_metrics(stdout, preserve_contexts=True)
+    assert not errors and parsed[0]['reported_uncertainty'] == 1.13 and 'std' not in parsed[0]
+    row, = annotate_uncertainty(parsed, source, 'train.py', 'a' * 64)
+    assert row['value'] == 75.12 and row['source_quote'] == stdout
+    if edit is None:
+        assert row['std'] == 1.13 and row['aggregation'] == 'mean'
+        assert row['uncertainty_source']['definition_line'] == 3
+        assert row['uncertainty_source']['print_line'] == 4
+    else:
+        assert row['uncertainty_kind'] == 'unknown' and 'std' not in row
+
+
 def test_exact_bootstrap_half_width_retains_value_and_mean_but_is_not_std():
     original = records()
     result = annotate_uncertainty(original, SOURCE, 'train.py', 'a' * 64)

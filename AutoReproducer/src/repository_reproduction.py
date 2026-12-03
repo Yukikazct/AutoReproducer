@@ -327,35 +327,45 @@ def export_repository(data_root, profile, destination, *, offline=False, require
     return snapshot
 
 
-def prepare_dataset(data_root, profile, workspace, *, offline=False):
+def verified_etth1_bytes(data_root, spec, *, offline=False):
+    """Read the registered CSV bytes and verify the exact data passed to the author."""
     root = Path(data_root)
-    spec = profile["dataset"]
     cache = root / "dataset_cache" / spec["name"] / spec["sha256"] / "ETTh1.csv"
     legacy = root / "datasets"
     candidates = [cache, legacy / "dlinear_etth1_cpu_smoke" / "real" /
                   f"ETTh1-{spec['revision']}" / "ETTh1.csv",
                   legacy / "fb52f754d198" / "real" / f"ETTh1-{spec['revision']}" / "ETTh1.csv"]
-    source = next((p for p in candidates if p.is_file() and
-                   p.stat().st_size == spec["bytes"] and sha256_file(p) == spec["sha256"]), None)
+    source = None
+    for candidate in candidates:
+        if candidate.is_file() and candidate.stat().st_size == spec["bytes"]:
+            content = candidate.read_bytes()
+            if len(content) == spec["bytes"] and hashlib.sha256(content).hexdigest() == spec["sha256"]:
+                source = candidate
+                break
     if source is None:
         if offline:
             raise RuntimeError("离线模式中缺少真实ETTh1数据或数据校验和不符")
         content = download_bytes(spec["url"], max_bytes=spec["bytes"], timeout_s=60)
         if len(content) != spec["bytes"] or hashlib.sha256(content).hexdigest() != spec["sha256"]:
             raise RuntimeError("真实ETTh1下载内容校验失败；不会替换为合成数据")
+    reader = csv.reader(io.StringIO(content.decode("utf-8"), newline=""))
+    header = ["date", "HUFL", "HULL", "MUFL", "MULL", "LUFL", "LULL", "OT"]
+    if next(reader, None) != header or sum(1 for _ in reader) != spec["rows"]:
+        raise RuntimeError("真实ETTh1列名或行数与冻结数据定义不一致")
+    if source is None:
         atomic_cache_bytes(cache, content)
         source = cache
-    with source.open(encoding="utf-8", newline="") as file:
-        reader = csv.reader(file)
-        header = next(reader)
-        rows = sum(1 for _ in reader)
-    if header != ["date", "HUFL", "HULL", "MUFL", "MULL", "LUFL", "LULL", "OT"] or rows != spec["rows"]:
-        raise RuntimeError("真实ETTh1列名或行数与冻结数据定义不一致")
+    return content, source
+
+
+def prepare_dataset(data_root, profile, workspace, *, offline=False):
+    spec = profile["dataset"]
+    content, source = verified_etth1_bytes(data_root, spec, offline=offline)
     target = Path(workspace) / spec["target"]
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+    target.write_bytes(content)
     return {**spec, "path": str(target.resolve()), "cache_path": str(source.resolve()),
-            "verified": True, "rows": rows}
+            "verified": True}
 
 
 _NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[+-]?(?:nan|inf(?:inity)?)"
@@ -516,7 +526,9 @@ class RepositoryReproduction:
             return MethodReproduction(self.root, self.logger, self.runner, self.llm).run(
                 {**input_data, "use_docker": self.use_docker}, on_event)
         from src.resource_assessment import assess_resources, normalize_resource_request
+        from src.reproducibility_analysis import analysis_config
         options = normalize_resource_request(input_data)
+        scoring = analysis_config(input_data.get('reproducibility_weights'))
         if options['mode'] == 'explore':
             raise ValueError('自动调优目前支持 Neural ODE 和 SIREN 预设')
         if input_data.get("prepare_environment"):
@@ -612,6 +624,11 @@ class RepositoryReproduction:
             data.update(paper_title=profile["paper"]["title"], paper_info=profile["paper"],
                         experiment_spec=profile, spec_sha256=spec_digest(profile))
             prepare_only = bool(input_data.get("prepare_only"))
+            assessment = assess_resources(options, spec_sha256=data['spec_sha256'], profile=profile)
+            data['resource_assessment'] = assessment
+            write_json(run_dir / 'resource_assessment.json', assessment)
+            if not prepare_only:
+                data['reproducibility_analysis_config'] = scoring
             stages = [
                 ("select_experiment", "PaperReader", "选择运行命令", "读取作者实验参数", True),
                 ("prepare_repository", "ResourceFinder", "准备源码与数据", "取得作者代码及输入数据", True),

@@ -20,6 +20,111 @@ def protocol_fixture(tmp_path):
     return fixture, packet, raw, protocol
 
 
+@pytest.mark.parametrize('alignment', [None, [], {'reason': 'All source requirements are resolved.'},
+    {'status': None}, {'status': True}, {'status': []}, {'status': 'match'}, {'status': 'MATCHED'}])
+def test_alignment_status_is_explicit_and_checked_before_other_evidence(tmp_path, alignment):
+    fixture, packet, raw, _ = protocol_fixture(tmp_path)
+    raw['alignment'] = alignment
+    raw['method']['citations'] = ['invented_source_id']
+    frozen = deepcopy(raw)
+    with pytest.raises(planner.PlanEvidenceError, match=r'field alignment\.status.*matched, conflict, insufficient'):
+        validate_experiment_protocol(raw, packet, fixture['workspace'])
+    assert raw == frozen  # No status is inferred from a favorable reason or repaired silently.
+
+
+def test_schema_repairs_keep_all_failures_and_resend_the_complete_protocol(tmp_path):
+    fixture, packet, raw, original = protocol_fixture(tmp_path)
+    typo = deepcopy(raw)
+    actual_id = next(item['id'] for item in original['citations'] if item['source'] == 'repository')
+    wrong_id = actual_id + '_typo'
+    typo['training']['citations'] = [wrong_id]
+    no_status = deepcopy(raw)
+    no_status['alignment'].pop('status')
+    replies, calls = [typo, no_status, raw], []
+    before = deepcopy(packet)
+
+    class RepairingLLM:
+        mock_mode = False
+        def chat(self, prompt, **kwargs):
+            calls.append(prompt)
+            assert 'alignment.status="matched"' in prompt
+            if len(calls) > 1:
+                assert 'Return the complete corrected JSON object, not a patch' in prompt
+                assert 'Preserve all other evidence fields' in prompt
+                assert 'Recheck every required field after a citation repair' in prompt
+                assert 'unknown source excerpt ID' in prompt and wrong_id in prompt
+                assert '"status":"matched|conflict|insufficient"' in prompt
+            if len(calls) == 3:
+                assert 'field alignment.status is required' in prompt
+            return json.dumps(replies.pop(0))
+
+    protocol = ExperimentProtocolAgent(RepairingLLM()).run(packet, fixture['workspace'])
+    assert len(calls) == 3 and not replies
+    assert protocol == original
+    assert packet == before
+
+
+@pytest.mark.parametrize('status', ['missing', 'invalid'])
+def test_repeated_alignment_schema_failure_stops_after_three_responses(tmp_path, status):
+    fixture, packet, raw, _ = protocol_fixture(tmp_path)
+    if status == 'missing':
+        raw['alignment'].pop('status')
+    else:
+        raw['alignment']['status'] = 'match'
+    calls = []
+
+    class IncompleteLLM:
+        mock_mode = False
+        def chat(self, prompt, **kwargs):
+            calls.append(prompt)
+            return json.dumps(raw)
+
+    with pytest.raises(planner.PlanEvidenceError) as failure:
+        ExperimentProtocolAgent(IncompleteLLM()).run(packet, fixture['workspace'])
+    assert len(calls) == 3
+    assert failure.value.category == 'model_structure_error'
+    audit = failure.value.planning_evidence
+    assert len(audit['schema_failures']) == 3
+    assert all('alignment.status' in error for error in audit['schema_failures'])
+    assert audit['source_requests'] == audit['text_requests'] == audit['dataset_requests'] == 0
+
+
+@pytest.mark.parametrize('status,category', [('conflict', 'protocol_conflict'), ('insufficient', 'missing_information')])
+def test_evidenced_negative_alignment_still_terminates_without_schema_retries(tmp_path, status, category):
+    fixture, packet, raw, _ = protocol_fixture(tmp_path)
+    rejection = {'version': 1, 'alignment': {**raw['alignment'], 'status': status,
+        'reason': 'The original evidence does not establish the full published repetition procedure.'}}
+    calls = []
+
+    class NegativeLLM:
+        mock_mode = False
+        def chat(self, prompt, **kwargs):
+            calls.append(prompt)
+            return json.dumps(rejection)
+
+    with pytest.raises(planner.PlanEvidenceError) as failure:
+        ExperimentProtocolAgent(NegativeLLM()).run(packet, fixture['workspace'])
+    assert len(calls) == 1 and failure.value.category == category
+
+
+def test_extra_schema_attempt_does_not_supply_an_unsupported_paper_number(tmp_path):
+    fixture, packet, raw, _ = protocol_fixture(tmp_path)
+    raw['metrics'][0]['reference'] = 97.123456789
+    calls = []
+
+    class UnsupportedMetricLLM:
+        mock_mode = False
+        def chat(self, prompt, **kwargs):
+            calls.append(prompt)
+            return json.dumps(raw)
+
+    with pytest.raises(planner.PlanEvidenceError, match='real paper number') as failure:
+        ExperimentProtocolAgent(UnsupportedMetricLLM()).run(packet, fixture['workspace'])
+    assert len(calls) == 3
+    assert len(failure.value.planning_evidence['schema_failures']) == 3
+    assert raw['metrics'][0]['reference'] == 97.123456789
+
+
 def test_selected_experiment_binds_command_numbers_repetitions_and_device(tmp_path):
     fixture, packet, raw, protocol = protocol_fixture(tmp_path)
     packet['experiment_protocol'] = protocol
@@ -177,7 +282,7 @@ def test_automatic_chained_reads_cannot_exceed_total_source_bounds(tmp_path, bud
 
     with pytest.raises(planner.PlanEvidenceError, match='bounded source budget') as failure:
         ExperimentProtocolAgent(Reader()).run(packet, fixture['workspace'])
-    assert len(calls) == 2
+    assert len(calls) == 3
     audit = failure.value.planning_evidence
     assert audit['automatic_source_reads'] == 2
     assert audit['source_requests'] == audit['text_requests'] == audit['dataset_requests'] == 0
@@ -200,7 +305,7 @@ def test_automatic_chained_reads_reject_changed_snapshot_source_hash(tmp_path):
 
     with pytest.raises(planner.PlanEvidenceError, match='source changed after snapshot') as failure:
         ExperimentProtocolAgent(Reader()).run(packet, fixture['workspace'])
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert failure.value.planning_evidence['automatic_source_reads'] == 2
     assert failure.value.planning_evidence['source_requests'] == 0
     assert names[2] not in packet['repository']['files']
@@ -222,7 +327,7 @@ def test_invalid_source_requests_cannot_loop(tmp_path, names):
 
     with pytest.raises(planner.PlanEvidenceError) as exc:
         ExperimentProtocolAgent(Reader()).run(packet, fixture['workspace'])
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert exc.value.planning_evidence['source_requests'] == 0
     assert packet == original
 
@@ -243,7 +348,7 @@ def test_repeated_read_is_idempotent_but_bounded_and_catalog_is_explicit(tmp_pat
 
     with pytest.raises(planner.PlanEvidenceError) as exc:
         ExperimentProtocolAgent(Reader()).run(packet, fixture['workspace'])
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert exc.value.planning_evidence['source_requests'] == 2
     assert packet == original
 
@@ -294,7 +399,7 @@ def test_mixed_requests_consume_both_budgets_and_cannot_loop(tmp_path):
 
     with pytest.raises(planner.PlanEvidenceError) as failure:
         ExperimentProtocolAgent(Reader()).run(packet, fixture['workspace'])
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert failure.value.planning_evidence['text_requests'] == 2
     assert failure.value.planning_evidence['dataset_requests'] == 2
 

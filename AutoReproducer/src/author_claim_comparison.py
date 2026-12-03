@@ -13,7 +13,7 @@ from src.author_comparison_context import comparison_plan, comparison_view, froz
 from src.author_comparison_feedback import context_quote_hints, correction_source_view
 from src.author_literal_observations import collect_author_observations
 from src.author_comparison_semantics import _scopes, context_evidence, reference_uncertainty, repetition_count_supported, settings_evidence
-from src.author_table_evidence import dataset_row_header, locate_table_value
+from src.author_table_evidence import dataset_grouped_method, dataset_row_header, locate_table_value, metric_header_identity
 from src.discovered_repository_plan import (
     _canonical, _citations, _has_value, _json_response, _planning_excerpts, _read_source, _references,
 )
@@ -24,9 +24,9 @@ from src.runtime_metrics import NUMBER_PATTERN, comparable_values, metric_number
 TOLERANCE = 0.05
 _AGGREGATIONS = {'single', 'mean', 'median', 'best', 'unknown'}
 _METRIC_NAMES = re.compile(r'(?<![\w])(?:'
-    r'(?:macro|micro|weighted)[_\s-]?f1(?:[_\s-]?score)?|'
+    r'(?:macro|micro|weighted)[_\s-]?(?:averaged?[_\s-]+)?f1(?:[_\s-]?scores?)?|'
     r'f1(?:[_\s-]?score)?(?:[_\s-](?:macro|micro|weighted))?|'
-    r'roc[_\s-]?auc|auc|accuracy|precision|recall|mse|rmse|mae)(?![\w])', re.I)
+    r'roc[_\s-]?auc|auc|accura(?:cy|cies)|precision|recall|mse|rmse|mae)(?![\w])', re.I)
 _RESPONSE_EXCERPT_LIMIT = 6000
 _FEEDBACK_LIMIT = 12000
 _PROPOSAL_LIMIT = 24000
@@ -319,7 +319,26 @@ def _check_context_quotations(reference, actual, pdf_refs, repo_refs):
 
 
 def _metric_order(text):
-    return [norm_metric_key(m.group()) for m in _METRIC_NAMES.finditer(text)]
+    names = []
+    for match in _METRIC_NAMES.finditer(text):
+        label = match.group().casefold().replace('accuracies', 'accuracy').replace('scores', 'score')
+        names.append(norm_metric_key(re.sub(r'[_\s-]averaged?[_\s-]+', ' ', label)))
+    return names
+
+
+def _task_caption_metric(caption, task_group):
+    """Bind each metric to its own explicit task clause in the table caption."""
+    mapping = {}
+    for clause in re.split(r'\s+(?:and|whereas|while)\s+|;', caption, flags=re.I):
+        names = _metric_order(clause)
+        group = re.search(r'\b(?:on|for|in)\s+(?:the\s+)?([\w-]+\s+tasks?)\s*[.]?\s*$', clause, re.I)
+        if len(names) != 1 or not group:
+            return None
+        label = ' '.join(group[1].casefold().split())
+        if label in mapping:
+            return None
+        mapping[label] = names[0]
+    return mapping.get(' '.join(task_group.casefold().split()))
 
 
 def _selected_paper_metric(reference, refs, pages):
@@ -365,14 +384,38 @@ def _selected_paper_metric(reference, refs, pages):
     header = local(reference.get('column_quote'))
     column = reference.get('column_evidence') or {}
     if header and column.get('status') == 'verified':
-        names = _metric_order(' '.join(column.get('column_labels') or []))
-        selected = result(header, names)
-        if selected:
+        labels = column.get('column_labels') or []
+        name, split = metric_header_identity(labels[-1] if labels else None)
+        if name is not None:
+            selected = result(labels[-1], [name])
+            if split:
+                selected['split'] = split
             return selected
+        # A located dataset/subgroup column may inherit a unique table-wide
+        # metric caption (or an ordered tuple caption), but a different metric
+        # column cannot supply the selected cell's meaning. An unknown leaf
+        # under a multi-metric header must remain unknown.
+        if column.get('dataset_group') or _metric_order(header):
+            return {'status': 'unknown', 'reason': 'Selected column has no explicit recognized metric label',
+                    'page': page, 'quote': labels[-1] if labels else header}
     if header:
         selected = result(header, _metric_order(header))
         if selected:
             return selected
+    # A two-panel caption can define a different metric for each task. Inspect
+    # the full original sentence even if the model only quoted its first clause.
+    if preceding and preceding[-1].group().lstrip().lower().startswith('table'):
+        sentence = re.match(r'(?is)\s*Table\s+\d+[a-z]?\s*[:.]\s+([^.!?]{1,1200}[.])(?=\s|$)',
+                            text[scope_start:start])
+        if (sentence and column.get('metric_index') is None and len(set(_metric_order(sentence[1]))) > 1
+                and re.search(r'\btasks?\b', sentence[1], re.I)):
+            group = column.get('task_group') or {}
+            name = _task_caption_metric(sentence[1], group.get('name', '')) if column.get('status') == 'verified' else None
+            if name:
+                return result(sentence[0], [name])
+            return {'status': 'unknown', 'page': page, 'quote': sentence[0],
+                    'requires_metric_binding': True,
+                    'reason': 'The caption reports different task metrics without a verified association to this cell'}
     caption = local(reference.get('metric_quote'))
     if caption:
         names = _metric_order(caption)
@@ -421,17 +464,19 @@ def collect_author_metrics(execution, *, workspace=None, plan=None, sources=None
                         raw = source.read_bytes()
                         if hashlib.sha256(raw).hexdigest() != sources[relative]:
                             raise ValueError('Metric context source differs from the frozen author source')
-                        parsed = annotate_uncertainty(parsed, raw.decode('utf-8'), relative, sources[relative])
+                        parsed = annotate_uncertainty(parsed, raw.decode('utf-8-sig'), relative, sources[relative],
+                                                      output_lines=step.get(stream, '').splitlines(), step_id=step['id'])
                     except (OSError, ValueError, UnicodeError, SyntaxError) as exc:
                         failures.append('Original uncertainty context could not be verified: ' + str(exc))
             errors.extend(f"{step['id']}:{stream}: {error}" for error in failures)
             for record in parsed:
                 source = record['source'].replace('stdout:', stream + ':')
-                provenance = record.get('runs_source')
-                if (isinstance(provenance, dict) and isinstance(provenance.get('source'), str)
-                        and provenance['source'].startswith('stdout:')):
-                    record['runs_source'] = {**provenance,
-                        'source': f"{step['id']}:" + provenance['source'].replace('stdout:', stream + ':')}
+                for field in ('runs_source', 'std_source'):
+                    provenance = record.get(field)
+                    if (isinstance(provenance, dict) and isinstance(provenance.get('source'), str)
+                            and provenance['source'].startswith('stdout:')):
+                        record[field] = {**provenance,
+                            'source': f"{step['id']}:" + provenance['source'].replace('stdout:', stream + ':')}
                 records.append({**record, 'id': f"{step['id']}:{stream}:{len(records)}",
                                 'step_id': step['id'], 'source': f"{step['id']}:{source}"})
     if execution.get('success') is True and workspace is not None and sources is not None:
@@ -592,8 +637,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         transposed = dataset_row_header(reference, quote, reference.get('column_quote'))
         if transposed and not any(quote in ref['quote'] and reference['column_quote'] in ref['quote'] for ref in pdf_refs):
             raise ValueError('Dataset row and method header must be exact same-page evidence')
+        needs_grouped_method = (not transposed
+            and not _label_present(reference.get('method'), [{'source': 'pdf', 'quote': quote}])
+            and dataset_grouped_method(reference, quote, reference.get('column_quote')))
         if (not transposed and (reference.get('method') or not allow_reference_only)
-                and not _label_present(reference.get('method'), [{'source': 'pdf', 'quote': quote}])):
+                and not _label_present(reference.get('method'), [{'source': 'pdf', 'quote': quote}])
+                and not needs_grouped_method):
             label = _quoted_method_typography(reference.get('method'), quote)
             if label is None:
                 if not allow_reference_only:
@@ -608,11 +657,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         # column checking, and model-provided verification flags never count.
         header = reference.get('column_quote')
         dataset_in_row = _label_present(reference.get('dataset'), [{'source': 'pdf', 'quote': quote}])
+        needs_dataset_group = False
         if reference.get('dataset') and not dataset_in_row:
             if (not isinstance(header, str) or not 4 <= len(header) <= 800
-                    or not _label_present(reference['dataset'], [{'source': 'pdf', 'quote': header}])
                     or not any(quote in ref['quote'] and header in ref['quote'] for ref in pdf_refs)):
                 raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            needs_dataset_group = not _label_present(reference['dataset'], [{'source': 'pdf', 'quote': header}])
         multiple_cells = len(re.findall(r'(?<![\w.])' + NUMBER_PATTERN + r'(?![\w.])'
             r'(?:\s*(?:±|\+/-|\x06)\s*' + NUMBER_PATTERN + r'(?![\w.]))?', quote, re.I)) > 1
         if header is not None or not dataset_in_row or multiple_cells:
@@ -642,7 +692,22 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             if evidence['status'] == 'rejected':
                 raise ValueError(evidence['reason'].replace('dataset/metric column',
                                                            'dataset column for the selected metric'))
+            parameter_axis = evidence.get('parameter_axis')
+            if needs_dataset_group and not (evidence['status'] == 'verified'
+                                            and (evidence.get('dataset_group') or parameter_axis)):
+                raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            if parameter_axis:
+                if not allow_reference_only:
+                    raise ValueError('Parameter-axis comparisons require separate confirmation of the actual settings')
+                context_notes.append('论文数据集由表题确认；参数列和数值行已定位，实际运行条件仍须单独核对')
+            if needs_grouped_method and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
+                raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
+        if reference['metric_evidence'].get('requires_metric_binding'):
+            if not allow_reference_only:
+                raise ValueError('Different task metrics require an explicit binding to the selected table cell')
+            metric_compatible = False
+            context_notes.append('论文表中的不同任务使用不同指标，所选单元格尚未绑定到其中一项')
         if reference['metric_evidence']['status'] == 'contradicted':
             if not allow_reference_only:
                 raise ValueError('Reference metric evidence contradicts the selected paper table metric')
@@ -653,7 +718,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             reference['name'] = reference['metric_evidence']['value']
             reference['name_correction'] = 'Recovered metric from the explicit selected table context; never copied from the actual metric'
             metric_compatible = reference['name'] == record['name']
-        if not metric_compatible:
+        if not metric_compatible and reference['name'] != record['name']:
             context_notes.append(f"指标语义不一致：论文 {reference['name']} / 实际 {record['name']}；保留原值，不计算差值")
         if reference['name'] in {'f1_score', 'f1_macro', 'f1_micro', 'f1_weighted'}:
             evidence = metric_quote if metric_quote is not None else '\n'.join(ref['quote'] for ref in pdf_refs)
@@ -774,10 +839,27 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             raise ValueError('Model cannot relabel the observed split')
         if settings.get('status') not in {'matched', 'different', 'unknown'} or not settings.get('reason'):
             raise ValueError('Settings need an explicit assessment and explanation')
-        if settings['status'] != 'unknown':
-            _references(settings.get('citations'), citations, 'pdf')
-            _references(settings.get('citations'), citations, 'repository')
+        settings.pop('citation_error', None)
+        settings.pop('rejected_assessment', None)
+        if settings['status'] != 'unknown' or (allow_reference_only and settings.get('citations', []) != []):
+            try:
+                if settings['status'] == 'unknown':
+                    _references(settings.get('citations'), citations)
+                else:
+                    _references(settings.get('citations'), citations, 'pdf')
+                    _references(settings.get('citations'), citations, 'repository')
+            except ValueError as exc:
+                if not allow_reference_only:
+                    raise
+                # Both measurements have already passed their own source checks.
+                # Discard the complete optional protocol assessment, including
+                # any valid-looking subset of its proposed citation list.
+                settings = {'status': 'unknown', 'citations': [],
+                            'reason': '实验设置引用未能同时绑定到论文和作者源码，原设置判断未采纳。',
+                            'rejected_assessment': settings, 'citation_error': str(exc)}
         settings.update(settings_evidence(settings, citations))
+        if 'citation_error' in settings:
+            settings['assessment_basis'] = 'unverified_settings_citations'
         reference['field_evidence'] = _context_check('reference', context_evidence, reference, pdf_refs, source_texts=source_texts)
         actual['field_evidence'] = _context_check('actual_context', context_evidence,
             {**actual, 'name': record['name']}, repo_refs, observed=record, source_texts=source_texts)
@@ -1125,6 +1207,9 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
             try:
                 response = llm.chat(prompt + _canonical(request_view) + feedback, system_prompt=system,
                                     temperature=0, task='author_claim_comparison')
+                transport = getattr(llm, 'last_comparison_transport', None)
+                if isinstance(transport, dict) and transport:
+                    current['transport'] = transport
                 stage = 'parse'
                 current.update(_response_evidence(response, credential))
                 payload = _json_response(response)
@@ -1189,6 +1274,10 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
                                              'column': detail.colno, 'position': detail.pos}
                 if stage == 'request' or not isinstance(exc, ValueError) or attempt:
                     raise
+                if stage == 'parse' and isinstance(exc.__cause__, json.JSONDecodeError):
+                    enable_retry = getattr(llm, 'enable_partial_comparison_retry', None)
+                    if callable(enable_retry) and enable_retry(exc.__cause__) is True:
+                        current['correction_transport'] = 'disable_thinking_after_truncated_json'
                 feedback = _correction_feedback(current, accepted, credential, records)
         comparisons = list(accepted.values())
         result.update(comparisons=comparisons, citations=list(citations.values()),

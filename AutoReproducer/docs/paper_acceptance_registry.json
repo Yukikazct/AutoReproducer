@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_on": "2026-11-19",
+  "updated_on": "2026-12-03",
   "policy": "Paper identity spans aliases and PDF versions. Trial outcomes never imply independent numerical verification.",
   "papers": [
     {
@@ -1958,9 +1958,15 @@
     {
       "id": "empirical-evaluation-generic-convolutional-recurrent-sequence-modeling-tcn",
       "title": "An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling",
-      "aliases": ["TCN"],
-      "source_ids": ["arxiv:1803.01271v2"],
-      "pdf_sha256": ["f7e5df08b234f1c395ff4f7b3597b28f170fc9d70af388be5b645bfc4456f42b"],
+      "aliases": [
+        "TCN"
+      ],
+      "source_ids": [
+        "arxiv:1803.01271v2"
+      ],
+      "pdf_sha256": [
+        "f7e5df08b234f1c395ff4f7b3597b28f170fc9d70af388be5b645bfc4456f42b"
+      ],
       "repository_url": "https://github.com/locuslab/TCN",
       "repository_revision": "2f8c2b817050206397458dfd1f5a25ce8a32fe65",
       "status": "regression",
@@ -1973,6 +1979,391 @@
           "evidence": "docs/issue74_tcn_20261119.md",
           "run_id": "repository_070402b439b04ed1935cf9d9ab859a34",
           "note": "Three unchanged nested README commands now resolve against pinned source. Real PDF/DeepSeek browser run entered original TCN Adding Problem T=600 training on CPU because --cuda disables CUDA; interrupted and released. Separate manual original CUDA command completed 10 epochs (exit 0), final test MSE 0.000044 versus 0.000058 reference, outside the two-sided 5% band; no independent numerical verification or complete browser delivery."
+        }
+      ]
+    },
+    {
+      "id": "gmi",
+      "title": "Graph Representation Learning via Graphical Mutual Information Maximization",
+      "aliases": [],
+      "source_ids": [
+        "arxiv:2002.01169"
+      ],
+      "pdf_sha256": [
+        "ab1fe7867db2ab5fec4be8c41b685f26dd97c2db30cd09177c4de0f446657776"
+      ],
+      "repository_url": "https://github.com/zpeng27/GMI",
+      "repository_revision": "3491e8ca0bd722f053a5b5cf86d85b687b232e73",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2002.01169",
+          "date": "2026-12-02"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "original_author_completed_then_comparison_replayed",
+          "evidence": "docs/evidence/priority_validation_20261202.json"
+        }
+      ],
+      "retirement_reason": "This PDF exposed scalar metric extraction and multi-task table pairing errors after the original CUDA author command completed."
+    },
+    {
+      "id": "homogcl",
+      "title": "HomoGCL: Rethinking Homophily in Graph Contrastive Learning",
+      "aliases": [],
+      "source_ids": [
+        "arxiv:2306.09614"
+      ],
+      "pdf_sha256": [
+        "6582d9de353371672bd23fdd429887815a73786993cd58ee87077afc16d9f932"
+      ],
+      "repository_url": "https://github.com/wenzhilics/HomoGCL",
+      "repository_revision": "a253ee1a0c0cbbb75850398ae7b680248f42277a",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2306.09614",
+          "date": "2026-12-02"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "original_environment_unavailable_before_training",
+          "evidence": "docs/evidence/priority_validation_20261202.json"
+        }
+      ],
+      "retirement_reason": "The original author environment failed to install and exposed an incorrect pip constraint attribution."
+    },
+    {
+      "id": "tgs",
+      "title": "A Teacher-Free Graph Knowledge Distillation Framework with Dual Self-Distillation",
+      "aliases": [
+        "TGS"
+      ],
+      "source_ids": [
+        "arxiv:2403.03483"
+      ],
+      "pdf_sha256": [
+        "519d26e03da9e02e6ec1815f63349255f745b0465b1562dc16db9dc41a866977"
+      ],
+      "repository_url": "https://github.com/LirongWu/TGS",
+      "repository_revision": "2c449e7b4855be64f1e5ce8d2f4e47a48c2b1cc7",
+      "status": "regression",
+      "retirement_reason": "Used for the independent DGL Cora input and public split acceptance on 2026-12-02.",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2403.03483",
+          "date": "2026-12-02"
+        },
+        {
+          "outcome": "dgl_data_and_public_split_verified_on_original_author_command",
+          "evidence": "docs/evidence/tgs_dgl_input_acceptance_20261202.json",
+          "date": "2026-12-02"
+        }
+      ]
+    },
+    {
+      "id": "gcnmf",
+      "title": "Graph Convolutional Networks for Graphs Containing Missing Features",
+      "aliases": [
+        "GCNmf"
+      ],
+      "source_ids": [
+        "arxiv:2007.04583v2",
+        "doi:10.1016/j.future.2020.11.016"
+      ],
+      "pdf_sha256": [
+        "65c7f4454581c7b08560145966b5ca5f6cae7867669a8248cf29824959940d48"
+      ],
+      "repository_url": "https://github.com/marblet/GCNmf",
+      "repository_revision": "e55a2a32a6d6e42e15156888ac7aa656c3efc70b",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "date": "2026-12-02",
+          "evidence": "https://arxiv.org/pdf/2007.04583v2",
+          "note": "Static review before execution. Page 6 links the author repository. Its node-classification README example targets Citeseer with structural 10% missingness and 20 repetitions. Table 3 reports 70.44% test accuracy for that condition. The source prints individual metrics and two bare aggregate values. Link-prediction testing uses validation edges and is ineligible for this comparison."
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "completed_20_test_runs_then_compared_with_grouped_table_in_replay",
+          "evidence": "docs/evidence/gcnmf_browser_replay_20261202.json"
+        }
+      ],
+      "retirement_reason": "The first browser run finished the original test evaluations. Bare final summaries and a grouped parameter table exposed comparison gaps."
+    },
+    {
+      "id": "feature-propagation",
+      "title": "On the Unreasonable Effectiveness of Feature Propagation in Learning on Graphs with Missing Node Features",
+      "aliases": [
+        "Feature Propagation for Learning on Graphs with Missing Node Features"
+      ],
+      "source_ids": [
+        "arxiv:2111.12128",
+        "pmlr:v198/rossi22a"
+      ],
+      "pdf_sha256": [
+        "c0a7e42c85492168f49379cd4faae1b962b8aba8d08e13604f32c4fd60739375"
+      ],
+      "repository_url": "https://github.com/twitter-research/feature-propagation",
+      "repository_revision": "af2733589eab4023fca67f7e71a3b46ddbbea8cd",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://proceedings.mlr.press/v198/rossi22a/rossi22a.pdf"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "author_training_completed_mean_and_standard_error_compared_in_replay",
+          "evidence": "docs/evidence/feature_propagation_replay_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen browser run completed the five original seeds and exposed a missing binding between the printed uncertainty and the original NumPy reductions."
+    },
+    {
+      "id": "sparsetsf",
+      "title": "SparseTSF: Modeling Long-term Time Series Forecasting with 1k Parameters",
+      "aliases": [
+        "SparseTSF"
+      ],
+      "source_ids": [
+        "arxiv:2405.00946"
+      ],
+      "pdf_sha256": [
+        "8c5b74d79711da12c272391e7b39868f213cfda708fb81b51b8ed3332764926c"
+      ],
+      "repository_url": "https://github.com/lss-1138/SparseTSF",
+      "repository_revision": "956823c43739ffd95f89d0c2b3c73897a37a1c07",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2405.00946"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "ordinary_author_training_failed_at_first_csv_read",
+          "evidence": "docs/evidence/sparsetsf_browser_20261202.json"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_csv_verified_original_command_retried_windows_spawn_interrupted",
+          "evidence": "docs/evidence/sparsetsf_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen browser trial exposed a missing connection between the paper-cited official dataset and the author's actual local CSV reader."
+    },
+    {
+      "id": "graphmae",
+      "title": "GraphMAE: Self-Supervised Masked Graph Autoencoders",
+      "aliases": [],
+      "source_ids": [
+        "arxiv:2205.10803"
+      ],
+      "pdf_sha256": [
+        "f297cb1597b086de05b46699854e0665a7dc74bfc1f6559b868a8ae6ac3a6da2"
+      ],
+      "repository_url": "https://github.com/THUDM/GraphMAE",
+      "repository_revision": "b14f080c919257b495e3cb6474286d5252d6a635",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2205.10803"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "completed_20_author_seeds_browser_comparison_missed_printed_summaries",
+          "evidence": "docs/evidence/graphmae_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The original frozen browser trial exposed the two distinct author summaries missing from the report. Replaying its archived observations measures the repair."
+    },
+    {
+      "id": "hamiltonian-neural-networks",
+      "title": "Hamiltonian Neural Networks",
+      "aliases": [
+        "HNN"
+      ],
+      "source_ids": [
+        "arxiv:1906.01563"
+      ],
+      "pdf_sha256": [
+        "bd83fe321874ddad9471f83a642ae94ab7412fd9eb0add8caae84a0ee20d168b"
+      ],
+      "repository_url": "https://github.com/greydanus/hamiltonian-nn",
+      "repository_revision": "bcc362235dc623ffe48f22ccc22417e02e9803b4",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/1906.01563"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "ordinary_author_execution_failed_before_training_at_dependency_import",
+          "evidence": "docs/evidence/hnn_browser_20261202.json"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "regression_completed_2001_optimizer_steps_with_two_verified_log_values_and_manual_table_comparison",
+          "evidence": "docs/evidence/hnn_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The original frozen browser trial exposed an isolated health check importing a distribution's display name instead of the Python module named in the author's traceback."
+    },
+    {
+      "id": "higcn-flower-petals",
+      "title": "Higher-Order Graph Convolutional Network with Flower-Petals Laplacians on Simplicial Complexes",
+      "aliases": [
+        "HiGCN"
+      ],
+      "source_ids": [
+        "arxiv:2309.12971"
+      ],
+      "pdf_sha256": [
+        "56c15f8657d50a358c661ab993b201303dc4da80a543e459982ec7af1de20ed0"
+      ],
+      "repository_url": "https://github.com/Yiminghh/HiGCN",
+      "repository_revision": "daa5e9fe0c1be752febf64d77934c6a887ef8476",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "evidence": "https://arxiv.org/pdf/2309.12971"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "author_completed_100_runs_strict_protocol_unavailable_and_comparison_response_incomplete",
+          "evidence": "docs/evidence/higcn_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen trial completed all author Cora runs. Strict planning could not bind the published configuration, and two incomplete JSON comparison responses led to a transport diagnostic."
+    },
+    {
+      "id": "lon-gnn",
+      "title": "LON-GNN: Spectral GNNs with Learnable Orthonormal Basis",
+      "aliases": [
+        "LON-GNN"
+      ],
+      "source_ids": [
+        "arxiv:2303.13750"
+      ],
+      "pdf_sha256": [
+        "397f05da108e82ebe78f50fe65539aa4f71e089a0d1ee4a16906c99ab07ae18e"
+      ],
+      "repository_url": "https://github.com/TaoLbr1993/LON-GNN",
+      "repository_revision": "0923bfa010a83855ab0939c6db15852e7eac710c",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 5 Jacobi+OrthNorm ablation on Texas",
+          "evidence": "https://arxiv.org/pdf/2303.13750"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "strict_planner_conflated_two_ablations_then_author_forward_failed_at_generated_pyg_dispatch",
+          "evidence": "docs/evidence/lon_gnn_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen strict trial rejected the selected Table 5 ablation. Ordinary execution of its original Texas command reached a PyG-generated signature error before its first update."
+    },
+    {
+      "id": "lwgcn",
+      "title": "Label-Wise Graph Convolutional Network for Heterophilic Graphs",
+      "aliases": [
+        "LW-GCN"
+      ],
+      "source_ids": [
+        "https://proceedings.mlr.press/v198/dai22b.html",
+        "https://openreview.net/forum?id=HRmby7yVVuF"
+      ],
+      "pdf_sha256": [
+        "008da3ca78844341fc29eaa656d39e3e32f2d283da4ece7862e8e6097108b684"
+      ],
+      "repository_url": "https://github.com/EnyanDai/LWGCN",
+      "repository_revision": "90dc18349f6d9fb7e1e8057edc2352491dafacfb",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 2 Texas ablation without model selection (train_DIS.sh)",
+          "evidence": "https://proceedings.mlr.press/v198/dai22b/dai22b.pdf"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "author_completed_ten_splits_final_split_used_in_browser_aggregate_recovered_in_replay",
+          "frozen_commit": "831706655fde29bbd61d39632ea620bc0c609648",
+          "evidence": "docs/evidence/lwgcn_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen browser run completed ten Texas splits and displayed the final split as the comparison value. Replaying the original stdout recovers the author mean and population standard deviation."
+    },
+    {
+      "id": "adaspec-graph-node-distinguishability",
+      "title": "AdaSpec: Adaptive Spectrum for Enhanced Node Distinguishability",
+      "aliases": [
+        "AdaSpec"
+      ],
+      "source_ids": [
+        "https://proceedings.iclr.cc/paper_files/paper/2026/file/8a724af64e891da5c84078af2c308a72-Paper-Conference.pdf"
+      ],
+      "pdf_sha256": [
+        "818cfab6df66cf40c2797a5d5cdba4419bff05583b428da4d9e064aa5a7b3cbd"
+      ],
+      "repository_url": "https://github.com/Mia-321/AdaSpec",
+      "repository_revision": "d76aa64d3075a73b014345548473d672f103045a",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 2 ChebNet(M) with AdaSpec on Cornell, original small/script_small.sh",
+          "evidence": "https://proceedings.iclr.cc/paper_files/paper/2026/file/8a724af64e891da5c84078af2c308a72-Paper-Conference.pdf"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "strict_planner_invalid_json_author_fallback_failed_at_first_cuda_backward",
+          "frozen_commit": "755e7addd782ab7accf457e8d4f2fd93e3f61e76",
+          "evidence": "docs/evidence/adaspec_browser_20261202.json"
+        }
+      ],
+      "retirement_reason": "The frozen browser trial reached a strict planning JSON error and the original Cornell training command then failed during the first backward pass."
+    },
+    {
+      "id": "csna",
+      "title": "Cost-Sensitive Neighborhood Aggregation for Heterophilous Graphs: When Does Per-Edge Routing Help?",
+      "aliases": [
+        "CSNA"
+      ],
+      "source_ids": [
+        "arxiv:2603.24291"
+      ],
+      "pdf_sha256": [
+        "8795bd03da4e9db6b7bf9486b558a180015344f5c47dd9259b2f8f6cc009a158"
+      ],
+      "repository_url": "https://github.com/eyal-weiss/CSNA-public",
+      "repository_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-02",
+          "outcome": "registered_unused_candidate",
+          "experiment": "Table 3, CSNA lite, Texas first-layer edge concordance; 10 splits. The original run command writes Texas results before summarization.",
+          "evidence": "https://arxiv.org/pdf/2603.24291"
         }
       ]
     }

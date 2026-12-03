@@ -16,7 +16,7 @@ def study_profile(profile):
 
 def _execution_receipt(execution):
     final = execution.get('final') or {}
-    return {'execution_id': execution.get('execution_id'), 'exit_code': final.get('exit_code'),
+    return {'execution_id': execution.get('execution_id') or final.get('execution_id'), 'exit_code': final.get('exit_code'),
             'process_cleanup_confirmed': (execution.get('process_cleanup_confirmed') is not False
                 and not execution.get('cleanup_unconfirmed') and final.get('process_cleanup_confirmed') is not False
                 and not final.get('cleanup_unconfirmed'))}

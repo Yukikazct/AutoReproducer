@@ -197,7 +197,7 @@ $env:LLM_MODEL = "deepseek-flash"
 
 默认作者执行流程在准备完整数据前评估冻结命令的资源需求。上传 PDF 后可选择“仅评估资源”。选择正常运行时，作者命令自然结束后，模型从原 PDF 定位对应指标，经原文与实测来源校验后生成差值、设置缺口和比较范围，原始配对记录保存为 `author_claim_comparison.json`。可复现性评分给出环境匹配、指标偏差、代码完整性三个维度及证据权重覆盖率，证据不齐时给出分数区间。报告另列作者完成、论文参考比较及增强独立核验的结论。启用增强独立核验需要固定的 PDF、源码、协议及可重载模型证据。
 
-Neural ODE 和 SIREN 预设支持短探针和按预算验证候选。探针在独立工作区测量实际训练步，显存单位为 MiB，CUDA 上限作用于 PyTorch 显存分配器。探索计时从原始基线结束后开始，覆盖探索探针、候选训练和两种子留出评估。网页选择“按预算验证候选”，CLI 可使用以下命令。
+Neural ODE 和 SIREN 预设支持短探针和按预算验证候选。资源报告列出驱动可读取的 CUDA 计算能力版本与 SM 最高时钟。短探针记录同一训练负载跳过首步后的平均步速和最快单步速度。显存单位为 MiB，CUDA 上限作用于 PyTorch 显存分配器。探索计时从原始基线结束后开始，覆盖探索探针、候选训练和两种子留出评估。网页选择“按预算验证候选”，CLI 可使用以下命令。
 
 ```powershell
 python scripts/reproduce_repository.py --profile neural_ode_spiral --assess-resources --resource-probe

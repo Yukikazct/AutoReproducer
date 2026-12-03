@@ -144,6 +144,7 @@ def validate_author_execution_plan(payload, packet, workspace):
         warnings.append('Requested experiment selection remains partly unverified: only a static '
                         'author dataset CLI choice can be checked before execution; method and runtime '
                         'dataset identity still need source/runtime evidence.')
+    disabled_cuda_steps = []
     for step in steps:
         if step['entrypoint']['kind'] in {'script', 'module'}:
             from src.author_command_validation import missing_required_options
@@ -153,6 +154,26 @@ def validate_author_execution_plan(payload, packet, workspace):
             arguments = step['argv'][position + 1:]
             name = step['entrypoint']['source_path']
             source = _load_execution_source(packet, workspace, name)
+            # A bare Python wrapper observes/prepares its own interpreter and
+            # imports, not the delegated training process. Ask the planner to
+            # select the unchanged original child; never manufacture a command.
+            if not arguments:
+                from src.author_python_launcher import single_python_launcher
+                delegated = single_python_launcher(source['text'], cwd=step['cwd'],
+                                                     inventory=packet['file_inventory'])
+                if delegated:
+                    child = _load_execution_source(packet, workspace, delegated['source_path'])
+                    raise PlanEvidenceError('Original author entrypoint ' + name
+                        + ' only delegates one Python process. Select that original child training '
+                        'invocation directly so the prepared interpreter, dependency graph and training '
+                        'observer cover training. Read the wrapper and child; preserve the complete '
+                        'original argv, literal launcher values, working directory and repetitions. '
+                        'Do not substitute native child defaults or shorten a batch. Pinned source '
+                        'launch evidence: ' + _canonical(delegated),
+                        planning_evidence={'stage': 'author_python_launcher', 'entrypoint': name,
+                            'source_sha256': source['sha256'], 'argv': list(step['argv']),
+                            'cwd': step['cwd'], 'device': device, 'delegated': delegated,
+                            'child_sha256': child['sha256']}, category='missing_information')
             missing = missing_required_options(source['text'], arguments)
             if missing:
                 raise PlanEvidenceError('Original author command omits required argparse options in '
@@ -161,6 +182,12 @@ def validate_author_execution_plan(payload, packet, workspace):
                     planning_evidence={'stage': 'author_command_arguments', 'entrypoint': name,
                                        'missing_options': missing, 'arguments': arguments,
                                        'argv': list(step['argv']), 'cwd': step['cwd'], 'device': device})
+            from src.execution_host import disabled_cuda_placement
+            disabled = disabled_cuda_placement(source['text'], arguments,
+                                               inventory=packet['file_inventory'], source_path=name)
+            if disabled:
+                disabled_cuda_steps.append({'step': step['id'], 'path': name, 'source_sha256': source['sha256'],
+                                            'argv': step['argv'], 'cwd': step['cwd'], 'placements': disabled})
         if step['entrypoint']['kind'] == 'notebook' and device == 'cpu':
             from src.author_entrypoints import fixed_cuda_in_notebook, notebook_cells
             if fixed_cuda_in_notebook(notebook_cells(packet, workspace, step['entrypoint']['source_path'])):
@@ -169,7 +196,16 @@ def validate_author_execution_plan(payload, packet, workspace):
     if not packet.get('execution_host'):
         from src.execution_host import probe_execution_host
         packet['execution_host'] = probe_execution_host()
-    if (device == 'cpu' and packet['execution_host'].get('gpu_probe_confirmed') is True
+    cuda_disabled = len(disabled_cuda_steps) == len(steps)
+    if cuda_disabled:
+        if device == 'cuda':
+            raise PlanEvidenceError('The original argparse values disable every directly visible CUDA placement '
+                'in the selected entrypoints. Keep the original experiment and choose a CUDA-enabled author '
+                'invocation or declare CPU. Do not infer device from the flag name. Pinned device evidence: '
+                + _canonical(disabled_cuda_steps), category='missing_information',
+                planning_evidence={'stage': 'author_device_placement', 'steps': disabled_cuda_steps})
+        warnings.append('Original CLI disables directly visible CUDA placement; CPU selection preserved.')
+    if (not cuda_disabled and device == 'cpu' and packet['execution_host'].get('gpu_probe_confirmed') is True
             and packet['execution_host'].get('cuda_device_indices')
             and not any(arg in ('--cpu', '--no-cuda') for step in steps for arg in step['argv'])
             and any(re.search(r'\.cuda\s*\(|\bcuda\s*\.\s*(?:set_device|synchronize|current_device|init)\s*\('
@@ -224,6 +260,7 @@ def validate_author_execution_plan(payload, packet, workspace):
             'author_environment': environment,
             'planning_warnings': warnings, 'pre_execution_review': 'disabled', 'reviews_removed': True,
             **({'experiment_selection': selection} if selection else {}),
+            **({'disabled_cuda_steps': disabled_cuda_steps} if disabled_cuda_steps else {}),
             'pdf_sha256': packet['pdf']['sha256'],
             'evidence_sha256': hashlib.sha256(_canonical(packet).encode('utf-8')).hexdigest()}
 
@@ -304,6 +341,11 @@ steps:[{id,kind:'train|eval',argv:['python','original.py',...] OR ['python','-m'
             'is also allowed: select one matching dataset/configuration invocation rather than unrelated '
             'experiments from the batch. Preserve the selected invocation\'s full repetitions and native '
             'training/stopping behavior, including literal values supplied by launcher variables. '
+            'A Python entrypoint that solely launches one child Python process cannot be the training '
+            'step: select the original child with every launcher-supplied argument and its original cwd, '
+            'so dependency preparation and runtime observation cover the actual training interpreter. '
+            'Do not drop values in favor of child parser defaults. Native batch entrypoints with multiple '
+            'repetitions must retain their full original repetition count. '
             'Do not replace it with a shorter demo solely to reduce runtime. A documented example is allowed but '
             'must remain identified as that example, never as the whole paper. Do not invent a replacement '
             'implementation, reduce epochs/data/repetitions or add a new loop. The command must train the '
@@ -332,7 +374,8 @@ steps:[{id,kind:'train|eval',argv:['python','original.py',...] OR ['python','-m'
             'torch.cuda.set_device may select an actually available logical GPU ordinal instead of the '
             'author machine\'s ordinal; cite the original option and placement call. Preserve every '
             'training/data/seed/repetition setting. Do not choose unavailable ordinals or assume that '
-            '--no-cuda works if the original source still calls CUDA unconditionally. '
+            '--no-cuda works if the original source still calls CUDA unconditionally. Read the actual argparse '
+            'action, default and placement guard; for example, a --cuda flag with store_false can disable CUDA. '
             'Use author_loader only if missing real data needs the supported original pure Planetoid loader. '
             'For an original supported PyG or DGL constructor that runs as part of the author command, prefer author_runtime '
             'when static preparation cannot resolve optional/dynamic CLI fields or multiple dataset branches. '
@@ -451,6 +494,10 @@ steps:[{id,kind:'train|eval',argv:['python','original.py',...] OR ['python','-m'
             # A model-selected native entrypoint must not turn into a different
             # experiment merely because another file has runnable defaults.
             raise PlanEvidenceError(runtime_failure['error'], category=runtime_failure['category'])
+        device_failure = next((item for item in reversed(failure_details)
+            if (item.get('evidence') or {}).get('stage') == 'author_device_placement'), None)
+        if device_failure:
+            raise PlanEvidenceError(device_failure['error'], category=device_failure['category'])
         command_failure = next((item['evidence'] for item in reversed(failure_details)
             if (item.get('evidence') or {}).get('stage') == 'author_command_arguments'), {})
         plan = planning_attempt(lambda: _plan_from_available_sources(packet, workspace, discovery,
@@ -502,6 +549,72 @@ def _packaging_invocation(argv):
     return Path(argv[position]).name.lower() == 'setup.py'
 
 
+def _command_lines(text):
+    """Keep the nearest author prose when inspecting a literal command."""
+    context = ''
+    for line in text.replace('\\\r\n', ' ').replace('\\\n', ' ').splitlines():
+        stripped = line.strip().removeprefix('$ ').strip('`').strip()
+        if (stripped and not line.strip().startswith('```')
+                and not re.match(r'^(?:python3?|cd|for)\s|^done$', stripped)):
+            context = stripped
+        yield line, context
+
+
+def _tooling_invocation(argv, packet, workspace, *, cwd='.', context=''):
+    """Ignore proven tooling, retaining uncertain author execution routes."""
+    position = 2 if len(argv) > 1 and argv[1] == '-u' else 1
+    if position >= len(argv):
+        return False
+    if argv[position] == '-m' and len(argv) > position + 1:
+        module = argv[position + 1]
+        parts = module.split('.')
+        targets = [Path(cwd, *parts[:index]) for index in range(1, len(parts) + 1)]
+        pinned = any(name in packet['file_inventory'] for target in targets for name in (
+            target.with_suffix('.py').as_posix(), (target / '__main__.py').as_posix(),
+            (target / '__init__.py').as_posix()))
+        if not pinned and module in {'pytest', 'unittest', 'doctest', 'compileall', 'pydoc',
+                                      'sphinx', 'sphinx.cmd.build'}:
+            return True
+    if (not re.search(r'\b(?:tests?|testing|documentation|docs|lint(?:ing)?|environment\s+check)\b', context, re.I)
+            or re.search(r'\b(?:train(?:ing)?|experiment|reproduc\w*)\b', context, re.I)):
+        return False
+    try:
+        from src.author_entrypoints import resolve_entrypoint
+        from src.author_command_inference import _reachable, _training_evidence
+        entrypoint, _, _ = resolve_entrypoint({'argv': argv, 'cwd': cwd}, packet, workspace)
+        source = _load_execution_source(packet, workspace, entrypoint['source_path'])
+        tree = ast.parse(source['text'])
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                return False  # Class bodies execute outside the call reachability walk.
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                    node.decorator_list or node.args.defaults or any(node.args.kw_defaults)
+                    or node.returns or any(arg.annotation for arg in (
+                        *node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs,
+                        *([node.args.vararg] if node.args.vararg else []),
+                        *([node.args.kwarg] if node.args.kwarg else [])))):
+                return False  # Definitions can execute decorators, defaults and annotations.
+        if _training_evidence(tree, source['text']):
+            return False
+        functions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+        builtins = {'print', 'len', 'range', 'str', 'repr', 'int', 'float', 'bool', 'list', 'tuple', 'dict', 'set'}
+        for node in _reachable(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store) and node.id in builtins:
+                return False
+            if isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef, ast.Lambda, ast.GeneratorExp)):
+                return False
+            if isinstance(node, (ast.If, ast.While)):
+                guard = ast.dump(node.test, include_attributes=False)
+                if guard != ast.dump(ast.parse("__name__ == '__main__'", mode='eval').body, include_attributes=False):
+                    return False
+            if isinstance(node, ast.Call) and (not isinstance(node.func, ast.Name)
+                    or node.func.id not in builtins | functions):
+                return False
+        return True
+    except (ValueError, TypeError, KeyError, OSError, UnicodeError, SyntaxError):
+        return False
+
+
 def _command_document_cwd(name, argv, packet, workspace):
     from src.author_entrypoints import resolve_entrypoint
 
@@ -521,14 +634,28 @@ def _command_document_cwd(name, argv, packet, workspace):
     return parent if name.endswith('.sh') else '.'
 
 
-def _has_documented_experiment(text):
-    prefixes = re.finditer(r'\bpython3?\s+(?:-u\s+)?(?:-m\s+[^\s`]+|[^\s`]+\.py)\b', text)
-    for match in prefixes:
-        try:
-            if not _packaging_invocation(shlex.split(match[0])):
+def _has_documented_experiment(name, text, packet, workspace):
+    cwd = None
+    for line, context in _command_lines(text):
+        stripped = line.strip().removeprefix('$ ').strip('`').strip()
+        hint = re.search(r'\b(?:navigate\s+(?:into|to)|change\s+(?:the\s+)?(?:working\s+)?directory\s+to)'
+                         r'\s+`([^`\r\n]+)`', line, re.I)
+        if hint:
+            cwd = hint[1]
+        elif re.fullmatch(r'cd\s+[\w./-]+', stripped):
+            cwd = stripped.split(maxsplit=1)[1]
+        prefixes = re.finditer(r'\bpython3?\s+(?:-u\s+)?(?:-m\s+[^\s`]+|[^\s`]+\.py[^\s`]*)', line)
+        for match in prefixes:
+            try:
+                argv = shlex.split(match[0])
+                purpose = line[:match.start()].strip('` ') or context
+                if _packaging_invocation(argv):
+                    continue
+                command_cwd = cwd if cwd is not None else _command_document_cwd(name, argv, packet, workspace)
+                if not _tooling_invocation(argv, packet, workspace, cwd=command_cwd, context=purpose):
+                    return True
+            except ValueError:
                 return True
-        except ValueError:
-            return True
     return False
 
 
@@ -554,12 +681,14 @@ def _plan_from_available_sources(packet, workspace, discovery, **completion):
                 raise PlanEvidenceError('Literal completion changes the selected author invocation or working directory')
         return literal_plan
     except PlanEvidenceError as literal_error:
+        if (getattr(literal_error, 'planning_evidence', None) or {}).get('stage') == 'author_python_launcher':
+            raise  # A wrapper cannot silently become another example or the child's native defaults.
         if getattr(literal_error, 'category', None) in {'hardware_unavailable', 'runtime_unsupported'}:
             raise
         # An incomplete documented invocation must not silently lose its mode,
         # working directory or hyperparameters by switching to native defaults.
-        documented = any(_has_documented_experiment(source['text'])
-                         for name, source in packet['repository']['files'].items()
+        documented = any(_has_documented_experiment(name, source['text'], packet, workspace)
+                         for name, source in list(packet['repository']['files'].items())
                          if name in _author_command_documents(packet) or name.endswith('.sh'))
         if documented and not completion.get('required_entrypoint'):
             raise
@@ -616,6 +745,8 @@ def _plan_from_available_sources(packet, workspace, discovery, **completion):
             'steps': [{'id': 'train', 'kind': 'train', 'argv': argv,
                        'cwd': selected['cwd'], 'timeout_s': None}]}
         plan = validate_author_execution_plan(proposal, packet, workspace)
+        from src.author_experiment_selection import require_fallback_dataset_selection
+        require_fallback_dataset_selection(plan, packet)
         plan['command_source'] = {'kind': 'source_inference', 'path': selected['source_path'],
             'sha256': selected['source_sha256'], 'quote': selected['training_evidence'][0]['quote'],
             'readme_evidence': selected['readme_evidence'], 'cli': selected['cli'],
@@ -661,7 +792,7 @@ def plan_from_author_commands(packet, workspace, *, required_entrypoint=None,
     names.sort(key=lambda name: (0 if name in readmes else 1,
         0 if Path(name).name.lower().startswith('readme') else 1,
         len(Path(name).parts), name))
-    failures, unverified = [], None
+    failures = []
     for name in names:
         try:
             source = _load_execution_source(packet, workspace, name)
@@ -670,7 +801,7 @@ def plan_from_author_commands(packet, workspace, *, required_entrypoint=None,
         cwd = None
         cwd_quote = None
         bindings, loop_choices = {}, {}
-        for line in source['text'].replace('\\\r\n', ' ').replace('\\\n', ' ').splitlines():
+        for line, context in _command_lines(source['text']):
             stripped = line.strip().removeprefix('$ ').strip('`').strip()
             if name in documents:
                 directory_hint = re.search(
@@ -713,6 +844,8 @@ def plan_from_author_commands(packet, workspace, *, required_entrypoint=None,
                 if _packaging_invocation(argv):
                     continue  # Dependency setup cannot replace the original training step.
                 command_cwd = cwd if cwd is not None else _command_document_cwd(name, argv, packet, workspace)
+                if _tooling_invocation(argv, packet, workspace, cwd=command_cwd, context=context):
+                    continue  # Tests and documentation tools are not the author experiment.
                 if loop_choices:
                     from src.author_experiment_selection import select_dataset_loop_bindings
                     bindings = select_dataset_loop_bindings(template, loop_choices, packet, workspace, command_cwd)
@@ -742,13 +875,12 @@ def plan_from_author_commands(packet, workspace, *, required_entrypoint=None,
                     plan['command_source']['cwd_quote'] = cwd_quote
                 elif command_cwd != '.' and name in documents:
                     plan['command_source']['cwd_evidence'] = 'document_relative_entrypoint'
-                if ((packet.get('experiment_request') or {}).get('dataset')
-                        and plan['experiment_selection']['dataset_status'] == 'unverified'):
-                    if unverified is None:
-                        unverified = (proposal, deepcopy(plan['command_source']))
-                    continue  # Prefer a later command with an observed matching dataset.
+                from src.author_experiment_selection import require_fallback_dataset_selection
+                require_fallback_dataset_selection(plan, packet)
                 return plan
             except (ValueError, TypeError, KeyError, OSError) as exc:
+                if (getattr(exc, 'planning_evidence', None) or {}).get('stage') == 'author_python_launcher':
+                    raise  # Preserve the selected experiment instead of trying a shorter README example.
                 failures.append(str(exc))
     from src.author_entrypoints import notebook_cells
     notebooks = [name for name in packet['file_inventory'] if name.endswith('.ipynb') and name in readmes
@@ -767,20 +899,11 @@ def plan_from_author_commands(packet, workspace, *, required_entrypoint=None,
             plan = validate_author_execution_plan(proposal, packet, workspace)
             plan['command_source'] = {'path': 'README.md', 'quote': name,
                                       'sha256': packet['file_inventory'][name]['sha256']}
-            if ((packet.get('experiment_request') or {}).get('dataset')
-                    and plan['experiment_selection']['dataset_status'] == 'unverified'):
-                if unverified is None:
-                    unverified = (proposal, deepcopy(plan['command_source']))
-                continue
+            from src.author_experiment_selection import require_fallback_dataset_selection
+            require_fallback_dataset_selection(plan, packet)
             return plan
         except (ValueError, TypeError, KeyError, OSError) as exc:
             failures.append(str(exc))
-    if unverified is not None:
-        # Subsequent source reads changed the packet: bind the final plan to
-        # that full packet rather than returning an earlier evidence digest.
-        plan = validate_author_execution_plan(unverified[0], packet, workspace)
-        plan['command_source'] = unverified[1]
-        return plan
     if failures and any('CUDA' in failure for failure in failures):
         raise PlanEvidenceError(failures[-1], category='hardware_unavailable')
     raise PlanEvidenceError('README/launchers contain no supported literal Python entrypoint. '

@@ -510,6 +510,14 @@ def _runtime_dataset_lines(evidence):
                 f'{name} {count}' for name, count in record['mask_counts'].items())))
         if record.get('source_url'):
             lines.append('- **框架下载来源**: ' + _markdown_text(str(record['source_url'])))
+        benchmark = source.get('benchmark_reference_audit')
+        if benchmark:
+            for field, label in [('raw_files_match', '固定 GCN 基准 raw 文件'),
+                                 ('public_masks_match', '固定 GCN 基准公开划分 mask')]:
+                state = benchmark.get(field)
+                lines.append(f"- **{label}**: " + {True: '一致', False: '存在差异', None: '未知'}.get(state, '未知'))
+            if benchmark.get('reference_url'):
+                lines.append('- **GCN 基准版本**: ' + _markdown_text(benchmark['reference_url']))
         reference = source.get('canonical_reference_audit')
         if reference:
             current = reference.get('current_source_match')

@@ -1,4 +1,5 @@
 """Invented source-bound dispatch and plain graph wrappers, without training."""
+import ast
 import builtins
 import hashlib
 import json
@@ -6,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import types
 
 import pytest
 
@@ -69,7 +71,8 @@ def compile_case(tmp_path, loader=WRAPPER, entry=ENTRY, name='Cora', normalize=F
         full = tmp_path / path
         full.parent.mkdir(parents=True, exist_ok=True)
         full.write_bytes(text.encode())
-        files[path] = {'text': text, 'sha256': hashlib.sha256(full.read_bytes()).hexdigest()}
+        raw = full.read_bytes()
+        files[path] = {'text': raw.decode('utf-8-sig'), 'sha256': hashlib.sha256(raw).hexdigest()}
     result = compile_author_loader({'path': 'scripts/datasets.py', 'function': 'load'}, files, tmp_path,
         {'argv': ['python', 'train.py', '--dataset', name], 'cwd': 'scripts'},
         {'dataset': {'value': name}, 'normalize_features': {'value': normalize}})
@@ -296,6 +299,66 @@ def test_known_local_wildcard_module_without_loader_export_is_accepted(tmp_path)
         'from datasets import load\nfrom local_helpers import *'),
         extra_files={'scripts/local_helpers.py': 'import torch\ndef evaluate():\n    return None\n'})
     assert result['name'] == 'Cora'
+
+
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+@pytest.mark.parametrize('bom', [False, True])
+def test_local_wildcard_source_preserves_original_newlines_and_bom(tmp_path, newline, bom):
+    prefix = '\ufeff' if bom else ''
+    module = 'import torch\ndef evaluate():\n    return None\n'
+    result, _ = compile_case(tmp_path, entry=ENTRY.replace('from datasets import load',
+        'from datasets import load\nfrom local_helpers import *'),
+        extra_files={'scripts/local_helpers.py': prefix + module.replace('\n', newline)})
+    assert result['name'] == 'Cora'
+
+
+@pytest.mark.parametrize('target', ['datasets.py', 'train.py', 'local_helpers.py'])
+@pytest.mark.parametrize('change', ['raw_newlines', 'cached_text'])
+def test_source_binding_still_rejects_changed_bytes_or_cached_text(tmp_path, target, change):
+    texts = {'datasets.py': WRAPPER,
+             'train.py': ENTRY.replace('from datasets import load',
+                                      'from datasets import load\nfrom local_helpers import *'),
+             'local_helpers.py': 'import torch\ndef evaluate():\n    return None\n'}
+    files = {}
+    for name, text in texts.items():
+        path = tmp_path / 'scripts' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        raw = b'\xef\xbb\xbf' + text.replace('\n', '\r\n').encode()
+        path.write_bytes(raw)
+        files['scripts/' + name] = {'text': raw.decode('utf-8-sig'),
+                                    'sha256': hashlib.sha256(raw).hexdigest()}
+    path = tmp_path / 'scripts' / target
+    if change == 'raw_newlines':
+        path.write_bytes(path.read_bytes().replace(b'\r\n', b'\n'))
+    else:
+        files['scripts/' + target]['text'] += '# changed cached source\r\n'
+    with pytest.raises(AuthorLoaderUnsupported, match='source changed after discovery'):
+        compile_author_loader({'path': 'scripts/datasets.py', 'function': 'load'}, files, tmp_path,
+            {'argv': ['python', 'train.py', '--dataset', 'Cora'], 'cwd': 'scripts'},
+            {'dataset': {'value': 'Cora'}, 'normalize_features': {'value': False}})
+
+
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+@pytest.mark.parametrize('bom', [False, True])
+def test_runtime_original_slice_uses_unchanged_source_text(tmp_path, newline, bom):
+    # Exercise the actual function without importing its framework dependencies.
+    runtime = Path(__file__).resolve().parents[1] / 'src/experiments/author_dataset_prepare.py'
+    function = next(node for node in ast.parse(runtime.read_bytes().decode('utf-8-sig')).body
+                    if isinstance(node, ast.FunctionDef) and node.name == 'original_slice')
+    namespace = {'ast': ast, 'hashlib': hashlib}
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(runtime), 'exec'), namespace)
+    text = 'def add(left, right):\n    total = left + right\n    return total\n'.replace('\n', newline)
+    raw = (b'\xef\xbb\xbf' if bom else b'') + text.encode()
+    source = tmp_path / 'original.py'
+    source.write_bytes(raw)
+    text = raw.decode('utf-8-sig')
+    statement = ast.parse(text).body[0]
+    declaration = {'version': 1, 'statements': [{'kind': 'FunctionDef', 'line': 1,
+        'sha256': hashlib.sha256(ast.get_source_segment(text, statement).encode()).hexdigest()}]}
+    module = types.ModuleType('original_slice_test')
+    namespace['original_slice'](source, declaration, module)
+    assert module.add(2, 3) == 5
+    assert source.read_bytes() == raw
 
 
 @pytest.mark.parametrize('module', [

@@ -95,14 +95,33 @@ def _plan_workload(plan, packet):
                 value, line = defaults[0]
                 result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
                                             'sha256': source.get('sha256')})
+    capture = plan.get('capture') or {}
+    if capture.get('kind') in ('torch_classification', 'torch_classification_series'):
+        count = capture.get('expected_optimizer_steps')
+        completion = capture.get('completion') or {}
+        early_stop = completion.get('kind') == 'author_epoch_counter'
+        if _positive(count):
+            source = {'kind': 'frozen_capture', 'field': 'expected_optimizer_steps',
+                      'citations': capture.get('citations', [])}
+            result['max_steps' if early_stop else 'steps'] = _fact(count, source)
+            if early_stop:
+                result.pop('steps', None)
+        repetitions = capture.get('expected_runs', 1)
+        if _positive(repetitions):
+            result['repetitions'] = _fact(repetitions, {'kind': 'frozen_capture',
+                'field': 'expected_runs' if 'expected_runs' in capture else 'kind'})
     return result
 
 
 def _profile_workload(profile):
     parameters = profile['parameters']
     facts = {key: _fact(parameters[field], {'kind': 'frozen_profile', 'field': field})
-             for key, field in (('batch_size', 'batch_size'), ('steps', 'steps'), ('epochs', 'train_epochs'))
+             for key, field in (('batch_size', 'batch_size'), ('steps', 'steps'), ('epochs', 'train_epochs'),
+                                ('epochs', 'epochs'))
              if _positive(parameters.get(field))}
+    if _positive(profile.get('dataset', {}).get('train_samples')):
+        facts['training_samples'] = _fact(profile['dataset']['train_samples'],
+            {'kind': 'frozen_profile', 'field': 'dataset.train_samples'})
     if profile.get('adapter_id') == 'siren':
         pixels = parameters['sidelength'] ** 2
         split = parameters.get('protocol') == 'pixel_holdout'
@@ -110,7 +129,7 @@ def _profile_workload(profile):
             {'kind': 'frozen_profile', 'field': 'sidelength', 'protocol': parameters.get('protocol')})
     if _positive(parameters.get('itr')):
         facts['repetitions'] = _fact(parameters['itr'], {'kind': 'frozen_profile', 'field': 'itr'})
-    elif profile.get('adapter_id') in _METHODS:
+    elif profile.get('adapter_id') in _METHODS | {'rezero'}:
         facts['repetitions'] = _fact(1, {'kind': 'frozen_profile', 'field': 'experiment'})
     return facts
 
@@ -120,9 +139,9 @@ def _estimate(facts):
     per_epoch = math.ceil(values['training_samples'] / values['batch_size']) if {
         'training_samples', 'batch_size'} <= values.keys() else None
     iterations = values.get('steps')
-    if not iterations and per_epoch and values.get('epochs'):
+    if not iterations and not values.get('max_steps') and per_epoch and values.get('epochs'):
         iterations = per_epoch * values['epochs']
-    return {'steps_per_epoch': per_epoch, 'steps_per_run': iterations,
+    return {'steps_per_epoch': per_epoch, 'steps_per_run': iterations, 'max_steps_per_run': values.get('max_steps'),
             'repeat_count': values.get('repetitions'), 'per_epoch_seconds': None, 'per_run_seconds': None,
             'total_seconds': None, 'peak_vram_bytes': None, 'peak_ram_bytes': None,
             'minimum_vram_bytes': None, 'minimum_ram_bytes': None}
@@ -163,6 +182,10 @@ def _available_vram(result):
     # Only the fixed CUDA presets execute probes and use the first visible GPU.
     # For an arbitrary command a sole visible GPU supplies an upper limit.
     known = gpus[0].get('free_bytes') if len(gpus) == 1 else None
+    if len(gpus) > 1 and result.get('profile_id'):
+        # A multi-GPU CUDA default need not follow nvidia-smi index order.
+        uuid = result['host'].get('default_gpu_uuid')
+        known = next((gpu['free_bytes'] for gpu in gpus if uuid and gpu.get('uuid') == uuid), None)
     cap = result['options'].get('vram_mib')
     if cap is not None:
         limit = cap * 1024**2
@@ -208,16 +231,20 @@ def apply_probe(result, observation):
     estimate = result['estimate']
     update = measurement['update_seconds']
     count = estimate['steps_per_run']
-    if len(update) < 3 or not count:
+    if len(update) < 3:
+        return
+    stable = sorted(update[1:])  # exclude the first update's one-off initialization
+    mean = sum(stable) / len(stable)  # retains recurring inline evaluation
+    result['probe'] = {**observation, 'update_throughput': {'observed_updates': len(stable),
+                       'average_updates_per_second': 1 / mean, 'fastest_updates_per_second': 1 / stable[0]}}
+    if not count:
         return
     remaining = estimate['repeat_count']
     cost = observation['elapsed_s'] - sum(measurement['update_seconds'])
     cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
-    stable = sorted(update[1:])  # exclude the first update's one-off initialization
     middle = stable[len(stable) // 2]
     tail = stable[math.floor((len(stable) - 1) * .85)]
     cost += max(0, update[0] - middle)
-    mean = sum(stable) / len(stable)  # retains recurring inline evaluation
     # Adaptive integration can use more function evaluations later in training.
     # Its early-step sample needs more headroom than fixed-shape tensor updates.
     upper = max(tail, mean) * (2.25 if result.get('profile_id') == 'neural_ode_spiral' else 1.5)

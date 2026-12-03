@@ -314,11 +314,14 @@ def environment_for_plan(plan):
         raise ValueError("缺少冻结的本次执行依赖")
     graph_wheels = any(value.split('==')[0] in {'torch-sparse', 'torch-scatter'} for value in checked)
     wheel_options = f"--find-links {GRAPH_WHEEL_LINKS[device]}\n" if graph_wheels else ''
+    source_imports = {item['module'].split('.')[0] for item in requirements.get('import_evidence', [])
+                      if isinstance(item, dict) and isinstance(item.get('module'), str)}
     return {"requirements_txt": f"--extra-index-url {index_url}\n" + wheel_options + "\n".join(checked) + "\n",
             "author_requirements": deepcopy(requirements.get("author", [])),
             "compatibility_reason": requirements.get("reason", ""),
             "note": f"基于作者依赖与源码导入选择的项目 {device.upper()} 兼容环境；不是论文原始运行环境的等价声明。",
             "auto_prepare": True, "dependency_health_check": True,
+            "dependency_health_imports": sorted(source_imports),
             "cache_lock_timeout_s": AUTO_PREPARATION_LOCK_TIMEOUT,
             **reviewed_python_requirement(checked, device)}
 
@@ -589,7 +592,8 @@ class DiscoveredRepositoryReproduction:
                         # author-code statement in the PDF. This flag only controls
                         # evidence acquisition; execution mode skips the reviewer.
                         self.logger.log("ResourceFinder", phase, "RUNNING", "源码已就绪；正在读取 README、依赖声明与论文运行线索")
-                        packet = build_evidence_packet(request["pdf_path"], workspace, snapshot, for_identity_review=True)
+                        packet = build_evidence_packet(request["pdf_path"], workspace, snapshot,
+                            for_identity_review=True, reserve_protocol_reads=strict_requested)
                         packet['author_execution_only'] = not strict_requested
                         if request['experiment_request']:
                             packet['experiment_request'] = deepcopy(request['experiment_request'])
@@ -605,7 +609,8 @@ class DiscoveredRepositoryReproduction:
                         write_json(run_dir / f"repository_identity_packet_{index}.json", packet)
                         if snapshot.get('submodules_pending'):
                             materialize_submodules(self.root, snapshot, offline=offline)
-                            packet = build_evidence_packet(request['pdf_path'], workspace, snapshot, for_identity_review=True)
+                            packet = build_evidence_packet(request['pdf_path'], workspace, snapshot,
+                                for_identity_review=True, reserve_protocol_reads=strict_requested)
                             packet['author_execution_only'] = not strict_requested
                             if request['experiment_request']:
                                 packet['experiment_request'] = deepcopy(request['experiment_request'])
@@ -1235,11 +1240,13 @@ class DiscoveredRepositoryReproduction:
                                      'action': analysis['action'], 'llm_calls': analysis['llm_calls']}}})
                     return suggestion
                 def repair_missing_data(result):
-                    if not execution_only or not request.get('source_repair_auto') or request.get('offline'):
+                    if not execution_only:
                         return None
                     from src.author_data_repair import recover_author_data
                     recovered = recover_author_data(self.llm, result, plan, packet, workspace,
-                                                    run_dir, data, verify_frozen_inputs)
+                                                    run_dir, data, verify_frozen_inputs, data_root=self.root,
+                                                    allow_source_selection=bool(request.get('source_repair_auto')),
+                                                    offline=bool(request.get('offline')))
                     if recovered is not None:
                         data['dataset_provenance'].setdefault('recovered_files', []).append(deepcopy(recovered))
                         write_json(run_dir / 'dataset.json', data['dataset_provenance'])
@@ -1437,12 +1444,16 @@ class DiscoveredRepositoryReproduction:
                 data['runtime_dataset_evidence'] = validation['runtime_dataset_evidence'] = dataset_audit
                 validation['dataset_observation_verified'] = dataset_audit['verified']
                 validation['canonical_source_match_verified'] = dataset_audit['canonical_source_match_verified']
+                validation['benchmark_inputs_verified'] = dataset_audit.get('benchmark_inputs_verified', False)
                 data['dataset_provenance']['runtime_observation'] = dataset_audit
                 data['dataset_provenance']['reason'] = ('实际输入已按原加载器观测并在运行结束后核对；尚未与独立官方参考摘要核对。'
                     if dataset_audit['verified'] else '原作者代码已结束，完整输入观测未通过或尚未覆盖；保留未知状态。')
                 if dataset_audit['canonical_source_match_verified']:
                     data['dataset_provenance']['reason'] = ('实际 raw 输入与独立下载的当前 DGL 官方源逐文件一致；'
                         '上游不可变摘要、processed 图与论文完整协议仍未独立核验。')
+                if dataset_audit.get('benchmark_inputs_verified'):
+                    data['dataset_provenance']['reason'] = ('原加载器的八个 raw 文件与固定版本 GCN 基准逐文件一致，'
+                        '训练、验证及测试 mask 与该基准逐节点一致。论文采用的完整协议需另行核对。')
                 for filename, value in [('runtime_dataset_evidence.json', dataset_audit),
                                         ('dataset.json', data['dataset_provenance'])]:
                     try:

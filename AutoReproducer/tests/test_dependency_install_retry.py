@@ -515,12 +515,64 @@ def test_ignored_unrequested_python_versions_do_not_trigger_interpreter_switch()
     assert ce._install_failure_kind(diagnostic, requirements='example==1.2.0') == 'wheel_unavailable'
     assert ce._public_mirror_failure(diagnostic, requirements='example==1.2.0') is True
     requested = diagnostic.replace('0.8.0 Requires-Python', '1.2.0 Requires-Python')
-    assert ce._requested_python_conflict(requested, 'example==1.2.0')['version'] == '1.2.0'
-    assert ce._install_failure_kind(requested, requirements='example==1.2.0') == 'python_incompatible'
-    assert ce._public_mirror_failure(requested, requirements='example==1.2.0') is False
+    assert ce._requested_python_conflict(requested, 'example==1.2.0') is None
+    assert ce._install_failure_kind(requested, requirements='example==1.2.0') == 'wheel_unavailable'
+    assert ce._public_mirror_failure(requested, requirements='example==1.2.0') is True
+    confirmed = ce._requested_python_conflict(requested, 'example==1.2.0',
+                                              release_lookup=lambda name, version: '<3.11')
+    assert (confirmed['package'], confirmed['version'], confirmed['requires_python']) == ('example', '1.2.0', '<3.11')
+    assert ce._requested_python_conflict(requested, 'example==1.2.0',
+                                         release_lookup=lambda name, version: '>=3.8') is None
     explicit = "ERROR: Package 'example' requires a different Python: 3.12.0 not in '<3.10'"
     assert ce._requested_python_conflict(explicit, 'example==1.2.0')['requires_python'] == '<3.10'
     assert ce._requested_python_conflict(explicit, 'another==1.2.0') is None
+    assert ce._requested_python_conflict(explicit.replace("'example'","'example'==9.0"), 'example==1.2.0') is None
+
+
+def test_faiss_pin_is_not_attributed_another_packages_python_bound():
+    diagnostic = ("ERROR: Ignored the following versions that require a different python version: "
+                  "1.7.2 Requires-Python >=3.12; 1.8.0 Requires-Python >=3.12\n"
+                  "ERROR: No matching distribution found for faiss==1.7.2")
+    requirements = 'numpy==1.26.4\nfaiss==1.7.2'
+    assert ce._requested_python_conflict(diagnostic, requirements,
+                                         release_lookup=lambda name, version: None) is None
+    assert ce._install_failure_kind(diagnostic, requirements=requirements) == 'wheel_unavailable'
+
+
+def test_official_index_fails_with_replayable_release_bound(monkeypatch, tmp_path):
+    monkeypatch.setattr(ce, 'PIP_INDEX_URL', OFFICIAL)
+    lookup = Mock(return_value='<3.11')
+    monkeypatch.setattr(ce, '_public_release_python_bound', lookup)
+    diagnostic = ('Ignored the following versions that require a different python version: '
+                  '1.7.2 Requires-Python <3.11\nERROR: No matching distribution found for scipy==1.7.2')
+    calls = install_responses(monkeypatch, [(1, '', diagnostic)])
+    instance = executor()
+    instance.env_config['requirements_txt'] = 'scipy==1.7.2'
+    assert prepare(instance, tmp_path) and len(calls) == 1
+    lookup.assert_called_once_with('scipy', '1.7.2')
+    record = instance.env_config['dependency_install_attempts'][0]
+    assert record['failure_kind'] == 'python_incompatible'
+    assert record['python_conflict']['requires_python'] == '<3.11'
+    assert record['python_conflict']['package'] == 'scipy'
+
+
+def test_release_metadata_checks_every_artifact_and_exact_package(monkeypatch):
+    from io import BytesIO
+    import json
+    import urllib.request
+
+    release = {'info': {'name': 'test_project', 'version': '1.7.2'}, 'urls': [
+        {'requires_python': '<3.11', 'yanked': False}, {'requires_python': '', 'yanked': True}]}
+    def request(url, *, timeout):
+        assert url == 'https://pypi.org/pypi/test-project/1.7.2/json'
+        return BytesIO(json.dumps(release).encode())
+    monkeypatch.setattr(urllib.request, 'urlopen', request)
+    assert ce._public_release_python_bound('test-project', '1.7.2') == '<3.11'
+    release['urls'][1]['yanked'] = False
+    assert ce._public_release_python_bound('test-project', '1.7.2') is None
+    release['urls'].pop()
+    release['info']['name'] = 'a-different-project'
+    assert ce._public_release_python_bound('test-project', '1.7.2') is None
 
 
 def test_failed_install_can_succeed_on_next_user_run_in_same_process(monkeypatch, tmp_path):

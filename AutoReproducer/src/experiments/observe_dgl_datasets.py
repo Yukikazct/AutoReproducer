@@ -6,6 +6,11 @@ import re
 
 RAW_PARTS = ('x', 'y', 'tx', 'ty', 'allx', 'ally', 'graph', 'test.index')
 TENSOR_FIELDS = ('feat', 'label', 'train_mask', 'val_mask', 'test_mask')
+DGL_S3_REPO = 'https://dgl-data.s3-accelerate.amazonaws.com/'
+
+
+def official_dgl_urls(native):
+    return {base + f'dataset/{native}.zip' for base in ('https://data.dgl.ai/', DGL_S3_REPO)}
 
 
 def capture_dgl(dataset, declaration, before_training, file_record, real_path):
@@ -13,8 +18,7 @@ def capture_dgl(dataset, declaration, before_training, file_record, real_path):
     native = str(dataset.name)
     if native != declaration['framework_dataset_name']:
         raise ValueError('Actual DGL dataset identity differs from the reviewed native class')
-    url = f'https://data.dgl.ai/dataset/{native}.zip'
-    if dataset.url != url:
+    if dataset.url not in official_dgl_urls(native):
         raise ValueError('DGL dataset source URL differs from the supported native origin')
     files = {}
     for path, role in [*((raw / f'ind.{native}.{part}', 'raw') for part in RAW_PARTS),
@@ -51,7 +55,7 @@ def capture_dgl(dataset, declaration, before_training, file_record, real_path):
 def validate_dgl_record(declaration, record, real_path):
     native = declaration['framework_dataset_name']
     if (record.get('framework_dataset_name') != native or record.get('framework_version') != '1.1.2'
-            or record.get('source_url') != f'https://data.dgl.ai/dataset/{native}.zip'
+            or record.get('source_url') not in official_dgl_urls(native)
             or record.get('sample_count') != 1):
         raise ValueError('DGL dataset lacks its supported native class/version/source identity')
     for field in ('num_nodes', 'num_edges', 'num_features', 'num_classes'):

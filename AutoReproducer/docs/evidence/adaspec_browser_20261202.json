@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-02",
+  "paper_id": "adaspec-graph-node-distinguishability",
+  "input": "real_browser_pdf_upload",
+  "dataset": "Cornell",
+  "method": "Table 2 ChebNet(M) with AdaSpec on Cornell, original small/script_small.sh",
+  "pdf_sha256": "818cfab6df66cf40c2797a5d5cdba4419bff05583b428da4d9e064aa5a7b3cbd",
+  "frozen_commit": "755e7addd782ab7accf457e8d4f2fd93e3f61e76",
+  "source_freeze_sha256": "117784d3311a8b540d7227f08803b16ddd1ea462585c4a1ae6fbffe27ad855c8",
+  "registry_sha256": "24fa34e158357634e3eb1c206a499b3716dc406573d555edcdd761fa2783fe29",
+  "author_repository": {
+    "url": "https://github.com/Mia-321/AdaSpec",
+    "revision": "d76aa64d3075a73b014345548473d672f103045a",
+    "archive_sha256": "d86896748b7a71d5363b79721a7a3d6aa1135517c44cde25b2c6fa7b53a47e49"
+  },
+  "run_id": "repository_cf1c87c978f94e289f8afe64cdfffbe5",
+  "terminal": {
+    "state": "ERROR",
+    "run_status": "failed",
+    "validation": "execution_failed",
+    "execution": "failed",
+    "comparison": "unavailable",
+    "independent": "unavailable",
+    "strict_requested": true,
+    "strict_status": "unavailable",
+    "environment_status": "released",
+    "cleanup_checks_passed": true,
+    "result_and_report_archive_sha256": "3d0d7cb4db5653faec36933db6c5ba9fa06687265f26bd3e66d162ce8a9a3f41"
+  },
+  "author_execution": {
+    "script": "small/script_small.sh:6",
+    "step": "train_chebnet_adaspec_cornell",
+    "exit_code": 1,
+    "source_file_sha256": {
+      "small/script_small.sh": "2999c406770f1b1589cc53927d14169ef7f2c3ccf869221163bb68d65472f35e",
+      "small/training.py": "42cc5a0c949d9ea88e001df15b3b57699aba998392eb33af583bc29f6b81bb00",
+      "small/utils.py": "b89ccf3d73f6906524455323d76f3339fa01cc6a94469bbc3e9e1ed9982a57e6"
+    },
+    "stdout_sha256": "670a0a061e1832eb14cdfed5a0df42261a70f26316b6a8e7128c307534bfa0eb",
+    "stderr_sha256": "f0560ae1f4852ea9797746f6aa0416c2dea5a075a7b81b7a4ec8154ec537bec3",
+    "intended_runs": 10,
+    "completed_runs": 0,
+    "last_stdout_run_marker": "run:0",
+    "failure_site": "small/training.py:35 (loss.backward), before optimizer.step at line 38.",
+    "failure": "PyTorch rejected the CuBLAS backward operation in deterministic mode. The author enables torch.use_deterministic_algorithms(True) in small/utils.py:12. The runtime requested a CUBLAS_WORKSPACE_CONFIG setting before process startup.",
+    "measured_test_accuracy": null
+  },
+  "strict_planning": {
+    "failure_kind": "model_structure_error",
+    "reason": "No evidence-bound experiment protocol: Planner response is not valid JSON",
+    "strict_validation_receipt_sha256": "03db3abb00a2993f53fda19340fe26d2af1cf88adec15f811cedd4b6e53e1cf6"
+  },
+  "browser_verifier": {
+    "reported_outcome": "execution_failed",
+    "exit_code": 1,
+    "failure_receipt_sha256": "9688ab45a0e23115c1cdbc65d44e26f6bb7e79ccdb29ec0c2db7f74369f719ac"
+  }
+}

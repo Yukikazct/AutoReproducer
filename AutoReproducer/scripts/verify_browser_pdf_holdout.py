@@ -803,7 +803,7 @@ def verify_report_reconnect(page, args, progress, runtime, result):
             state_text = ('已有核验指标达到参考规则' if result['data']['validation']['is_reproduced'] else
                           '已有核验指标未全部达到参考规则')
             for marker in ('协议与独立指标复算已核验', state_text):
-                page.get_by_text(re.compile(re.escape(marker))).first.wait_for(timeout=30000)
+                page.get_by_text(re.compile(re.escape(marker))).filter(visible=True).first.wait_for(timeout=30000)
         return table.inner_text()
     displayed = show_report()
     content = []
@@ -944,6 +944,9 @@ def main(args):
             try:
                 if args.allow_no_preview_link:
                     page.get_by_text(re.compile(re.escape("已上传：" + pdf.name))).wait_for(timeout=240000)
+                    # The upload receipt renders before PDF extraction. Wait for the
+                    # controls for this route before configuring or submitting it.
+                    page.get_by_label("AI 自动修复：失败后修复并重试", exact=True).wait_for(timeout=240000)
                 else:
                     page.get_by_text(re.compile(
                         r"PDF (?:原文代码声明|仓库候选)链接：" + re.escape(args.repo), re.I)).wait_for(timeout=240000)

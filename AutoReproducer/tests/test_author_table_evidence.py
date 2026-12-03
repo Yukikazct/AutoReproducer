@@ -66,6 +66,78 @@ def test_flat_table_returns_exact_cell_offsets_and_preserves_inputs():
     assert result['basis']
 
 
+@pytest.mark.parametrize('header,row,prefix,value,std,label,index', [
+    ('Dataset Model Train.\nAcc.Val.\nAcc.F1 Time\n(seconds)#Params',
+     'AlphaSignal 100.0 97.63 97.6 222 459040', '', 97.63, None, 'Val.\nAcc.', 1),
+    ('Dataset Model Train. Acc. Val. Acc. F1 Time (seconds) #Parameters',
+     'AlphaSignal 100.0 97.63 97.6 222 459040', '', 97.63, None, 'Val. Acc.', 1),
+    ('Dataset Model Train. Acc. Val. Acc. F1 Time\n(secs)',
+     'Signal 100.00 ± 0.00 97.55 ± 0.03 97.51 ± 0.03 231', 'Alpha\n', 97.55, 0.03, 'Val. Acc.', 1),
+    ('Dataset Model Train. Acc. Val. Acc. F1 Time\n(secs)',
+     'Signal 100.00 ± 0.00 97.55 ± 0.03 97.51 ± 0.03 231', 'Alpha\n', 97.51, 0.03, 'F1', 2),
+])
+def test_explicit_first_dataset_group_binds_wrapped_complete_metric_columns(header, row, prefix, value, std, label, index):
+    case = table({'dataset': 'Alpha', 'method': 'Signal', 'name': 'f1_score' if label == 'F1' else 'accuracy',
+                  'split': 'validation', 'value': value, 'std': std, 'column_labels': ['Alpha', label]},
+                 header=header, row=row, between=prefix)
+    original = deepcopy(case)
+    result = locate(case)
+    assert result['status'] == 'verified'
+    assert result['column_index'] == index and result['value'] == value and result['std'] == std
+    group = result['dataset_group']
+    assert case[3][slice(*group['span'])] == group['quote'] == 'Alpha'
+    assert case[1][slice(*result['cell_span'])] == result['cell_quote']
+    assert result['column_count'] == (5 if '#' in header else 4)
+    assert case == original
+
+
+def grouped_case(**changes):
+    return table({'dataset': 'Alpha', 'method': 'Signal', 'name': 'accuracy', 'split': 'validation',
+                  'value': 97.55, 'std': 0.03, 'column_labels': ['Alpha', 'Val. Acc.'], **changes},
+                 header='Dataset Model Train. Acc. Val. Acc. F1 Time (secs)',
+                 row='Signal 100.00 ± 0.00 97.55 ± 0.03 97.51 ± 0.03 231', between='Alpha\n')
+
+
+@pytest.mark.parametrize('changes', [
+    {'value': 100.0}, {'std': 0.0}, {'dataset': 'Other-Alpha'},
+    {'split': 'train'}, {'column_labels': ['Alpha', 'Train. Acc.']},
+    {'column_labels': ['Other', 'Val. Acc.']}, {'column_labels': ['Val. Acc.']},
+])
+def test_grouped_metric_selection_never_uses_proposed_number_or_wrong_split(changes):
+    assert locate(grouped_case(**changes))['status'] != 'verified'
+
+
+@pytest.mark.parametrize('between', [
+    'Other-\nAlpha\n', 'Alpha\nOther-\nAlpha\n',
+    'Alpha\nBaseline 90 90 90 100\nOther\n',
+    'Alpha\nBaseline 90 90 90 100\nOtherAlt 90 90 90 100\n',
+    'Alpha\nOther-AlphaAlt 90 90 90 100\n',
+    'Alpha\nBaseline 90 90 90\n', 'Alpha\nUnrelated prose\n',
+    'Table 2. Another table\nAlpha\n', 'Alpha\nAlpha\n',
+])
+def test_dataset_group_cannot_cross_wrapped_or_second_group_prose_or_incomplete_rows(between):
+    ref, row, header, _ = grouped_case()
+    assert locate_table_value(ref, row, header, page_text=header+'\n'+between+row)['status'] != 'verified'
+
+
+def test_even_complete_preceding_method_rows_cannot_prove_no_glued_group_boundary():
+    ref, row, header, _ = grouped_case()
+    page = header+'\nAlpha\nBaseline 90 90 90 100\n'+row
+    assert locate_table_value(ref, row, header, page_text=page)['status'] != 'verified'
+    for replacement in ('Baseline 90 90 90 100 10', 'Baseline 90 90 90'):
+        assert locate_table_value(ref, row, header, page_text=page.replace('Baseline 90 90 90 100', replacement))['status'] != 'verified'
+
+
+@pytest.mark.parametrize('header', [
+    'Dataset Model Train. Acc. Val. Acc. F1 Time (secs) Unknown',
+    'Dataset Model Train. Acc. Val. Acc. F1 Time (secs) #Params',
+    'Dataset Model Train. Acc. Val. Acc. Val. Acc. Time (secs)',
+])
+def test_grouped_header_must_be_complete_unambiguous_and_match_all_cells(header):
+    ref, row, _, _ = grouped_case()
+    assert locate_table_value(ref, row, header, page_text=header+'\nAlpha\n'+row)['status'] != 'verified'
+
+
 def test_dataset_rows_select_method_columns_by_label_not_value():
     case = table({'column_labels': ['Signal']}, header='Datasets Baseline Signal',
                  row='Alpha 79.4 ± 1.9 81.5 ± 0.6')
@@ -200,6 +272,7 @@ def extracted_table_case(*, between='', row='Signal 81.5 ±0.6 79.4 ±1.9', capt
 @pytest.mark.parametrize('between', [
     '#Nodes 1,234 5,678\n', '#Edges 26,752 198,493\n', '#Classes 5 7\n',
     'Baseline 50.0 1.0 40.0 2.0\n', '± ±\n', '+/- +/-\n',
+    'BASE181.9±0.4 71.2±0.5\nCCA-BASE184.0±0.4 73.1±0.3\n',
     '#Nodes 1,234 5,678\n#Classes 5 7\nBaseline 50.0 1.0 40.0 2.0\n± ±\n',
 ])
 def test_captioned_table_keeps_complete_selected_columns_across_uninterpreted_extraction_noise(between):
@@ -252,6 +325,14 @@ def test_captioned_noise_does_not_resolve_duplicate_caption_or_truncated_header(
     ref, row, header, page = extracted_table_case(between='Baseline 50 1 40 2\n± ±\n')
     assert locate_table_value(ref, row, header, page_text=page+'\n'+page.splitlines()[0])['status'] == 'unknown'
     assert locate_table_value(ref, row, 'Method Alpha', page_text=page)['status'] == 'unknown'
+
+
+@pytest.mark.parametrize('between', ['BASE181.9±0.4 71.2±0.5 32.1±0.3\n',
+                                     'BASE181.9±0.4 71.2±0.5 further description\n',
+                                     'BASE181.9±0.4 71.2\n'])
+def test_joined_neighbor_requires_the_complete_shape_of_a_statistical_row(between):
+    assert locate(extracted_table_case(between=between))['status'] == 'unknown'
+    assert locate(extracted_table_case(between='BASE181.9±0.4 71.2±0.5\n', caption=False))['status'] == 'unknown'
 
 
 def test_without_page_context_completeness_cannot_be_claimed():

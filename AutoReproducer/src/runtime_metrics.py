@@ -9,6 +9,11 @@ from src.author_comparison_semantics import _exact_repetition_context
 
 METRICS_MARKER = "AUTOREPRO_METRICS:"
 NUMBER_PATTERN = r"[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|nan|inf(?:inity)?)"
+SCALAR_TENSOR = re.compile(
+    r"\s*tensor\(\s*(?P<value>" + NUMBER_PATTERN + r")\s*"
+    r"(?:,\s*(?:device=(?P<device_quote>['\"])(?:cpu|mps|(?:cuda|xpu)(?::\d+)?)(?P=device_quote)"
+    r"|dtype=torch\.(?:float16|float32|float64|bfloat16|int32|int64)"
+    r"|requires_grad=(?:True|False)|grad_fn=<[A-Za-z][A-Za-z0-9_]*>))*\s*\)\s*", re.I)
 _METRIC_LABEL = (
     r"(?:macro|micro|weighted)[_\s-]?f1(?:[_\s-]?score)?|"
     r"root[_\s-]?mean[_\s-]?squared[_\s-]?error|"
@@ -36,14 +41,22 @@ _NAMED_SUMMARY_RE = re.compile(
     r'(?:\s+(?:for|of|over|across|from)\s+[^:;|=\r\n]+?)?'
     r'\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])(?!\s*[:=])\s*(?P<percent>%)?', re.I)
 _BARE_UNCERTAINTY_RE = re.compile(
-    r'(?:±|\+/-|\\pm(?![A-Za-z]))\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])', re.I)
+    r'(?:±|\+/?-|\\pm(?![A-Za-z]))\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])', re.I)
+_FINAL_SPACE_METRIC = re.compile(
+    r'\s*Final\s+(?P<split>train|test|validation)\s+(?P<name>' + _METRIC_LABEL + r')\s+'
+    r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
+    r'(?:\s*(?:±|\+/-)\s*(?P<spread>' + NUMBER_PATTERN + r')\s*(?P<spread_percent>%)?)?\s*', re.I)
+_SELECTION_SUMMARY = re.compile(
+    r'\s*#?\s*(?P<label>(?:final|early[-_]stopping)[-_](?P<name>' + _METRIC_LABEL + r'))'
+    r'\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%?)\s*(?:±|\+/-)\s*'
+    r'(?P<spread>' + NUMBER_PATTERN + r')\s*(?P<spread_percent>%?)\s*', re.I)
 _NONOBSERVATION_RE = re.compile(r'\b(?:planned|expected|hypothetical|not|never)\b', re.I)
 _RUNS_RE = re.compile(r'(?<![\w.,+−–—-])(?:(?P<before>' + _RUN_COUNT + r')\s+'
     r'(?:(?:independent|random|repeated)\s+)?(?:runs|trials|seeds|repeats)|'
     r'(?P<label>runs|trials|seeds|repeats)\s*[:=]\s*(?P<after>' + _RUN_COUNT + r'))\b', re.I)
 _RUN_WORDS = re.compile(r'\b(?:runs|trials|seeds|repeats)\b', re.I)
 _STD_RE = re.compile(r"(?:\b(?:std(?:dev)?|stdev|standard\s+deviation)\s*[:=]?\s*|"
-                     r"(?:±|\+/-)\s*)(?P<std>" + NUMBER_PATTERN + r")(?![\w.])", re.I)
+                     r"(?:±|\+/?-)\s*)(?P<std>" + NUMBER_PATTERN + r")(?![\w.])", re.I)
 _OTHER_UNCERTAINTY = re.compile(r"\b(?:ci|confidence\s+interval|sem|stderr|standard\s+error)\b", re.I)
 _REFERENCE_RE = re.compile(r"论文|声明|参考|目标|\b(?:paper|declared|reference|target)\b", re.I)
 _FINAL_STAGES = {"final", "full", "test", "eval", "evaluation"}
@@ -201,7 +214,8 @@ def _select_records(records, preserve_contexts=False):
         split = str(record.get("split") or "").lower()
         rank = (stage in _FINAL_STAGES, split in {"test", "eval", "evaluation"},
                 record.get('aggregation') in {'mean', 'median', 'best'})
-        identity = (key, split, record.get("dataset", ""), record.get("method", "")) if preserve_contexts else key
+        identity = (key, split, record.get("dataset", ""), record.get("method", ""),
+                    record.get("output_label", "")) if preserve_contexts else key
         if identity not in ranks or rank >= ranks[identity]:
             selected[identity], ranks[identity] = {**record, "name": key}, rank
     return list(selected.values())
@@ -233,6 +247,9 @@ def _statistics(prefix, suffix, summary=None):
                                uncertainty_context, re.I)
         if confidence and 0 < float(confidence[1]) < 100:
             fields['confidence_level'] = float(confidence[1])
+    elif std and std.group().startswith('+-'):
+        fields['reported_uncertainty'] = metric_number(std.group('std'))
+        fields['uncertainty_kind'] = 'unknown'
     elif std:
         fields['std'] = metric_number(std.group('std'))
         # Unqualified mean ± standard deviation is a conventional summary,
@@ -350,6 +367,30 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                 pending_summary = {'ambiguous': True}
             continue
         line_start = len(records)
+        selected = _SELECTION_SUMMARY.fullmatch(line) if preserve_contexts else None
+        if (selected and norm_metric_key(selected['name']) in known_names
+                and (not selected['spread_percent'] or selected['percent'])):
+            # The label identifies which weights were scored. It establishes
+            # neither the evaluated split nor the meaning of the uncertainty.
+            records.append({'name': norm_metric_key(selected['name']), 'output_label': selected['label'],
+                            'value': metric_number(selected['value']), 'stage': 'final', 'split': '',
+                            'unit': 'percent' if selected['percent'] else '',
+                            'reported_uncertainty': metric_number(selected['spread']), 'uncertainty_kind': 'unknown',
+                            'source': f'stdout:{line_number}', 'source_quote': line.strip()})
+            continue
+        final_metric = _FINAL_SPACE_METRIC.fullmatch(line)
+        if final_metric and norm_metric_key(final_metric['name']) in known_names:
+            split = final_metric['split'].lower()
+            record = {'name': norm_metric_key(final_metric['name']), 'value': metric_number(final_metric['value']),
+                      'split': split, 'stage': 'final' if split == 'test' else split,
+                      'unit': 'percent' if final_metric['percent'] else '',
+                      'source': f'stdout:{line_number}', 'source_quote': line.strip()}
+            if final_metric['spread'] is not None:
+                if final_metric['spread_percent'] and not final_metric['percent']:
+                    continue
+                record.update(reported_uncertainty=metric_number(final_metric['spread']), uncertainty_kind='unknown')
+            records.append(record)
+            continue
         context = _printed_logger_context(line)
         if context is not None:
             logger, current_run, all_runs, completed_runs = context, None, False, {}
@@ -383,6 +424,16 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                     'unit': 'percent' if final['percent'] else '', 'split': split,
                     'stage': 'final' if split == 'test' else split,
                     'source': f'stdout:{line_number}', 'source_quote': line.strip(), **stats})
+        source_line = line
+        # PyTorch renders scalar observations with device/dtype metadata.
+        # Only unwrap a complete labelled scalar, preserving its exact log line.
+        if 'tensor(' in line:
+            label = re.fullmatch(r'([^:=：]+[:=：])\s*(tensor\(.*\))\s*', line)
+            scalar = SCALAR_TENSOR.fullmatch(label[2]) if label else None
+            if scalar:
+                if _REFERENCE_RE.search(label[1]) or _NONOBSERVATION_RE.search(label[1]):
+                    continue
+                line = label[1] + ' ' + scalar['value']
         previous_end = 0
         named_summaries = list(_NAMED_SUMMARY_RE.finditer(line))
         summaries = [*named_summaries, *(match for match in _SUMMARY_RE.finditer(line)
@@ -432,13 +483,13 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
             end = next((other.start() for other, _ in matches[index + 1:]
                         if norm_metric_key(other['name']) not in _STAT_NAMES), len(line))
             suffix = line[match.end():end]
-            stats = (_named_summary_statistics(prefix, suffix, match, line, line_number) if named_summary
+            stats = (_named_summary_statistics(prefix, suffix, match, source_line, line_number) if named_summary
                      else _statistics(prefix, suffix, match if summary else None))
             records.append({"name": name, "value": metric_number(match["value"]),
                             "unit": "percent" if match["percent"] else "",
                             "split": split, "stage": stage, "source": f"stdout:{line_number}",
-                            "source_quote": line.strip(), **stats})
-        errors.extend(_bind_summary_runs(records, line_start, summary_context, line))
+                            "source_quote": source_line.strip(), **stats})
+        errors.extend(_bind_summary_runs(records, line_start, summary_context, source_line))
     records = _select_records(records, preserve_contexts)
     errors.extend(f"{r['name']}: 指标不是有限数值" for r in records if r["value"] is None)
     for record in records:

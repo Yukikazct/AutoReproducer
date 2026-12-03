@@ -1,6 +1,7 @@
 """Planning gates run before any execution and use complete original evidence."""
 from copy import deepcopy
 import hashlib
+import io
 import json
 from unittest.mock import Mock
 
@@ -24,6 +25,144 @@ def experiment(tmp_path, monkeypatch):
 
 def validate(fixture, proposal=None):
     return planner.validate_plan(proposal or fixture["proposal"], fixture["packet"], fixture["workspace"])
+
+
+def test_strict_preload_leaves_room_to_read_a_later_experiment(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    for number in range(8):
+        name = f'variant-{number}/training.py'
+        source = ('# frozen author source\n' * 1100).encode()
+        (workspace / name).parent.mkdir()
+        (workspace / name).write_bytes(source)
+        snapshot['files'][name] = hashlib.sha256(source).hexdigest()
+
+    def packet(reserve):
+        return planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+            max_source_bytes=105000, reserve_protocol_reads=reserve)
+
+    requested = ['variant-6/training.py', 'variant-7/training.py']
+    unreserved = packet(False)
+    with pytest.raises(planner.PlanEvidenceError, match='bounded source budget'):
+        planner._add_requested_files(requested, unreserved, workspace)
+    strict = packet(True)
+    initially_read = dict(strict['repository']['files'])
+    space = planner._planning_view(strict)['remaining_source_budget']
+    assert space['bytes'] >= sum(strict['file_inventory'][name]['bytes'] for name in requested)
+    planner._add_requested_files(requested, strict, workspace)
+    for name in requested:
+        assert strict['repository']['files'][name]['sha256'] == snapshot['files'][name]
+    assert strict['limits'] == unreserved['limits']
+    assert all(strict['repository']['files'][name] == entry for name, entry in initially_read.items())
+    before = deepcopy(strict)
+    with pytest.raises(planner.PlanEvidenceError, match=r'bytes and \d+ files remain.*variant-5'):
+        planner._add_requested_files(['variant-4/training.py', 'variant-5/training.py'], strict, workspace)
+    assert strict == before
+
+
+def test_strict_preload_reserves_file_slots_for_many_small_sources(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    raw = b'# small source\n'
+    for number in range(70):
+        name = f'variant_{number:02}.py'
+        (workspace / name).write_bytes(raw)
+        snapshot['files'][name] = hashlib.sha256(raw).hexdigest()
+    strict = planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+        max_files=64, reserve_protocol_reads=True)
+    assert strict['limits']['source_files'] == 64
+    assert planner._planning_view(strict)['remaining_source_budget']['files'] == 32
+    target = 'variant_69.py'
+    assert target not in strict['repository']['files']
+    planner._add_requested_files([target], strict, workspace)
+    assert strict['repository']['files'][target]['sha256'] == snapshot['files'][target]
+
+
+def test_strict_preload_defers_a_readme_that_would_exhaust_the_budget(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    for name, raw in [('README.md', b'x' * 12000), ('selected.py', b'#' * 6200)]:
+        (workspace / name).write_bytes(raw)
+        snapshot['files'][name] = hashlib.sha256(raw).hexdigest()
+    strict = planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+        max_source_bytes=12000, reserve_protocol_reads=True)
+    assert 'README.md' not in strict['repository']['files']
+    assert 'selected.py' not in strict['repository']['files']
+    assert planner._planning_view(strict)['remaining_source_budget']['bytes'] >= 6200
+    planner._add_requested_files(['selected.py'], strict, workspace)
+    assert strict['repository']['files']['selected.py']['sha256'] == snapshot['files']['selected.py']
+
+
+def test_strict_preload_uses_smallest_seed_when_no_two_sources_fit(experiment):
+    workspace, snapshot = experiment['workspace'], experiment['snapshot']
+    snapshot['files'] = {}
+    for name, raw in [('README.md', b'x' * 9000), ('selected.py', b'#' * 6100)]:
+        (workspace / name).write_bytes(raw)
+        snapshot['files'][name] = hashlib.sha256(raw).hexdigest()
+    strict = planner.build_evidence_packet(experiment['pdf'], workspace, snapshot,
+        max_source_bytes=10000, reserve_protocol_reads=True)
+    assert list(strict['repository']['files']) == ['selected.py']
+    with pytest.raises(planner.PlanEvidenceError, match='3900 bytes.*README.md'):
+        planner._add_requested_files(['README.md'], strict, workspace)
+
+
+@pytest.mark.parametrize('first,second,request_limit,outcome,expected_requests', [
+    ('cutoff', 'accepted', 2, 'accepted', 2),
+    ('cutoff', 'cutoff', 3, 'invalid', 2),
+    ('cutoff', 'invalid', 3, 'invalid', 2),
+    ('cutoff', 'rejected', 3, 'rejected', 2),
+    ('cutoff', None, 1, 'budget_exhausted', 1),
+    ('invalid', None, 2, 'invalid', 1),
+    ('rejected', None, 2, 'rejected', 1),
+    ('empty_stop', None, 2, 'invalid', 1),
+])
+def test_semantic_review_transport_retains_frozen_inputs_and_shared_budget(
+        experiment, monkeypatch, first, second, request_limit, outcome, expected_requests):
+    from src.intelligent_recovery import RecoveryBudgetExceeded, RecoverySession
+    from src.llm import llm_client
+
+    credential = 'test-credential-for-review'
+    private_reasoning = 'private provider reasoning for test'
+    rejected = accepted_review()
+    rejected['checks']['same_experiment'].update(passed=False, reason='different author experiment')
+    messages = {'cutoff': '', 'empty_stop': '', 'accepted': json.dumps(accepted_review()),
+                'invalid': 'invalid ' + credential, 'rejected': json.dumps(rejected)}
+    responses = iter([first, second])
+    requests = []
+
+    def reply(request, timeout):
+        kind = next(responses)
+        requests.append(json.loads(request.data))
+        assert kind is not None, 'unexpected transport attempt'
+        choice = {'finish_reason': 'length' if kind in ('cutoff', 'invalid') else 'stop',
+                  'message': {'content': messages[kind], 'reasoning_content': private_reasoning}}
+        return io.BytesIO(json.dumps({'choices': [choice], 'usage': {
+            'prompt_tokens': 30, 'completion_tokens': 10, 'total_tokens': 40}}).encode())
+
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = llm_client.LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash', api_key=credential)
+    session = RecoverySession(client, budget={'max_model_requests': request_limit})
+    plan = validate(experiment)
+    original = deepcopy(plan)
+    if outcome == 'accepted':
+        result = planner.review_plan(session.wrap_llm(), plan, experiment['packet'])
+        evidence = result['semantic_review']
+        assert evidence['accepted'] and evidence['reviewed_plan_sha256'] == original['plan_sha256']
+    else:
+        error_type = RecoveryBudgetExceeded if outcome == 'budget_exhausted' else planner.PlanEvidenceError
+        with pytest.raises(error_type) as error:
+            planner.review_plan(session.wrap_llm(), plan, experiment['packet'])
+        evidence = getattr(error.value, 'planning_evidence', {})
+        if outcome == 'rejected':
+            assert 'different author experiment' in str(error.value)
+    assert plan == original
+    assert len(requests) == client.get_call_count() == expected_requests
+    usage = session.state['usage']['roles']['discovered_repository_plan_review']
+    assert usage['model_requests'] == expected_requests and usage['total_tokens'] == expected_requests * 40
+    if expected_requests == 2:
+        assert requests[1] == {**requests[0], 'thinking': {'type': 'disabled'}}
+        assert evidence['transport_retry'] == {'reason': 'provider_reasoning_only_length', 'requests': 2}
+    else:
+        assert 'transport_retry' not in evidence
+    for value in (credential, private_reasoning):
+        assert value not in json.dumps([evidence, session.state])
 
 
 def test_original_downloader_import_uses_reviewed_pin_only_when_required(tmp_path):
@@ -159,6 +298,35 @@ def test_pdf_page_mutation_fails_even_if_quote_still_present(experiment):
     experiment["packet"]["pdf"]["pages"][2]["text"] += " edited"
     with pytest.raises(planner.PlanEvidenceError, match="PDF page evidence changed"):
         validate(experiment)
+
+
+def test_derived_capture_diagnostics_receive_validated_command_and_citations(experiment, monkeypatch):
+    proposal = deepcopy(experiment['proposal'])
+    proposal['capture']['expected_test_samples'] = {'kind': 'stratified_remainder'}
+    citations = planner._citations(proposal, experiment['packet'], experiment['workspace'])
+    steps = planner._steps(proposal['steps'], citations, experiment['packet'], experiment['workspace'])
+    capture_validator = Mock(return_value=deepcopy(proposal['capture']))
+    monkeypatch.setattr(planner, '_validate_capture', capture_validator)
+    primary = planner.PlanEvidenceError('Independent loader rejection')
+    problems = planner._planning_diagnostics(proposal, experiment['packet'], experiment['workspace'], primary)
+    assert problems == ['PlanEvidenceError: Independent loader rejection']
+    capture_validator.assert_called_once_with(proposal['capture'], experiment['packet'], experiment['workspace'],
+        selected_steps=steps, selected_citations=list(citations.values()))
+    assert capture_validator.call_args.kwargs['selected_steps'] is not proposal['steps']
+    assert capture_validator.call_args.kwargs['selected_steps'][0]['required'] is True
+
+
+def test_derived_capture_diagnostics_never_use_invalid_author_command(experiment, monkeypatch):
+    proposal = deepcopy(experiment['proposal'])
+    proposal['capture']['expected_test_samples'] = {'kind': 'stratified_remainder'}
+    proposal['steps'][0]['argv'] = ['python', '-c', 'print(1)']
+    capture_validator = Mock()
+    monkeypatch.setattr(planner, '_validate_capture', capture_validator)
+    problems = planner._planning_diagnostics(proposal, experiment['packet'], experiment['workspace'],
+                                             planner.PlanEvidenceError('Independent loader rejection'))
+    assert any('Generated code' in problem for problem in problems)
+    assert not any('validated author command' in problem for problem in problems)
+    capture_validator.assert_not_called()
 
 
 @pytest.mark.parametrize("failure", ["wrong_row", "train_split", "shortened_epochs", "wrong_flag_value"])

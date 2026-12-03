@@ -195,10 +195,14 @@ def audit_runtime_datasets(plan, receipts, workspace, *, compare_canonical_sourc
             errors.append({'loader': declaration, 'reason': str(exc), 'observation_errors': details})
     verified = bool(declarations) and not errors and len(sources) == len(declarations)
     references = []
-    if compare_canonical_source:
-        from src.runtime_dataset_reference import audit_dgl_reference
-        for source in sources:
-            if (source.get('loader') or {}).get('framework') == 'dgl.data':
+    benchmarks = []
+    for source in sources:
+        if (source.get('loader') or {}).get('framework') == 'dgl.data':
+            from src.runtime_dataset_reference import audit_dgl_benchmark, audit_dgl_reference
+            benchmark = audit_dgl_benchmark(source)
+            source['benchmark_reference_audit'] = benchmark
+            benchmarks.append(benchmark)
+            if compare_canonical_source:
                 reference = audit_dgl_reference(source)
                 source['canonical_reference_audit'] = reference
                 references.append(reference)
@@ -207,5 +211,7 @@ def audit_runtime_datasets(plan, receipts, workspace, *, compare_canonical_sourc
     return {'status': 'verified' if verified else 'partial' if sources else 'unavailable',
             'verified': verified, 'basis': 'native_constructor_and_unchanged_input_files',
             'canonical_source_match_verified': canonical_match,
+            'benchmark_inputs_verified': verified and len(benchmarks) == len(sources)
+                and all(item['status'] == 'verified' for item in benchmarks),
             'published_checksum_verified': False, 'paper_protocol_verified': False,
             'independent_reference_verified': False, 'sources': sources, 'errors': errors}

@@ -109,21 +109,110 @@ def _summary_std_candidates(record, match, fields, literals, numpy_aliases):
     return candidates
 
 
-def _annotate_summary_std(records, nodes, numpy_aliases, path, source_sha256):
+def _reduction_pair(statement, numpy_aliases):
+    if not (isinstance(statement, ast.Assign) and len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Tuple) and isinstance(statement.value, ast.Tuple)):
+        return None
+    targets, reductions = statement.targets[0].elts, statement.value.elts
+    if (len(targets) != 2 or len(reductions) != 2 or not all(isinstance(t, ast.Name) for t in targets)
+            or targets[0].id == targets[1].id or any(t.id in numpy_aliases for t in targets)):
+        return None
+    if not all(isinstance(call, ast.Call) and len(call.args) == 1 and not call.keywords
+               and isinstance(call.args[0], ast.Name) and _attribute(call.func) in
+               [[alias, op] for alias in numpy_aliases] for call, op in zip(reductions, ('mean', 'std'))):
+        return None
+    if reductions[0].args[0].id == reductions[1].args[0].id:
+        return targets, reductions, statement.lineno
+    return None
+
+
+def _assigned_reductions(tree, numpy_aliases):
+    """Track adjacent reduction pairs and side-effect-free summary prints in one block."""
+    assigned = {}
+    for block in ast.walk(tree):
+        for _, statements in ast.iter_fields(block):
+            if not isinstance(statements, list):
+                continue
+            pairs = {}
+            for statement in statements:
+                pair = _reduction_pair(statement, numpy_aliases)
+                if pair:
+                    names = tuple(t.id for t in pair[0])
+                    pairs = {k: v for k, v in pairs.items() if set(k).isdisjoint(names)}
+                    pairs[names] = pair
+                    continue
+                if isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+                    call = statement.value
+                    if (_print_template(call, numpy_aliases) is not None and not call.keywords and
+                            all(isinstance(n, (ast.JoinedStr, ast.FormattedValue, ast.Constant, ast.Name,
+                                               ast.Load, ast.BinOp, ast.Mult)) for n in ast.walk(call.args[0]))):
+                        assigned[call] = list(pairs.values())
+                        continue
+                pairs.clear()
+    return assigned
+
+
+def _assigned_summary_candidate(record, node, fields, literals, match, assignment):
+    if len(fields) != 2 or not re.fullmatch(r'\s*%?\s*(?:\+/?-|±|\\pm)\s*', literals[1]):
+        return None
+    for part in node.args[0].values:
+        if not isinstance(part, ast.FormattedValue):
+            continue
+        if part.conversion != -1:
+            return None
+        spec = part.format_spec
+        if spec is not None and not (len(spec.values) == 1 and isinstance(spec.values[0], ast.Constant)
+                                     and re.fullmatch(r'(?:\.\d{1,2})?[fFeEgG]', str(spec.values[0].value))):
+            return None
+    label = re.search(r'([A-Za-z][\w-]*)\s*[:=]\s*$', literals[0])
+    if not label or norm_metric_key(label[1]) != norm_metric_key(record.get('output_label') or record['name']):
+        return None
+    targets, reductions, line = assignment
+    scales = []
+    for expression, target in zip(fields, targets):
+        scale = 1
+        if isinstance(expression, ast.BinOp) and isinstance(expression.op, ast.Mult):
+            factor = expression.right
+            if not isinstance(factor, ast.Constant) or type(factor.value) not in (float, int) or factor.value != 100:
+                return None
+            expression, scale = expression.left, factor.value
+        if not isinstance(expression, ast.Name) or expression.id != target.id:
+            return None
+        scales.append(scale)
+    if scales[0] != scales[1] or metric_number(match['v0']) != record['value']:
+        return None
+    spread = metric_number(match['v1'])
+    if spread is None or spread < 0 or record.get('reported_uncertainty') != spread:
+        return None
+    return spread, *reductions, line
+
+
+def _annotate_summary_std(records, tree, numpy_aliases, path, source_sha256):
+    assigned = (_assigned_reductions(tree, numpy_aliases) if
+                any(r.get('uncertainty_kind') == 'unknown' for r in records) else {})
     templates = []
-    for node in nodes:
+    for node in ast.walk(tree):
         template = _print_template(node, numpy_aliases)
         if template is not None:
             templates.append((node, *template))
     for record in records:
-        if record.get('uncertainty_kind'):
+        kind = record.get('uncertainty_kind')
+        if kind not in (None, 'unknown'):
             continue
         supported, ambiguous = [], False
         for node, pattern, fields, literals in templates:
             match = pattern.fullmatch(record.get('source_quote', ''))
             if not match:
                 continue
-            candidates = _summary_std_candidates(record, match, fields, literals, numpy_aliases)
+            candidates = []
+            if kind is None:
+                candidates.extend((*candidate, None) for candidate in
+                    _summary_std_candidates(record, match, fields, literals, numpy_aliases))
+            elif node in assigned:
+                for assignment in assigned[node]:
+                    candidate = _assigned_summary_candidate(record, node, fields, literals, match, assignment)
+                    if candidate:
+                        candidates.append(candidate)
             if not candidates:
                 # A different helper can print the exact same line using SEM
                 # or an untyped value. Static source matching cannot identify
@@ -133,10 +222,14 @@ def _annotate_summary_std(records, nodes, numpy_aliases, path, source_sha256):
             supported.extend((node, *candidate) for candidate in candidates)
         if ambiguous or not supported or len({candidate[1] for candidate in supported}) != 1:
             continue
-        node, std, mean_expression, std_expression = supported[0]
+        node, std, mean_expression, std_expression, definition_line = supported[0]
         record.update(std=std, aggregation='mean', uncertainty_source={
             'path': path, 'source_sha256': source_sha256, 'print_line': node.lineno,
             'mean_expression': ast.unparse(mean_expression), 'std_expression': ast.unparse(std_expression)})
+        if definition_line is not None:
+            record.pop('uncertainty_kind', None)
+            record.pop('reported_uncertainty', None)
+            record['uncertainty_source']['definition_line'] = definition_line
 
 
 _UNKNOWN = ('unknown', None)
@@ -384,9 +477,59 @@ def _annotate_named_summaries(records, tree, path, source_sha256):
         if unit in {'fraction', 'percent'}:
             record['unit'] = unit
             record['unit_source'] = dict(record['uncertainty_source'], kind='static_original_array_dataflow')
+    return numpy_aliases
 
 
-def annotate_uncertainty(records, text, path, source_sha256):
+def _annotate_tensor_sd(records, tree, output_lines, path, source_sha256):
+    """Bind separately printed scalar mean and SD to the same original variable."""
+    from src.runtime_metrics import SCALAR_TENSOR
+
+    def reduction(statement, name):
+        call = statement.value if isinstance(statement, ast.Expr) else None
+        if (not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name)
+                or call.func.id != 'print' or len(call.args) != 2 or call.keywords):
+            return None
+        label, value = call.args
+        if (isinstance(label, ast.Constant) and isinstance(label.value, str)
+                and isinstance(value, ast.Call) and not value.args and not value.keywords
+                and isinstance(value.func, ast.Attribute) and value.func.attr == name
+                and isinstance(value.func.value, ast.Name)):
+            return label.value.strip(), value.func.value.id
+
+    for row in records:
+        if row.get('aggregation') != 'mean' or 'tensor(' not in row.get('source_quote', ''):
+            continue
+        index = int(row['source'].split(':')[-1])
+        if index >= len(output_lines):
+            continue
+        label, marker, mean = row['source_quote'].partition(':')
+        sd_label, sd_marker, sd = output_lines[index].partition(':')
+        if (not marker or not SCALAR_TENSOR.fullmatch(mean) or not sd_marker
+                or sd_label.strip().casefold() not in {'std', 'stdev', 'standard deviation'}):
+            continue
+        match = SCALAR_TENSOR.fullmatch(sd)
+        value = metric_number(match['value']) if match else None
+        if value is None or value < 0:
+            continue
+        labels = {label.strip() + ':', sd_label.strip() + ':'}
+        labelled_prints = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                           and isinstance(n.func, ast.Name) and n.func.id == 'print' and n.args
+                           and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)
+                           and n.args[0].value.strip() in labels]
+        if len(labelled_prints) != 2:
+            continue
+        citations = []
+        for first, second in zip(tree.body, tree.body[1:]):
+            a, b = reduction(first, 'mean'), reduction(second, 'std')
+            if a and b and a[0] == label.strip() + ':' and b[0] == sd_label.strip() + ':' and a[1] == b[1]:
+                citations.append({'path': path, 'sha256': source_sha256, 'mean_line': first.lineno,
+                                  'std_line': second.lineno})
+        if len(citations) == 1:
+            row.update(std=value, std_source={'source': f'stdout:{index + 1}',
+                       'source_quote': output_lines[index].strip(), **citations[0]})
+
+
+def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(), step_id=None):
     """Keep observed values; CI half-widths must not masquerade as SD.
 
     Matching mean/std reductions on the same operand establish parenthesized
@@ -397,13 +540,16 @@ def annotate_uncertainty(records, text, path, source_sha256):
     """
     result = deepcopy(records)
     tree = ast.parse(text)
+    if output_lines:
+        _annotate_tensor_sd(result, tree, output_lines, path, source_sha256)
     nodes = list(_module_nodes(tree))
     aliases = {alias.asname or alias.name for node in nodes if isinstance(node, ast.Import)
                for alias in node.names if alias.name == 'seaborn'}
-    numpy_aliases = {alias.asname or alias.name for node in nodes if isinstance(node, ast.Import)
-                     for alias in node.names if alias.name == 'numpy'}
-    _annotate_named_summaries(result, tree, path, source_sha256)
-    _annotate_summary_std(result, ast.walk(tree), numpy_aliases, path, source_sha256)
+    numpy_aliases = _annotate_named_summaries(result, tree, path, source_sha256)
+    if output_lines and step_id:
+        from src.author_series_summary import bind_terminal_series
+        result = bind_terminal_series(result, tree, numpy_aliases, output_lines, path, source_sha256, step_id)
+    _annotate_summary_std(result, tree, numpy_aliases, path, source_sha256)
     definitions = {}
     for node in nodes:
         if not isinstance(node, ast.Assign) or len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):

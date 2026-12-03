@@ -66,6 +66,17 @@ def test_budgeted_exploration_has_an_explicit_web_request(app, monkeypatch):
         "mode": "explore", "budget_seconds": 180, "max_candidates": 1, "vram_mib": 4096}
 
 
+def test_fixed_preset_can_assess_resources_before_training(app, monkeypatch):
+    start = Mock()
+    monkeypatch.setattr(backend_pipeline, "run_pipeline_background", start)
+    app.sidebar.selectbox(key="experiment_profile").set_value("dlinear_etth1_reference").run()
+    app.sidebar.checkbox(key="preset_resource_only").check().run()
+    start_button(app).click().run()
+    assert not app.exception
+    assert start.call_args.kwargs["resource_options"] == {"mode": "assess"}
+    assert start.call_args.kwargs["prepare_only"] is False
+
+
 def test_old_budget_limited_result_distinguishes_baseline_from_optimization(app):
     app.session_state["result"] = {"state": "COMPLETED", "data": {
         "validation": {"status": "method_experiment_completed", "metric_records": [

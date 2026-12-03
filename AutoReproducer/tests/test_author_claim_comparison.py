@@ -1,13 +1,14 @@
 """Comparisons are evidence bound and never replace code completion checks."""
 from copy import deepcopy
 import hashlib
+import io
 import json
 from unittest.mock import Mock
 
 import pytest
 
 from discovered_fixtures import make_experiment
-from src.author_claim_comparison import collect_author_metrics, compare_author_claims, validate_comparisons
+from src.author_claim_comparison import _selected_paper_metric, collect_author_metrics, compare_author_claims, validate_comparisons
 from src.discovered_repository_plan import build_evidence_packet
 from src.agents.report_generator import ReportGeneratorAgent
 from src.runtime_metrics import parse_runtime_metrics
@@ -601,6 +602,81 @@ def test_transposed_table_comparison_keeps_dataset_method_identity(sources):
         validate_comparisons(payload, packet, fixture['workspace'], records)
 
 
+@pytest.mark.parametrize('grouped', [False, True])
+def test_adjacent_dataset_row_group_uses_hashed_original_metric_position(sources, grouped):
+    header = 'Dataset Model Test Accuracy Recall'
+    row = 'SignGridSignal Linear 100.0 98.0' if grouped else 'Signal Linear 100.0 98.0'
+    fixture, packet, records, payload = _replace_comparison_table(sources, header,
+        row if grouped else 'SignGrid\n'+row)
+    reference = payload['comparisons'][0]['reference']
+    reference.update(value_quote=row, column_labels=['SignGrid', 'Test Accuracy'])
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    evidence = rows[0]['reference']['column_evidence']
+    assert evidence['status'] == 'verified' and evidence['column_index'] == 0
+    assert evidence['dataset_group']['quote'] == 'SignGrid'
+    page = next(page for page in packet['pdf']['pages'] if page['page'] == evidence['page'])
+    assert page['text'][slice(*evidence['dataset_group']['span'])] == 'SignGrid'
+    reference['value'] = 98.0
+    with pytest.raises(ValueError, match='does not belong'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
+def test_glued_method_cannot_bypass_group_verification_when_dataset_is_repeated_in_row(sources):
+    fixture, packet, records, payload = _replace_comparison_table(sources,
+        'Dataset Model Test Accuracy Recall Precision', 'SignGridSignal Linear SignGrid 100.0 98.0')
+    with pytest.raises(ValueError, match='Grouped dataset/method'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
+@pytest.mark.parametrize('metric,split,label,index,value', [
+    ('accuracy', 'train', 'Train.\nAcc.', 0, 100.0),
+    ('accuracy', 'validation', 'Val.\nAcc.', 1, 97.63),
+    ('f1_score', 'validation', 'F1', 2, 97.6),
+])
+def test_grouped_comparison_retains_selected_abbreviated_metric_and_observed_values(sources, metric, split, label, index, value):
+    header = 'Dataset Model Train.\nAcc.Val.\nAcc.F1'
+    native_row = 'SignGridSignal Linear 100.0 97.63 97.6'
+    fixture, packet, records, payload = _replace_comparison_table(sources, header, native_row)
+    reference = payload['comparisons'][0]['reference']
+    reference.update(name=metric, split=split, value=value, column_labels=['SignGrid', label])
+    observed = next(record for record in records if record['id'] == payload['comparisons'][0]['actual_id'])
+    original_records = deepcopy(records)
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    compared = rows[0]
+    assert compared['reference']['name'] == metric
+    assert compared['reference']['split'] == split and compared['reference']['value'] == value
+    assert compared['reference']['column_evidence']['column_index'] == index
+    assert compared['reference']['metric_evidence']['value'] == metric
+    assert compared['reference']['metric_evidence'].get('split') == (split if metric == 'accuracy' else None)
+    assert compared['actual']['name'] == observed['name']
+    assert compared['actual']['value'] == observed['value']
+    assert compared['actual'].get('std') in (None, observed.get('std'))
+    assert records == original_records
+    if metric == 'f1_score':
+        assert compared['reference']['name'] not in {'f1_macro', 'f1_micro', 'f1_weighted'}
+        assert compared['difference'] is None
+
+
+@pytest.mark.parametrize('leaf,metric,expected', [
+    ('Acc.', 'accuracy', 'accuracy'), ('Val.\nAcc.', 'accuracy', 'accuracy'),
+    ('Acc.', 'f1_score', 'accuracy'), ('F1', 'f1_score', 'f1_score'),
+    ('Macro-F1', 'f1_macro', 'f1_macro'), ('Score', 'f1_score', None),
+])
+def test_verified_selected_metric_leaf_cannot_borrow_semantics_from_other_header_columns(leaf, metric, expected):
+    header = 'Dataset Model Acc. Val.\nAcc. Score F1 Macro-F1'
+    row = 'AlphaSignal 90 91 92 93 94'
+    page = header+'\n'+row
+    reference = {'name': metric, 'value_quote': row, 'column_quote': header,
+                 'column_evidence': {'status': 'verified', 'column_labels': ['Alpha', leaf],
+                                     'dataset_group': {'quote': 'Alpha'}}}
+    evidence = _selected_paper_metric(reference, [{'page': 1, 'quote': page}], {1: page})
+    if expected is None:
+        assert evidence['status'] == 'unknown' and 'value' not in evidence
+    else:
+        assert evidence['value'] == expected
+        assert evidence['status'] == ('verified' if expected == metric else 'contradicted')
+
+
 def test_word_repetition_count_can_be_paired_without_changing_observed_runs(sources):
     fixture, packet, records, payload = _replace_comparison_table(sources,
         'Method SignGrid OtherGrid', 'Signal Linear test 100.0 98.0',
@@ -720,6 +796,51 @@ def test_malformed_comparison_response_is_retained_and_corrected_with_current_fe
     assert 'BROKEN_CURRENT_RESPONSE' in feedback and 'line 1' in feedback
     assert 'valid JSON object' in feedback and len(feedback) <= 12000
     assert attempts[1]['status'] == 'validated' and attempts[1]['proposal'] == payload
+
+
+@pytest.mark.parametrize('partial', [
+    '{\n  "citations": [{"quote":"first line ends in an open string',
+    '{"comparisons":[{"settings":{"reason":"line with an escaped quote \\"',
+    '{"comparisons":[{"actual_id":',
+    None,
+])
+def test_measured_reasoning_cutoff_uses_existing_comparison_correction(sources, monkeypatch, partial):
+    from src.llm import llm_client
+    fixture, packet, _, good = sources
+    rejected_semantics = deepcopy(good)
+    rejected_semantics['comparisons'][0]['actual_id'] = 'absent_from_original_execution'
+    requests = []
+    usage = []
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        assert len(requests) <= 2
+        first = len(requests) == 1
+        first_content = partial if partial is not None else json.dumps(rejected_semantics)
+        message = {'content': first_content if first else json.dumps(good), 'reasoning_content': 'private provider text'}
+        return io.BytesIO(json.dumps({'choices': [{'message': message, 'finish_reason': 'length' if first else 'stop'}],
+            'usage': {'prompt_tokens': 20, 'completion_tokens': 100, 'total_tokens': 120,
+                      'completion_tokens_details': {'reasoning_tokens': 85 if first else 0}}}).encode())
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = llm_client.LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash',
+        api_key='test-credential-for-comparison', usage_hook=lambda **kw: usage.append(kw))
+    result = compare_author_claims(client, packet, fixture['proposal'], fixture['workspace'], actual_execution())
+    rejected, accepted = result['extraction_attempts']
+    assert client.get_call_count() == len(requests) == len(usage) == 2
+    if partial is None:
+        assert result['status'] == 'partial' and result['validation_errors']
+        assert rejected['status'] == 'validation_failed' and 'correction_transport' not in rejected
+        assert 'thinking' not in requests[1]
+    else:
+        assert result['status'] == 'compared' and accepted['status'] == 'validated'
+        assert rejected['correction_transport'] == 'disable_thinking_after_truncated_json'
+        assert requests[1]['thinking'] == {'type': 'disabled'}
+    assert rejected['transport'] == {'prompt_tokens': 20, 'completion_tokens': 100, 'total_tokens': 120,
+                                     'reasoning_tokens': 85, 'finish_reason': 'length'}
+    assert accepted['transport']['finish_reason'] == 'stop' and client.total_completion_tokens == 200
+    assert 'thinking' not in requests[0]
+    assert 'Correction feedback' in requests[1]['messages'][-1]['content']
+    assert not client.has_reasoning_cutoff_retry('author_claim_comparison')
+    assert 'private provider text' not in json.dumps(result) and client.api_key not in json.dumps(result)
 
 
 def test_each_malformed_response_has_its_own_attempt_and_finite_retry(sources):

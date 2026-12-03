@@ -180,16 +180,108 @@ def download_data(url):
         return content
 
 
-def recover_author_data(llm, result, plan, packet, workspace, run_dir, data, verify_inputs):
-    if llm is None or getattr(llm, 'mock_mode', False) or plan.get('scope') != 'author_code_execution':
+def registered_input_evidence(result, target, plan, packet, workspace):
+    """Bind a reviewed public CSV to a frozen author command, actual read and paper citation."""
+    from src.repository_profiles import ETTH1_DATASET
+
+    spec = ETTH1_DATASET
+    filename = PurePosixPath(urlsplit(spec['url']).path).name
+    if plan.get('datasets') or PurePosixPath(target).name != filename:
+        return None
+    step = next((s for s in plan['steps'] if s['id'] == (result.get('final') or {}).get('id')), None)
+    if not step or step.get('kind') not in {'train', 'evaluate'}:
+        return None
+    argv = step['argv']
+    flags = ('--data', '--data_path', '--root_path')
+    if any(argv.count(flag) != 1 or argv.index(flag) + 1 >= len(argv)
+           or any(arg.startswith(flag + '=') for arg in argv) for flag in flags):
+        return None
+    name, data_path, root_path = (argv[argv.index(flag) + 1] for flag in flags)
+    if name != spec['name'] or data_path != filename:
+        return None
+    try:
+        expected = relative_path(step.get('cwd', '.')) / relative_path(root_path) / data_path
+    except ValueError:
+        return None
+    if expected.as_posix() != target:
+        return None
+    inventory = packet['file_inventory']
+    command_citation = next((ref for ref in plan.get('citations', []) if
+        ref['id'] in step.get('citations', []) and ref.get('source') == 'repository'
+        and ref.get('sha256') == inventory.get(ref.get('path'), {}).get('sha256')
+        and filename in ref.get('quote', '') and all(flag in ref['quote'] for flag in flags)), None)
+    if command_citation is None:
+        return None
+    frames = traceback_sources(failure_diagnostic(result), workspace, inventory)
+    if not frames:
+        return None
+    reader_path, line = frames[-1]
+    reader = workspace_path(workspace, reader_path, 'author input reader', must_exist=True, forbid_git=True)
+    content = reader.read_bytes()
+    if hashlib.sha256(content).hexdigest() != inventory[reader_path]['sha256']:
+        raise ValueError('The frozen author input reader has changed')
+    lines = content.decode('utf-8', 'replace').splitlines()
+    if not (0 < line <= len(lines) and re.search(r'\bread_csv\s*\(', lines[line - 1])):
+        return None
+
+    # The immutable raw file determines the provider. Only a dataset citation in
+    # the supplied PDF can connect this author's otherwise local CSV to it.
+    parts = urlsplit(spec['url']).path.strip('/').split('/')
+    provider = 'https://github.com/' + '/'.join(parts[:2])
+    pdf = packet.get('pdf') or {}
+    pages = {page['page']: page for page in pdf.get('pages', [])}
+    for link in pdf.get('repository_links', []):
+        page = pages.get(link.get('page'))
+        if link.get('url') != provider or not page:
+            continue
+        for mention in re.finditer(re.escape(provider) + r'(?![\w./?#%-])', page['text']):
+            context = page['text'][max(0, mention.start() - 300):mention.end()]
+            if not re.search(r'\bdatasets?\b', context, re.I):
+                continue
+            before = context[:context.rfind(provider)]
+            dataset_name = r'(?<!\w)' + re.escape(name)
+            inline = re.search(dataset_name + r'(?!\w)[\s(\[:,-]*$', before)
+            marker = re.search(r'(?m)^\s*(\d+)\s*$', before.rstrip().split('\n')[-1])
+            # PDF text often joins a superscript to the preceding dataset name,
+            # e.g. a pair of dataset names sharing one numbered source.
+            footnoted = marker and re.search(
+                dataset_name + r'(?:\s*(?:&|/|and)\s*[A-Za-z][\w-]*?)*?'
+                + re.escape(marker[1]) + r'(?=\W|$)', before)
+            if inline or footnoted:
+                return {'spec': spec, 'citation': {'source': 'pdf', 'page': page['page'],
+                        'page_sha256': page['sha256'], 'pdf_sha256': pdf['sha256'],
+                        'provider': provider, 'quote': context},
+                        'reader': {'path': reader_path, 'line': line, 'sha256': inventory[reader_path]['sha256']},
+                        'command_citation': {'path': command_citation['path'], 'sha256': command_citation['sha256']},
+                        'step_id': step['id']}
+    return None
+
+
+def install_missing_input(workspace, target, content):
+    path = workspace_path(workspace, target, 'recovered author data', forbid_git=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('xb') as stream:
+        try:
+            stream.write(content)
+        except BaseException:
+            stream.close()
+            path.unlink(missing_ok=True)
+            raise
+
+
+def recover_author_data(llm, result, plan, packet, workspace, run_dir, data, verify_inputs,
+                        *, data_root=None, allow_source_selection=True, offline=False):
+    if plan.get('scope') != 'author_code_execution':
         return None
     from src.intelligent_recovery import current_investigation
     investigation = current_investigation()
     if investigation is not None:
         investigation.ensure_running()
-        llm = investigation.wrap_llm(llm)
     target = missing_data_target(result, workspace, {**packet, '_repair_steps': plan['steps']})
     if not target:
+        return None
+    reviewed = registered_input_evidence(result, target, plan, packet, workspace) if data_root is not None else None
+    if not reviewed and (not allow_source_selection or offline or llm is None or getattr(llm, 'mock_mode', False)):
         return None
     attempts = data.setdefault('data_recovery_analyses', [])
     if any(item['target'] == target for item in attempts) or len(attempts) >= 3:
@@ -197,6 +289,29 @@ def recover_author_data(llm, result, plan, packet, workspace, run_dir, data, ver
     record = {'target': target, 'status': 'analyzing', 'errors': [], 'selections': []}
     attempts.append(record)
     try:
+        if reviewed:
+            from src.repository_reproduction import verified_etth1_bytes
+            spec = reviewed['spec']
+            verify_inputs()
+            try:
+                content, _ = verified_etth1_bytes(data_root, spec, offline=offline)
+            except (OSError, ValueError, RuntimeError) as exc:
+                record.update(status='blocked', reason=_analysis_feedback(exc))
+                return None
+            verify_inputs()
+            try:
+                install_missing_input(workspace, target, content)
+            except OSError as exc:
+                record.update(status='blocked', reason=_analysis_feedback(exc))
+                return None
+            receipt = {**spec, 'action': 'prepare_registered_author_data', 'target': target,
+                       'source_citation': reviewed['citation'], 'author_reader': reviewed['reader'],
+                       'author_command': reviewed['command_citation'],
+                       'step_id': reviewed['step_id'], 'independently_verified': True}
+            record.update(status='downloaded', receipt=receipt)
+            return receipt
+        if investigation is not None:
+            llm = investigation.wrap_llm(llm)
         sources = data_sources(packet, workspace)
         if not sources:
             record.update(status='blocked', reason='作者资料中未找到受支持的公开数据文件或目录引用。')
@@ -254,17 +369,7 @@ def recover_author_data(llm, result, plan, packet, workspace, run_dir, data, ver
                 verify_inputs()
                 content = download_data(url)
                 verify_inputs()
-                path = workspace_path(workspace, target, 'recovered author data', forbid_git=True)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                # Exclusive creation is essential: recovery must never replace
-                # original data or output that appeared while downloading.
-                with path.open('xb') as stream:
-                    try:
-                        stream.write(content)
-                    except BaseException:
-                        stream.close()
-                        path.unlink(missing_ok=True)
-                        raise
+                install_missing_input(workspace, target, content)
                 receipt = {'action': 'download_missing_author_data', 'target': target, 'url': url,
                            'source_citation': source, 'bytes': len(content),
                            'sha256': hashlib.sha256(content).hexdigest(),

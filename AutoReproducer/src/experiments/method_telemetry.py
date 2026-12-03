@@ -42,7 +42,8 @@ class Measurements:
     def __init__(self, device, *, sync_steps=False):
         self.device = torch.device(device)
         self.sync_steps = sync_steps
-        self.first = time.monotonic()
+        # Windows CPython 3.11/3.12 monotonic() can tick only every 15.6 ms.
+        self.first = time.perf_counter()
         self.updates = []
 
     def sync(self):
@@ -51,12 +52,12 @@ class Measurements:
 
     def start(self):
         self.sync()
-        self.started = self.last = time.monotonic()
+        self.started = self.last = time.perf_counter()
 
     def step(self):
         if self.sync_steps:
             self.sync()
-        now = time.monotonic()
+        now = time.perf_counter()
         self.updates.append(now - self.last)
         self.last = now
 
@@ -64,7 +65,7 @@ class Measurements:
         self.sync()
         cuda = self.device.type == 'cuda'
         values = {'spec_sha256': spec_sha256, 'probe': probe, 'device': self.device.type,
-                  'setup_seconds': self.started - self.first, 'finish_seconds': time.monotonic() - self.last,
+                  'setup_seconds': self.started - self.first, 'finish_seconds': time.perf_counter() - self.last,
                   'training_seconds': self.last - self.started, 'steps': len(self.updates),
                   'update_seconds': self.updates, 'peak_ram_bytes': peak_ram_bytes(),
                   'peak_vram_bytes': torch.cuda.max_memory_reserved(self.device) if cuda else None,

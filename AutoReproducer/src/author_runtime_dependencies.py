@@ -180,7 +180,7 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
                                          'failed_execution_dir': result.get('run_dir')})
                     write_json(run_dir / 'data_repairs.json', data_repairs)
                     record_repair(run_dir, data, on_event, result, recovered['action'],
-                                  'AI 已根据作者资料下载缺失数据 ' + recovered['target'] + '；重跑原命令验证。')
+                                  '已根据作者资料准备缺失数据 ' + recovered['target'] + '；重跑原命令验证。')
                     continue
                 if suggestion and suggestion.get('action') == 'replace_compatibility_pin':
                     current = effective.get('requirements_txt', '').splitlines()
@@ -229,6 +229,10 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
                 lines.append(requirement)
         effective.update(requirements_txt='\n'.join(lines) + '\n', auto_prepare=True, require_prepared=False,
                          exclude_environment_preparation_from_deadline=True)
+        if effective.get('dependency_health_check'):
+            imports = effective.setdefault('dependency_health_imports', [])
+            if fix['module'] not in imports:
+                imports.append(fix['module'])
         effective.pop('deadline_monotonic', None)
         write_json(run_dir / 'runtime_repair_environment.json', effective)
         record_repair(run_dir, data, on_event, result, 'install_missing_dependency',

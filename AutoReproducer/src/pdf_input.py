@@ -90,9 +90,8 @@ def _pypdf_page_content(page, page_number):
     return text, annotations
 
 
-def _extract_pypdf(payload):
-    from PyPDF2 import PdfReader
-    reader = PdfReader(BytesIO(payload))
+def _extract_with_reader(payload, reader_type):
+    reader = reader_type(BytesIO(payload))
     if reader.is_encrypted and not reader.decrypt(""):
         raise PDFInputError("PDF 已加密，无法读取论文正文")
     contents = [_pypdf_page_content(page, index) for index, page in enumerate(reader.pages, 1)]
@@ -100,6 +99,40 @@ def _extract_pypdf(payload):
     annotations = [annotation for content in contents for annotation in content[1]]
     metadata = reader.metadata or {}
     return pages, str(metadata.get("/Title") or ""), annotations
+
+
+def _extract_pypdf(payload):
+    from PyPDF2 import PdfReader
+    return _extract_with_reader(payload, PdfReader)
+
+
+def _extract_modern_pypdf(payload):
+    from pypdf import PdfReader
+    return _extract_with_reader(payload, PdfReader)
+
+
+def _extract_pdfium(payload):
+    import pypdfium2
+    document = pypdfium2.PdfDocument(payload)
+    try:
+        pages = []
+        for number in range(len(document)):
+            page = document[number]
+            try:
+                textpage = page.get_textpage()
+                try:
+                    pages.append(textpage.get_text_range())
+                finally:
+                    textpage.close()
+            finally:
+                page.close()
+        try:
+            title = document.get_metadata_dict().get('Title', '')
+        except Exception:
+            title = ''  # Optional metadata cannot discard readable pages.
+        return pages, str(title or ''), []
+    finally:
+        document.close()
 
 
 def _extract_pdfplumber(payload):
@@ -132,7 +165,8 @@ def _extract_pdfplumber(payload):
 def _extraction_damage(text):
     """Rank glyph loss before numeric layout damage; never rewrite numbers."""
     glyphs = (sum(ord(char) < 32 and char not in '\n\r\t' or char == '\ufffd' for char in text)
-              + len(re.findall(r'\(cid:\d+\)', text)))
+              + len(re.findall(r'\(cid:\d+\)', text))
+              + len(re.findall(r'/uni[0-9a-fA-F]{4,}(?![0-9a-zA-Z])', text)))
     # Adjacent decimal cells can be concatenated, or a font change can split
     # one decimal. These are reasons to retry extraction from page geometry,
     # never enough evidence to insert/remove characters in the extracted text.
@@ -149,12 +183,13 @@ def _evidence_cache_identity(digest):
         if _source_fingerprint() != PDF_SOURCE_FINGERPRINT:
             return None  # A stale web module must not reuse old extraction.
         dependencies = {}
-        for name in ('PyPDF2', 'pdfplumber', 'pdfminer.six', 'markitdown'):
+        for name in ('PyPDF2', 'pdfplumber', 'pdfminer.six', 'pypdf', 'pypdfium2', 'markitdown'):
             try:
                 dependencies[name] = version(name)
             except PackageNotFoundError:
                 dependencies[name] = ''
         functions = (_extract_pdf_payload, _extract_pypdf, _extract_pdfplumber,
+                     _extract_modern_pypdf, _extract_with_reader, _extract_pdfium,
                      _pypdf_page_content, _extraction_damage, convert_pdf_pages,
                      extract_current_repository_links, pdf_markdown._converter,
                      pdf_markdown._page_payloads, pdf_markdown._geometry_tables,
@@ -219,7 +254,8 @@ def _extract_pdf_payload(payload):
     unavailable, empty, candidate = 0, False, None
     parser_healthy = True
     annotation_sources = []
-    for parser in (_extract_pypdf, _extract_pdfplumber):
+    for parser_name, parser in (('PyPDF2', _extract_pypdf), ('pdfplumber', _extract_pdfplumber),
+                                ('pypdf', _extract_modern_pypdf), ('pypdfium2', _extract_pdfium)):
         try:
             extracted = parser(payload)
             # Preserve the established two-field parser test/fallback contract.
@@ -237,29 +273,37 @@ def _extract_pdf_payload(payload):
             empty = True
             continue
         damage = _extraction_damage(text)
+        page_parsers = [parser_name] * len(pages)
         if candidate is not None:
-            prior_pages, _, _, prior_damage = candidate
+            prior_pages, _, _, prior_damage, prior_parsers = candidate
             # A cleaner caption cannot authorize omitting other readable pages.
             if (len(pages) != len(prior_pages)
                     or any(old.strip() and not new.strip() for old, new in zip(prior_pages, pages))):
                 continue
             # A geometry parser may recover a table but lose math glyphs on
             # another page. Choose complete original pages independently.
-            pages = [new if _extraction_damage(new) < _extraction_damage(old) else old
-                     for old, new in zip(prior_pages, pages)]
+            better = [_extraction_damage(new) < _extraction_damage(old)
+                      for old, new in zip(prior_pages, pages)]
+            pages = [new if improved else old for old, new, improved in zip(prior_pages, pages, better)]
+            page_parsers = [parser_name if improved else old
+                            for old, improved in zip(prior_parsers, better)]
             damage = _extraction_damage('\n'.join(pages))
             if damage >= prior_damage:
                 continue
         # Both parsers read the same bytes. Keep their original annotation
         # contexts: column interleaving can obscure a declaration in one parser.
         annotation_sources.extend(annotations)
-        candidate = (pages, metadata_title, annotations, damage)
+        candidate = (pages, metadata_title, annotations, damage, page_parsers)
         if damage == (0, 0):
             break
 
     if candidate is not None:
-        pages, metadata_title, annotations, _ = candidate
+        pages, metadata_title, annotations, _, page_parsers = candidate
         markdown_pages, extraction = convert_pdf_pages(payload, pages)
+        extraction['source_extraction'] = {'pages': [
+            {'page': number, 'parser': parser_name, 'text_sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(),
+             'damage': list(_extraction_damage(text))}
+            for number, (text, parser_name) in enumerate(zip(pages, page_parsers), 1)]}
         document = PDFInput(text="\n".join(markdown_pages), first_page_text=pages[0] if pages else "",
                         metadata_title=metadata_title, page_count=len(pages),
                         sha256=hashlib.sha256(payload).hexdigest(), byte_size=len(payload),

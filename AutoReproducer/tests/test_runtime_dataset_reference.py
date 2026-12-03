@@ -339,7 +339,10 @@ def test_runtime_audit_defaults_to_observed_inputs_without_reference_download(mo
     assert result['status'] == 'verified' and result['verified'] is True
     assert result['basis'] == 'native_constructor_and_unchanged_input_files'
     assert result['canonical_source_match_verified'] is False
-    assert result['sources'] == [source] and not result['errors']
+    retained = deepcopy(result['sources'][0])
+    benchmark = retained.pop('benchmark_reference_audit')
+    assert benchmark['raw_files_match'] is False and benchmark['public_masks_match'] is None
+    assert result['benchmark_inputs_verified'] is False and retained == source and not result['errors']
     assert 'canonical_reference_audit' not in result['sources'][0]
     assert verification_calls == [(plan, receipts, tmp_path)]
     assert (plan, receipts, source) == original

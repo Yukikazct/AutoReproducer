@@ -78,6 +78,12 @@ def test_settings_are_bound_to_existing_exact_quotations():
     assert out['seed']['value'] == 42 and out['precision']['source'] == 'page7'
 
 
+def test_setting_quotes_preserve_token_boundaries_and_short_device_names():
+    refs = [{'id': 'source', 'source': 'pdf', 'quote': 'We used CPU and random seed = 428.'}]
+    out = setting_evidence({'device': 'CPU', 'seed': 'random seed = 42'}, refs)
+    assert list(out) == ['device'] and out['device']['value'] == 'cpu'
+
+
 def test_paired_effect_uses_both_actual_holdout_seeds():
     data = {'study_sha256': 'hash', 'status': 'tested_no_gain',
             'selected_candidate': {'parameter': 'learning_rate', 'value': .5},
@@ -88,6 +94,33 @@ def test_paired_effect_uses_both_actual_holdout_seeds():
     altered = deepcopy(data)
     altered['confirmation'][1]['status'] = 'timed_out'
     assert paired_factor_effect(altered) is None
+
+
+@pytest.mark.parametrize(('passes', 'status', 'expected', 'seeds', 'report_text'), [
+    ((True, True), 'validated_gain', 'threshold_met', [], '均达到预设门槛'),
+    ((True, False), 'tested_no_gain', 'threshold_not_met', [2022], '种子 2022 的留出集上未达到预设门槛'),
+])
+def test_generalization_reports_only_completed_paired_holdout(passes, status, expected, seeds, report_text):
+    from src.assessment_report import assessment_lines
+
+    data = _data()
+    data['optimization'] = {'study_sha256': 'frozen-study', 'status': status,
+                            'selected_candidate': {'parameter': 'learning_rate', 'value': .003},
+                            'confirmation': [{'status': 'completed', 'seed': seed, 'metric': 'mae', 'pass': passed,
+                                              'baseline': .8, 'candidate': .7 if passed else .9}
+                                             for seed, passed in zip((2021, 2022), passes)]}
+    analysis = build_analysis(data, COMPLETED)
+    assert analysis['generalization']['status'] == 'holdout_evaluated'
+    holdout = analysis['generalization']['holdout_confirmation']
+    assert (holdout['status'], holdout['seeds_below_threshold']) == (expected, seeds)
+    assert holdout['evidence'] == 'optimization.confirmation'
+    report = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert report_text in report and '跨数据集泛化性待评估' in report
+
+    data['optimization']['confirmation'][1]['metric'] = 'rmse'
+    assert build_analysis(data, COMPLETED)['generalization']['status'] == 'not_evaluated'
+    data['optimization']['confirmation'][1].update(metric='mae', status='interrupted')
+    assert build_analysis(data, COMPLETED)['generalization']['status'] == 'not_evaluated'
 
 
 def test_resource_shortlist_does_not_require_legacy_model_suggestions(tmp_path):
@@ -103,3 +136,39 @@ def test_resource_shortlist_does_not_require_legacy_model_suggestions(tmp_path):
     report = ReportGeneratorAgent.build_report(data, report_path=tmp_path / 'report.md')
     assert '## 算力感知调优' in report and '预计 20 秒' in report
     assert '真实候选记录' in report
+
+
+def test_fixed_dlinear_scalar_test_records_keep_their_reference_only_scope():
+    from src.repository_profiles import get_profile
+    from src.repository_reproduction import spec_digest
+
+    profile = get_profile('dlinear_etth1_reference')
+    frozen = spec_digest(profile)
+    record = {'name': 'mse', 'value': .38, 'unit': 'scalar', 'split': 'test',
+              'spec_sha256': frozen, 'source': 'train_and_eval.stdout.log'}
+    data = {'experiment_spec': profile, 'spec_sha256': frozen, 'reproducibility_analysis_config': analysis_config(),
+            'validation': {'metric_records': [record]}}
+    row = build_analysis(data, COMPLETED)['metrics'][0]
+    assert row['metric'] == 'mse' and row['difference'] == pytest.approx(.005)
+    assert row['comparability'] == 'reference_only' and row['score'] is None
+    assert row['evidence']['paper'] == [profile['paper']['reference_source']]
+    record['split'] = 'validation'
+    assert build_analysis(data, COMPLETED)['metrics'][0]['difference'] is None
+    record['spec_sha256'] = 'another run'
+    assert build_analysis(data, COMPLETED)['metrics'][0]['actual_value'] is None
+
+
+def test_fixed_profile_code_score_requires_the_recorded_author_arguments():
+    from src.repository_profiles import get_profile
+
+    profile = get_profile('dlinear_etth1_reference')
+    step = next(s for s in profile['steps'] if s['kind'] == 'train')
+    actual = {'id': step['id'], 'executed': True, 'exit_code': 0, 'argv': ['/venv/python', *step['argv'][1:]]}
+    data = {'experiment_spec': profile, 'reproducibility_analysis_config': analysis_config(),
+            'execution': {'steps': [actual]}}
+    def command_score():
+        score = build_analysis(data, COMPLETED)['score']
+        return score['dimensions']['code']['checks'][1]['score']
+    assert command_score() == 100
+    actual['argv'].extend(['--train_epochs', '1'])
+    assert command_score() is None

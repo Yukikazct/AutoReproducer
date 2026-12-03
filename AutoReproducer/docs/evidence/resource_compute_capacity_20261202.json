@@ -1,0 +1,94 @@
+{
+  "issue": 78,
+  "verified_on": "2026-12-02",
+  "static_cli": {
+    "command": "python scripts/reproduce_repository.py --profile siren_camera_quick --assess-resources --offline",
+    "run_id": "repository_2f835b5ce4b147fa8cb5c42f19e090c9",
+    "device": {
+      "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "driver": "621.14",
+      "total_bytes": 8585740288,
+      "free_bytes": 6212812800,
+      "cuda_compute_capability": "8.9",
+      "max_sm_clock_mhz": 3105
+    },
+    "report_line": "- NVIDIA GPU NVIDIA GeForce RTX 4060 Laptop GPU（显存总量 8188 MiB，可用 5925 MiB，CUDA 计算能力版本 8.9，驱动报告的 SM 最高时钟 3105 MHz）"
+  },
+  "replay_scope": "Recomputed on previously completed, measured short probes. The rates describe each probe workload after the first update; no new model training was used for this replay.",
+  "measured_probe_replays": [
+    {
+      "profile": "siren_camera_quick",
+      "run_id": "repository_f3a0357b429c4d59bd8e4dd33668363c",
+      "device": "cuda",
+      "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "probe_spec_sha256": "9be835cac862b4d16a0e9d7b60fa51932a80b72b4b23792955d7f3ae65d1f6b7",
+      "measurement_file_sha256": "025ca18020652d74e08ba14871f2c55f336963d54eaea7f974a1a4d1dd6404be",
+      "recorded_update_seconds": [
+        1.9220000000004802,
+        0.8899999999994179,
+        0.8130000000001019,
+        0.9840000000003783,
+        0.5779999999995198,
+        0.032000000000152795,
+        0.5309999999999491,
+        0.625,
+        0.46900000000005093,
+        0.125,
+        0.43699999999989814,
+        0.28099999999994907
+      ],
+      "throughput": {
+        "observed_updates": 11,
+        "average_updates_per_second": 1.9080659150045292,
+        "fastest_updates_per_second": 31.249999999850786
+      },
+      "report_line": "- 本次短探针跳过首步后共 11 步，平均 1.91 步/秒，最快单步折合 31.2 步/秒。"
+    },
+    {
+      "profile": "neural_ode_spiral",
+      "run_id": "repository_1d226bb4d6e64121b038d95e58d193f6",
+      "device": "cpu",
+      "gpu_name": null,
+      "probe_spec_sha256": "534c886274f315f9669e660d8418d3e6cc5f9188eda4f177070e04b8472b04ea",
+      "measurement_file_sha256": "146f9bfdef7d75b81e54b60143b64a1d5a12515c22b4692847d19803d4cfa265",
+      "recorded_update_seconds": [
+        0.0506031000004441,
+        0.010543399999733083,
+        0.010305600000720005,
+        0.011540499999682652,
+        0.014074400000026799,
+        0.011048700000173994,
+        0.011759299999539508,
+        0.010497100000065984,
+        0.011005399999703513,
+        0.009993400000894326,
+        0.010856499999135849,
+        0.015848500001084176,
+        0.013668799998413306,
+        0.018278600000485312,
+        0.01612130000103207,
+        0.01606519999950251,
+        0.013662399998793262,
+        0.013962600000013481,
+        0.01457500000105938,
+        0.18404700000064622,
+        0.017793499999243068,
+        0.013438500000120257,
+        0.015312199999243603,
+        0.010124600001290673,
+        0.013705699999263743,
+        0.015674399999625166,
+        0.01659730000028503,
+        0.01964840000073309,
+        0.019705299999259296,
+        0.018033300000752206
+      ],
+      "throughput": {
+        "observed_updates": 29,
+        "average_updates_per_second": 50.1828298927936,
+        "fastest_updates_per_second": 100.06604357981351
+      },
+      "report_line": "- 本次短探针跳过首步后共 29 步，平均 50.2 步/秒，最快单步折合 100 步/秒。"
+    }
+  ]
+}

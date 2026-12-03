@@ -204,3 +204,96 @@ def test_live_directory_feedback_corrects_wrong_file_and_pins_download_revision(
     feedback = json.loads(llm.chat.call_args.args[0])['previous_selections'][0]
     assert feedback['file'] == 'wrong.npz' and feedback['directory']['files'] == ['cora.npz']
     assert download.call_args.args[0] == 'https://raw.githubusercontent.com/example/author-data/' + 'a' * 40 + '/data/npz/cora.npz'
+
+@pytest.fixture
+def registered_case(tmp_path):
+    from src.repository_profiles import ETTH1_DATASET
+
+    source = 'import pandas as pd\nprint(pd.read_csv("inputs/ETTh1.csv").shape)\n'
+    command = 'python train.py --data ETTh1 --data_path ETTh1.csv --root_path inputs'
+    argv = command.split()
+    inventory = {}
+    for name, text in [('train.py', source), ('train.sh', command)]:
+        (tmp_path / name).write_text(text, encoding='utf-8')
+        inventory[name] = {'sha256': hashlib.sha256((tmp_path / name).read_bytes()).hexdigest(),
+                           'text_available': True}
+    ref = {'id': 'script', 'source': 'repository', 'path': 'train.sh',
+           'sha256': inventory['train.sh']['sha256'], 'quote': command}
+    step = {'id': 'forecast', 'kind': 'train', 'cwd': '.', 'argv': argv, 'citations': ['script']}
+    plan = {'scope': 'author_code_execution', 'steps': [step], 'citations': [ref], 'datasets': []}
+    provider = 'https://github.com/zhouhaoyi/ETDataset'
+    page = f'Our datasets include ETTh1&ETTh21 and Electricity2.\n1{provider}'
+    packet = {'file_inventory': inventory, 'pdf': {'sha256': 'd' * 64,
+              'pages': [{'page': 3, 'text': page, 'sha256': hashlib.sha256(page.encode()).hexdigest()}],
+              'repository_links': [{'page': 3, 'url': provider}]}}
+    stderr = (f'Traceback (most recent call last):\n  File "{tmp_path / "train.py"}", line 2, in <module>\n'
+              'FileNotFoundError: [Errno 2] No such file or directory: \'inputs/ETTh1.csv\'')
+    result = {'final': {'id': 'forecast', 'stderr': stderr, 'exit_code': 1}}
+    data = {}
+    def recover():
+        return repair.recover_author_data(None, result, plan, packet, tmp_path, tmp_path,
+            data, lambda: None, data_root=tmp_path / 'storage', allow_source_selection=False)
+    return SimpleNamespace(root=tmp_path, spec=ETTH1_DATASET, step=step, plan=plan,
+                           packet=packet, data=data, recover=recover)
+
+
+def test_registered_public_input_uses_original_local_target_and_frozen_provider(registered_case, monkeypatch):
+    case = registered_case
+    payload = b'date,HUFL,HULL,MUFL,MULL,LUFL,LULL,OT\n2016-07-01,1,2,3,4,5,6,7\n'
+    for k, value in {'bytes': len(payload), 'rows': 1, 'sha256': hashlib.sha256(payload).hexdigest()}.items():
+        monkeypatch.setitem(case.spec, k, value)
+    download = Mock(return_value=payload)
+    monkeypatch.setattr('src.repository_reproduction.download_bytes', download)
+    receipt = case.recover()
+    download.assert_called_once_with(case.spec['url'], max_bytes=len(payload), timeout_s=60)
+    assert receipt['independently_verified'] and receipt['source_citation']['page'] == 3
+    assert receipt['author_reader']['line'] == 2 and receipt['author_command']['path'] == 'train.sh'
+    assert receipt['revision'] in receipt['url'] and receipt['step_id'] == 'forecast'
+    assert (case.root / receipt['target']).read_bytes() == payload
+
+
+@pytest.mark.parametrize('mismatch', ['wrong_data', 'duplicate_override', 'wrong_target', 'author_cwd',
+    'wrong_provider', 'provider_shares_prefix', 'lookalike_dataset', 'unrelated_dataset_footnote',
+    'unknown_reader', 'missing_author_command', 'declared_source'])
+def test_unbound_registered_input_never_downloads(registered_case, monkeypatch, mismatch):
+    case = registered_case
+    page = case.packet['pdf']['pages'][0]
+    if mismatch == 'wrong_data':
+        case.step['argv'][3] = 'ETTh2'
+    elif mismatch == 'duplicate_override':
+        case.step['argv'].append('--data=ETTh2')
+    elif mismatch == 'wrong_target':
+        case.step['argv'][-1] = 'somewhere'
+    elif mismatch == 'author_cwd':
+        case.step['cwd'] = 'train'
+        (case.root / 'train').mkdir()
+        case.step['argv'][-1] = '../inputs'
+    elif mismatch == 'wrong_provider':
+        case.packet['pdf']['repository_links'][0]['url'] += '-mirror'
+    elif mismatch == 'provider_shares_prefix':
+        page['text'] += '-mirror'
+    elif mismatch == 'lookalike_dataset':
+        page['text'] = page['text'].replace('ETTh1', 'fakeETTh1')
+    elif mismatch == 'unrelated_dataset_footnote':
+        page['text'] = page['text'].replace('ETTh1&ETTh21 and Electricity2', 'ETTh12 and Other1')
+    elif mismatch == 'unknown_reader':
+        path = case.root / 'train.py'
+        path.write_bytes(b'import json\nprint(json.load(open("inputs/ETTh1.csv")))\n')
+        case.packet['file_inventory']['train.py']['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+    elif mismatch == 'missing_author_command':
+        case.step['citations'] = []
+    elif mismatch == 'declared_source':
+        case.plan['datasets'] = [{'kind': 'bundled'}]
+    download = Mock(side_effect=AssertionError('Unbound download'))
+    monkeypatch.setattr('src.repository_reproduction.download_bytes', download)
+    assert case.recover() is None
+    download.assert_not_called()
+    assert not (case.root / 'inputs/ETTh1.csv').exists()
+
+
+def test_incorrect_registered_bytes_cannot_fall_back_to_model_download(registered_case, monkeypatch):
+    case = registered_case
+    monkeypatch.setattr('src.repository_reproduction.download_bytes', lambda *a, **k: b'untrusted')
+    assert case.recover() is None
+    assert case.data['data_recovery_analyses'][0]['status'] == 'blocked'
+    assert not (case.root / 'inputs/ETTh1.csv').exists()
