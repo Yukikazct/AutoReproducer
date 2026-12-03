@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_on": "2026-12-02",
+  "updated_on": "2026-12-03",
   "policy": "Paper identity spans aliases and PDF versions. Trial outcomes never imply independent numerical verification.",
   "papers": [
     {
@@ -2295,15 +2295,22 @@
       ],
       "repository_url": "https://github.com/EnyanDai/LWGCN",
       "repository_revision": "90dc18349f6d9fb7e1e8057edc2352491dafacfb",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "experiment": "Table 2 Texas ablation without model selection (train_DIS.sh)",
           "evidence": "https://proceedings.mlr.press/v198/dai22b/dai22b.pdf"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "author_completed_ten_splits_final_split_used_in_browser_aggregate_recovered_in_replay",
+          "frozen_commit": "831706655fde29bbd61d39632ea620bc0c609648",
+          "evidence": "docs/evidence/lwgcn_browser_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The frozen browser run completed ten Texas splits and displayed the final split as the comparison value. Replaying the original stdout recovers the author mean and population standard deviation."
     },
     {
       "id": "adaspec-graph-node-distinguishability",
@@ -2319,15 +2326,22 @@
       ],
       "repository_url": "https://github.com/Mia-321/AdaSpec",
       "repository_revision": "d76aa64d3075a73b014345548473d672f103045a",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "experiment": "Table 2 ChebNet(M) with AdaSpec on Cornell, original small/script_small.sh",
           "evidence": "https://proceedings.iclr.cc/paper_files/paper/2026/file/8a724af64e891da5c84078af2c308a72-Paper-Conference.pdf"
+        },
+        {
+          "date": "2026-12-02",
+          "outcome": "strict_planner_invalid_json_author_fallback_failed_at_first_cuda_backward",
+          "frozen_commit": "755e7addd782ab7accf457e8d4f2fd93e3f61e76",
+          "evidence": "docs/evidence/adaspec_browser_20261202.json"
         }
-      ]
+      ],
+      "retirement_reason": "The frozen browser trial reached a strict planning JSON error and the original Cornell training command then failed during the first backward pass."
     },
     {
       "id": "csna",
