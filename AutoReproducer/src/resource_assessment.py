@@ -124,6 +124,8 @@ def _plan_workload(plan, packet, workspace):
                 result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
                                             'sha256': source.get('sha256')})
     capture = plan.get('capture') or {}
+    revision = (plan.get('repository') or {}).get('revision')
+    same_revision = not revision or revision == (packet.get('repository') or {}).get('revision')
     if capture.get('kind') in ('torch_classification', 'torch_classification_series'):
         count = capture.get('expected_optimizer_steps')
         completion = capture.get('completion') or {}
@@ -134,12 +136,26 @@ def _plan_workload(plan, packet, workspace):
             result['max_steps' if early_stop else 'steps'] = _fact(count, source)
             if early_stop:
                 result.pop('steps', None)
+                per_epoch = completion.get('updates_per_epoch')
+                if same_revision and _positive(per_epoch) and per_epoch <= count:
+                    from src.author_epoch_workload import capture_epoch_source
+                    binding = capture_epoch_source(plan, packet, workspace)
+                    if binding:
+                        result['updates_per_epoch'] = _fact(per_epoch, binding)
         repetitions = capture.get('expected_runs', 1)
         if _positive(repetitions):
             result['repetitions'] = _fact(repetitions, {'kind': 'frozen_capture',
                 'field': 'expected_runs' if 'expected_runs' in capture else 'kind'})
     else:
         _check_reassigned_repetitions(result, nodes, packet, step, workspace)
+        if same_revision and capture.get('kind') == 'author_process' and len(plan['steps']) == 1:
+            from src.author_epoch_workload import author_epoch_workload
+            bound = author_epoch_workload(step, packet, workspace)
+            if bound:
+                max_updates, source = bound
+                result['updates_per_epoch'] = _fact(1, source)
+                result['max_steps'] = _fact(max_updates, source)
+                result.pop('steps', None)
     return result
 
 
@@ -164,10 +180,11 @@ def _profile_workload(profile):
     return facts
 
 
-def _estimate(facts):
+def _estimate(facts, *, infer_batch_updates=True):
     values = {key: item['value'] for key, item in facts.items()}
-    per_epoch = math.ceil(values['training_samples'] / values['batch_size']) if {
-        'training_samples', 'batch_size'} <= values.keys() else None
+    per_epoch = values.get('updates_per_epoch')
+    if infer_batch_updates and per_epoch is None and {'training_samples', 'batch_size'} <= values.keys():
+        per_epoch = math.ceil(values['training_samples'] / values['batch_size'])
     iterations = values.get('steps')
     if not iterations and not values.get('max_steps') and per_epoch and values.get('epochs'):
         iterations = per_epoch * values['epochs']
@@ -193,7 +210,11 @@ def _static_model_minimum(profile, estimate):
 def assess_resources(options, *, spec_sha256, plan=None, packet=None, workspace=None, profile=None, capacity=None):
     capacity = probe_host_capacity() if capacity is None else capacity
     facts = _profile_workload(profile) if profile else _plan_workload(plan, packet, workspace)
-    estimate = _estimate(facts)
+    capture = (plan or {}).get('capture') or {}
+    # Sample counts describe batches. A plain author process can skip, accumulate or repeat optimizer updates.
+    infer_batch_updates = capture.get('kind') != 'author_process' and (
+        capture.get('completion') or {}).get('kind') != 'author_epoch_counter'
+    estimate = _estimate(facts, infer_batch_updates=infer_batch_updates)
     if profile:
         _static_model_minimum(profile, estimate)
     device = profile['parameters']['device'] if profile else (plan.get('capture') or {}).get('device')

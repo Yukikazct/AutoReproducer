@@ -13,9 +13,9 @@ def _text(value):
     return re.sub(r'([\\*_|<>#\[\]\x60])', r'\\\1', line)[:600]
 
 
-def _range(values, divisor=1, unit=''):
+def _range(values, divisor=1, unit='', digits=2):
     if isinstance(values, list) and len(values) == 2:
-        return f'{values[0] / divisor:.2f}–{values[1] / divisor:.2f}{unit}'
+        return f'{values[0] / divisor:.{digits}f}–{values[1] / divisor:.{digits}f}{unit}'
     return '待估'
 
 
@@ -61,7 +61,7 @@ def _resource_lines(assessment):
              '- NVIDIA GPU ' + ('、'.join(gpus) or ('当前无可见设备' if host.get('gpu_status') == 'none' else '状态待核对')),
              '- 估算方式 ' + {'calibrated': '静态配置与实测训练步校准',
                             'measured_prefix': '已测训练前缀，完整步数待核对'}.get(assessment['method'], '冻结配置静态估算'),
-             '- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒') +
+             '- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒', digits=3) +
              '，单次 ' + _range(estimate.get('per_run_seconds'), unit=' 秒') + '，总耗时 ' +
              _range(estimate.get('total_seconds'), unit=' 秒'),
              '- 峰值显存 ' + _range(estimate.get('peak_vram_bytes'), 1024**2, ' MiB') +
@@ -86,15 +86,25 @@ def _resource_lines(assessment):
         if estimate.get(field):
             lines.append(f'- {label}静态下界 {estimate[field] / 1024**2:.3f} MiB（只计已知对象）')
     labels = {'batch_size': '批量', 'steps': '训练步数', 'max_steps': '每次训练步数上限',
+              'updates_per_epoch': '每个已执行轮次的优化器更新数',
               'epochs': '轮数', 'repetitions': '重复次数',
               'training_samples': '训练样本数'}
+    loop_source = (assessment.get('workload', {}).get('updates_per_epoch') or {}).get('source') or {}
+    if loop_source.get('stop_guard_lines'):
+        labels['epochs'] = '声明的轮数上限'
+        lines.append('- 作者循环在每次训练前检查停止条件，实际轮数与整次耗时待定。')
     for key, fact in assessment.get('workload', {}).items():
         source = fact.get('source') or {}
         if source.get('kind') == 'frozen_tensor_shape':
             bound = source['tensor_shape_binding']
             locator = f"{source['path']}，{bound['path']} 中 {bound['tensor_key']}.shape[{bound['axis']}]"
+        elif source.get('kind') == 'frozen_epoch_loop':
+            locator = (f"{source['path']}:{source['line']}，轮数上限见第 {source['epoch_limit_line']} 行，"
+                       f"训练调用见第 {source['train_call_line']} 行，更新见第 {source['optimizer_step_line']} 行")
         elif source.get('kind') == 'frozen_capture':
             locator = f"冻结捕获协议 {source['field']}"
+            if source.get('sources'):
+                locator += '，' + '、'.join(f"{item['path']}:{item['line']}" for item in source['sources'])
         elif source.get('path'):
             locator = f"{source['path']}:{source['line']}（声明默认值）"
         elif source.get('step'):

@@ -173,5 +173,44 @@
       "new_tasks": 0,
       "source_sha256": "c2580973682b056e5a371e7cce4fcad14f5b32bacbc46da32ed3bf10f2f806b7"
     }
+  },
+  "offline_epoch_timing_replay": {
+    "entry": "assess_resources -> apply_probe -> assessment_lines",
+    "inputs": "Original saved browser spec, frozen source packet and workspace, host receipt and completed CUDA probe",
+    "source_packet_sha256": "3305ff8fe6b5b8a5a4f8005007f5d4a546f3e3d01144fadbcaa9839ded06f8d8",
+    "previous_steps_per_epoch": null,
+    "additional_model_requests": 0,
+    "additional_training_runs": 0,
+    "verified_source": {
+      "kind": "frozen_epoch_loop",
+      "path": "train_cora.py",
+      "sha256": "d720e5c379c7da3436cf31060b114e8cada7eed111d820a5085242c1b1601fdf",
+      "line": 121,
+      "epoch_limit_line": 28,
+      "train_call_line": 124,
+      "optimizer_step_line": 85,
+      "stop_guard_lines": [
+        122
+      ],
+      "checked_sources": {
+        "layers_custom.py": "8732233e827364e4737fdce34a5fb97ff94893cb0e15121bf6998646601aec36",
+        "models.py": "8d9781f00b87d7184bb5d24379733a9171a9fb219156d81c8117312479d1e0b3",
+        "train_cora.py": "d720e5c379c7da3436cf31060b114e8cada7eed111d820a5085242c1b1601fdf",
+        "utils.py": "6898ed4ce8e63502ea8c72726332b3e1b4dbb6814de50fc061129ffe190ea381",
+        "utils_pygcn.py": "4ae63f81e3c37537920054c2629bdc5408016a4cd6a848326b5d8fdbf5f7dd1e"
+      }
+    },
+    "method": "measured_prefix",
+    "steps_per_completed_epoch": 1,
+    "maximum_optimizer_updates_per_run": 10000,
+    "warm_update_intervals": 7,
+    "estimated_seconds_per_epoch_from_warm_prefix": [
+      0.026,
+      0.06
+    ],
+    "steps_per_run": null,
+    "per_run_seconds": null,
+    "total_seconds": null,
+    "timing_scope": "Completed-update intervals from the original bounded run; excludes first update with startup. Validation and conditional test work can vary between epochs. The validation-loss stopping rule determines the eventual number of epochs."
   }
 }
