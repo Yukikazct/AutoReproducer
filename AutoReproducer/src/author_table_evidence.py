@@ -587,6 +587,11 @@ def _body_layout(text, expected, *, extraction_noise=False):
         if re.fullmatch(r'\s*#[A-Za-z][\w-]*\s+' + numbers
                         + (r'(?:\s+' + numbers + r')') * (expected - 1) + r'\s*', line):
             kind = 'count_metadata_row'
+        elif re.fullmatch(r'\s*[A-Za-z]\([^\W\d_]\)' +
+                          rf'(?:[ \t]+[+-]?\d+(?:\.\d+)?){{{expected}}}[ \t]*', line):
+            # A symbol such as H(𝒢) can label one graph statistic per dataset.
+            # Its aligned cells are never used as a method result.
+            kind = 'numeric_metadata_row'
         elif (len(line.split()) == expected
               and all(part in {'±', '+/-', '\x06'} for part in line.split())):
             kind = 'detached_uncertainty_separators'

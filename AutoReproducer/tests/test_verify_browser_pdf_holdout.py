@@ -357,6 +357,7 @@ class Page:
             "限定修复文件（可选，每行一个仓库相对路径）": Field('stale.py'),
             "实验方法 / 模型（可选）": Field(),
             "实验数据集（可选）": Field(),
+            "论文表号（可选）": Field(),
         }
         for label in ("Mock 演示模式（无需 API）", "Docker 沙箱执行（暂未开放）"):
             self.fields[label].visible = lambda: self.panel_open["运行环境"]

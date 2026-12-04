@@ -575,6 +575,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         elif ref['source'] == 'repository':
             source_texts[key] = _read_source(workspace, ref['path'], ref['sha256'])['text']
     runtime = {record['id']: record for record in records}
+    from src.experiment_request import normalize_experiment_request
+    requested = normalize_experiment_request(packet.get('experiment_request'))
     comparisons, seen = [], set()
     for item in items:
         if not isinstance(item, dict):
@@ -591,6 +593,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             raise ValueError('Comparison needs paper, runtime context and settings')
         reference.pop('column_verified', None)
         reference.pop('column_evidence', None)
+        reference.pop('requested_table_evidence', None)
         reference.pop('field_evidence', None)
         actual.pop('field_evidence', None)
         # Labels and confidence levels are derived from original text. They
@@ -889,6 +892,16 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 and _method_context(reference['method']) != _method_context(actual['method'])):
             from src.author_method_alignment import align_method_components
             alignment = align_method_components(reference, actual, packet, plan, workspace, record)
+        if requested.get('table'):
+            from src.requested_table import check_comparison_table
+            if any(requested.get(field) and normalize(reference.get(field)) != normalize(requested[field])
+                   for field, normalize in (('method', _method_context), ('dataset', _context))):
+                raise ValueError('Comparison method or dataset differs from the requested paper table selection')
+            if (not actual.get('dataset') or _context(actual['dataset']) != _context(reference.get('dataset'))
+                    or not actual.get('method') or (_method_context(actual['method']) != _method_context(reference.get('method'))
+                    and (alignment or {}).get('status') != 'source_bound_static')):
+                raise ValueError('Actual experiment does not establish the requested paper table method and dataset')
+            reference['requested_table_evidence'] = check_comparison_table(requested['table'], packet['pdf'], reference, pdf_refs)
         for side, node in (('论文', reference), ('实际', actual)):
             for field, label in (('unit', '单位'), ('split', '划分'), ('aggregation', '统计方式'), ('runs', '重复次数')):
                 check = node['field_evidence'][field]
@@ -1149,7 +1162,9 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
         'do not choose the base model when original sources identify a named variant. Use original literal labels '
         'from each side separately when available. Requested or planned names may be synthetic combinations '
         'absent from the originals. Ordinary numerical reference does not require identical literal method or '
-        'dataset labels: retain honest labels and explain their mapping/differences in settings. Such rows remain '
+        'dataset labels: retain honest labels and explain their mapping/differences in settings. If the request '
+        'selects a numbered paper table, quote only its original matching method, dataset and cell, '
+        'including the numbered caption where identical rows or headers recur. Such ordinary comparisons remain '
         'reference-only and cannot establish reproduction success. Do not force labels to match. '
         'When an original implementation uses a wrapper class plus a selected backbone, retain the original '
         'class label and cite the original constructor, selector and backbone branch. Any static component '

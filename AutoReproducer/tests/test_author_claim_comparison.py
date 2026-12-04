@@ -371,6 +371,25 @@ def test_flat_table_value_must_belong_to_the_correct_dataset_column(sources):
         validate_comparisons(payload, packet, fixture['workspace'], records)
 
 
+@pytest.mark.parametrize('target', ['1', '2', 'different_method'])
+def test_ordinary_comparison_keeps_the_requested_table_selection(sources, target):
+    fixture, packet, records, payload = _flat_table(sources)
+    ref = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(page for page in packet['pdf']['pages'] if page['page'] == ref['page'])
+    page['text'] = page['text'].replace(ref['quote'], 'Table 1: Results.\n' + ref['quote'])
+    page['text'] += '\nTable 2: Alternative split.\nMethod OtherGrid SignGrid\nSignal Linear test 92 89\n'
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    packet['experiment_request'] = {'method': 'Signal Linear', 'dataset': 'SignGrid', 'table': target}
+    if target == 'different_method':
+        packet['experiment_request'].update(table='1', method='Signal Linear+')
+    if target != '1':
+        with pytest.raises(ValueError, match='requested'):
+            validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+        return
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    assert rows[0]['reference']['requested_table_evidence']['table'] == '1'
+
+
 @pytest.mark.parametrize('separator', ['±', '+/-', '\x06'])
 def test_reference_deviation_cannot_come_from_another_dataset_column(sources, separator):
     import hashlib

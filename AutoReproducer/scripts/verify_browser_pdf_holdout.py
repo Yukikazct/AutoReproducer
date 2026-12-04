@@ -201,8 +201,9 @@ def configure_experiment_request(page, args):
     from src.experiment_request import normalize_experiment_request
     requested = normalize_experiment_request({
         'method': getattr(args, 'experiment_method', None) or '',
-        'dataset': getattr(args, 'experiment_dataset', None) or ''})
-    for name, label in [('method', '实验方法 / 模型（可选）'), ('dataset', '实验数据集（可选）')]:
+        'dataset': getattr(args, 'experiment_dataset', None) or '',
+        'table': getattr(args, 'experiment_table', None) or ''})
+    for name, label in [('method', '实验方法 / 模型（可选）'), ('dataset', '实验数据集（可选）'), ('table', '论文表号（可选）')]:
         field = page.get_by_label(label, exact=True)
         field.fill(requested.get(name, ''))
         field.press('Enter')
@@ -215,7 +216,15 @@ def verify_experiment_request(result, requested, strict_validation):
     assert data.get('experiment_request', {}) == requested, 'The backend received a different experiment request'
     if strict_validation and requested:
         from src.experiment_request import bind_experiment_request
-        bind_experiment_request(data['grounded_repository_plan']['experiment_protocol'], requested)
+        protocol = dict(data['grounded_repository_plan']['experiment_protocol'])
+        saved = protocol.pop('requested_table_evidence', None)
+        pdf = None
+        if requested.get('table'):
+            packet = json.loads((Path(data['run_dir']) / 'source_packet.json').read_bytes())
+            pdf = packet['pdf']
+            assert pdf['sha256'] == protocol['pdf_sha256'], 'Requested table belongs to another PDF'
+        bind_experiment_request(protocol, requested, pdf=pdf)
+        assert saved == protocol.get('requested_table_evidence'), 'Saved table selection differs from its PDF evidence'
 
 
 def terminal_outcome(result):
@@ -1126,6 +1135,7 @@ def build_parser():
     parser.add_argument("--model", help="Override the model shown on the page")
     parser.add_argument("--experiment-method", help="Select an original method/model through the real PDF page")
     parser.add_argument("--experiment-dataset", help="Select an original dataset through the real PDF page")
+    parser.add_argument("--experiment-table", help="Select the numbered PDF table for the original experiment")
     browser = parser.add_mutually_exclusive_group()
     browser.add_argument("--browser-executable", help="Browser executable; defaults to Playwright Chromium")
     browser.add_argument("--browser-channel", help="Installed Playwright browser channel, e.g. chrome or msedge")

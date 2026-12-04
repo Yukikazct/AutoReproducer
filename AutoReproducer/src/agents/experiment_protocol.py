@@ -178,12 +178,13 @@ def validate_experiment_protocol(payload, packet, workspace):
                                     + parameter['name'])
     alignment = payload['alignment']
     accepted = deepcopy(payload)
+    accepted.pop('requested_table_evidence', None)
+    accepted['citations'] = list(citations.values())
     from src.experiment_request import bind_experiment_request
     try:
-        bind_experiment_request(accepted, packet.get('experiment_request'))
+        bind_experiment_request(accepted, packet.get('experiment_request'), pdf=packet['pdf'])
     except ValueError as exc:
         raise PlanEvidenceError(str(exc)) from exc
-    accepted['citations'] = list(citations.values())
     accepted['pdf_sha256'] = packet['pdf']['sha256']
     accepted['repository'] = {key:packet['repository'][key] for key in ('url','revision')}
     accepted['effective_author_parameters'] = deepcopy(actual_parameters)
@@ -241,7 +242,10 @@ class ExperimentProtocolAgent(BaseAgent):
                 'If experiment_request is present, select its requested method and dataset rather than another '
                 'smaller experiment. Use those names in method.name/dataset.name, retaining the source variant '
                 'and exact table context. The request is a selection preference, never evidence or permission '
-                'to change the published protocol. If unavailable, explain why with original sources. '
+                'to rename a paper method. If table is specified, keep the method name separate, identify '
+                'that exact numbered table in each metric.table_context, and cite the original PDF excerpt '
+                'containing its complete selected row. Do not change the table or the published protocol. '
+                'If unavailable, explain why with original sources. '
                 'If paper_reading is present, its full-paper notes navigate separate main-table/appendix '
                 'protocols and have original PDF evidence_ids. Verify them against the original excerpts; '
                 'notes are not authoritative source claims. '

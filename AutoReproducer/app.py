@@ -521,8 +521,11 @@ with st.sidebar:
         requested_dataset = st.text_input(
             "实验数据集（可选）", key="pdf_requested_dataset", max_chars=128,
             disabled=st.session_state.running)
+        requested_table = st.text_input(
+            "论文表号（可选）", key="pdf_requested_table", max_chars=32, placeholder="例如 1 或 2a",
+            disabled=st.session_state.running)
         experiment_request = {name: text.strip() for name, text in
-            (("method", requested_method), ("dataset", requested_dataset)) if text.strip()}
+            (("method", requested_method), ("dataset", requested_dataset), ("table", requested_table)) if text.strip()}
         intelligent_recovery = st.checkbox(
             "智能调查与排障", key="pdf_intelligent_recovery", value=True,
             disabled=st.session_state.running,
