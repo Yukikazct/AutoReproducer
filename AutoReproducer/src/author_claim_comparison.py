@@ -385,6 +385,9 @@ def _selected_paper_metric(reference, refs, pages):
     column = reference.get('column_evidence') or {}
     if header and column.get('status') == 'verified':
         labels = column.get('column_labels') or []
+        alias = column.get('metric_alias')
+        if alias:
+            return result(alias['quote'], [alias['name']])
         name, split = metric_header_identity(labels[-1] if labels else None)
         if name is not None:
             selected = result(labels[-1], [name])
@@ -606,6 +609,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             raise ValueError('Reference number must appear in an exact short PDF quotation')
         name = norm_metric_key(reference.get('name'))
         proposed_name = reference.get('name')
+        # A short label has no global meaning. Require a cited definition and
+        # subsequently bind it to the selected column of that very table.
+        from src.author_variant_table import caption_metric_aliases
+        alias = caption_metric_aliases(reference.get('metric_quote')).get(proposed_name) if isinstance(proposed_name, str) else None
+        if alias:
+            name = alias['name']
         qualified = re.fullmatch(r'(test|validation|val|train)_(.+)', name)
         if qualified:
             name = norm_metric_key(qualified[2])
@@ -689,6 +698,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                                 pdf_sha256=packet['pdf']['sha256'])
             reference['column_evidence'] = evidence
             reference['column_verified'] = evidence['status'] == 'verified'
+            if alias and (not reference['column_verified'] or evidence.get('metric_alias') != alias):
+                raise ValueError('Metric abbreviation needs its exact caption definition and selected original column')
             if evidence['status'] == 'rejected':
                 raise ValueError(evidence['reason'].replace('dataset/metric column',
                                                            'dataset column for the selected metric'))
@@ -702,6 +713,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 context_notes.append('论文数据集由表题确认；参数列和数值行已定位，实际运行条件仍须单独核对')
             if needs_grouped_method and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
                 raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
+        elif alias:
+            raise ValueError('Metric abbreviation needs its original table column')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
         if reference['metric_evidence'].get('requires_metric_binding'):
             if not allow_reference_only:

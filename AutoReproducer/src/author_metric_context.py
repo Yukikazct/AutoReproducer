@@ -547,8 +547,10 @@ def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(),
                for alias in node.names if alias.name == 'seaborn'}
     numpy_aliases = _annotate_named_summaries(result, tree, path, source_sha256)
     if output_lines and step_id:
+        from src.author_metric_table import terminal_metric_table
         from src.author_series_summary import bind_terminal_series
         result = bind_terminal_series(result, tree, numpy_aliases, output_lines, path, source_sha256, step_id)
+        result.extend(terminal_metric_table(tree, numpy_aliases, output_lines, path, source_sha256, step_id))
     _annotate_summary_std(result, tree, numpy_aliases, path, source_sha256)
     definitions = {}
     for node in nodes:

@@ -778,6 +778,10 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         return _result('unknown', 'A truncated physical row or header cannot establish column positions')
     if header_span[1] >= row_span[0]:
         return _result('unknown', 'The complete header must precede its method row')
+    from src.author_variant_table import locate_variant_value
+    variant = locate_variant_value(reference, quote, header, page_text, row_span, header_span)
+    if variant is not None:
+        return variant
     transposed = dataset_row_header(reference, quote, header)
     selected_reference = dict(reference)
     if transposed:

@@ -143,13 +143,10 @@ def _observed_series(lines, header, sample):
     return numbers, observations, [line for _, line in markers]
 
 
-def bind_terminal_series(records, tree, numpy_aliases, lines, path, sha256, step_id):
-    evidence = _series_prints(tree, numpy_aliases)
-    if not evidence or not step_id or not lines or any(METRICS_MARKER in line for line in lines):
-        return records
-    (header, header_line), sample, summary, source_lines = evidence
+def author_output_end(lines, step_id):
+    """Ignore only the observer's own terminal completion receipt."""
     end = len(lines)
-    if lines[-1].startswith('{'):
+    if end and lines[-1].startswith('{'):
         try:
             receipt = json.loads(lines[-1])
         except ValueError:
@@ -158,6 +155,15 @@ def bind_terminal_series(records, tree, numpy_aliases, lines, path, sha256, step
                 and receipt['author_command_finished'] == step_id and type(receipt['optimizer_steps']) is int
                 and receipt['optimizer_steps'] >= 0):
             end -= 1
+    return end
+
+
+def bind_terminal_series(records, tree, numpy_aliases, lines, path, sha256, step_id):
+    evidence = _series_prints(tree, numpy_aliases)
+    if not evidence or not step_id or not lines or any(METRICS_MARKER in line for line in lines):
+        return records
+    (header, header_line), sample, summary, source_lines = evidence
+    end = author_output_end(lines, step_id)
     if not end or _REFERENCE_RE.search(lines[end - 1]) or _NONOBSERVATION_RE.search(lines[end - 1]):
         return records
     final = summary[0].fullmatch(lines[end - 1])
