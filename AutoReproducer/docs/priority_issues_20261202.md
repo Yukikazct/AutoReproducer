@@ -2,6 +2,10 @@
 
 本次按公开 issue 的标题及维护者评论确定范围。#74 的优先级来自维护者的 P0 评论。#27、#30、#41、#78 为 P1，#34 为 P2。
 
+## 12 月 4 日 AdaSpec GPU 重放
+
+从历史网页任务取出固定的 Cornell 作者命令，在 RTX 4060 Laptop GPU 和 PyTorch 2.5.1+cu121 上重放。重放前后核对了 42 个原始文件。首次启动在 `small/training.py:35` 的反向传播重现了 cuBLAS 确定性错误。程序为报错步骤设置 `CUBLAS_WORKSPACE_CONFIG=:4096:8` 后重跑相同命令，原生十次实验全部结束，共观察到 2,028 次优化器更新。作者打印的测试准确率均值为 24.8555%，bootstrap 95% 置信区间半宽为 7.9249 个百分点。结果等级为 `author_code_completed`。此次使用历史实验计划，尚未验证 AdaSpec 的新 PDF 严格规划及独立模型重载。[原命令、源码摘要和日志哈希](evidence/adaspec_cuda_author_replay_20261204.json)
+
 ## 12 月 3 日交接
 
 LW-GCN 的 Texas 网页任务按作者命令完成十个划分和 8,000 次优化器更新。原报告选中了末次准确率 89.19%。修复后按源码和逐次 stdout 核算得到均值 86.22%、标准差 4.59 个百分点，论文表 2 为 85.9% ± 5.6 个百分点，均值相差 +0.32 个百分点。此次归档回放的结果等级为 `reference_only`。[LW-GCN 网页与回放](evidence/lwgcn_browser_20261202.json)
