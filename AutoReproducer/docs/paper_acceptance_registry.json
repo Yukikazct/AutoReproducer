@@ -2541,6 +2541,32 @@
         }
       ],
       "retirement_reason": "The first strict browser trial stopped in paper reading. The recorded truncation and missing early failure report informed product repairs."
+    },
+    {
+      "id": "adagcn",
+      "title": "AdaGCN: Adaboosting Graph Convolutional Networks into Deep Models",
+      "aliases": [
+        "AdaGCN"
+      ],
+      "source_ids": [
+        "arxiv:1908.05081",
+        "openreview:QkRbdiiEjM",
+        "doi:10.48550/arXiv.1908.05081"
+      ],
+      "pdf_sha256": [
+        "810db9684e02fbf360e4ab7aad7ab307fb973c50d1e7ef9e14dc93c63e681c81"
+      ],
+      "repository_url": "https://github.com/datake/AdaGCN",
+      "repository_revision": "feae864a2cfa4c490f8da14f41dcef4ad9cd92a9",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 2 APPNP (ours) on Citeseer, 20 author training/stopping splits with five model initializations each.",
+          "evidence": "docs/evidence/adagcn_appnp_citeseer_static_20261204.json"
+        }
+      ]
     }
   ]
 }
