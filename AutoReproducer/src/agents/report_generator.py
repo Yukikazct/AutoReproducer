@@ -92,8 +92,8 @@ def _numeric_compatibility_lines(validation):
             + '；原仓库文件未改写。')
     lines = [] if note in (validation.get('warnings') or []) else ['- **运行说明**: ' + note]
     for item in records:
-        locations = [item.get('line'), *(call.get('line') for call in item.get('calls', [])
-                                        if isinstance(call, dict))]
+        locations = [item.get('line'), *(call.get('line') for field in ('calls', 'scalar_columns')
+                                        for call in item.get(field, []) if isinstance(call, dict))]
         locations = sorted({line for line in locations if type(line) is int and line > 0})
         source = _txt(item.get('path'))
         if locations:
