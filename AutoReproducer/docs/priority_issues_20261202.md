@@ -4,6 +4,10 @@
 
 ## 12 月 4 日验收进展
 
+**AdaGCN / Citeseer。** 冻结版本 `486721b` 的真实网页拒绝了 APPNP 的严格协议。附录 A.6 的早停耐心值为 100、最多 10,000 轮，README 使用 300 和 500。静态预检遗漏了这项差异。随后作者命令完成 100 次训练和 50,000 次 CUDA 更新，stdout 的 100 个测试准确率给出均值 75.465573%。作者报告 75.47% ± 0.37 个百分点，论文第 7 页表 2 为 75.41% ± 0.35 个百分点，两侧误差均为 95% bootstrap 置信区间半宽。此次独立模型重载数为零。实时页与历史页的 Markdown 和 ZIP 的七个成员逐字节一致，18 项清理检查通过。[网页及离线回放](evidence/adagcn_appnp_citeseer_browser_20261204.json)
+
+原网页配对的列和指标均为 `unknown`。`20cbf91` 用同一 PDF 的物理列位置核对原文拆词、数值边界和题注。在原提案上回放后，四列中的 Citeseer 与 accuracy 均可确认，参考差值为 +0.06 个百分点。AdaGCN 已录为回归样本。#30 与 #41 的新 PDF 严格验收继续跟踪。
+
 **#27 普通网页。** 在冻结产品上首次上传 AKGNN PDF，网页定位作者仓库并执行 `python train_cora.py`。Cora 单次训练自然结束，267 次 CUDA 更新后作者打印测试准确率 84.8%。网页自动配对论文第 6 页表 1 的 84.4% ± 0.3 个百分点，实测值比论文均值高 0.4 个百分点。原报告对列头给出 `unknown`。后续用同一页和原始比较提案回放，核实了 Cora 列及单元格，指标名称仍未获得唯一引文。作者只运行一次，比较维持 `reference_only`。AI 判断为 `reproduced`，独立核验未启用，最终结论仍为 `verification_pending`。已核对刷新的历史、Markdown、ZIP 中的 6 个成员和环境释放。#27 要求在独立验收后发布关联成功运行的科研认识与工程经验子议题，12 月 4 日核查时 GitHub 子议题列表为空，仓库内已有草案。[AKGNN 网页及回放](evidence/akgnn_browser_20261204.json) · [#27 原文](https://github.com/Yukikazct/AutoReproducer/issues/27) · [子议题草案](issue27_lessons_subissue_draft.md)
 
 **GPR-LS 作者运行。** 第一轮网页在十个 Cora 划分训练后遇到 NumPy 汇总错误。修复后的真实网页重跑原命令，十个划分全部自然结束，共 2,075 次优化器更新，作者打印测试均值 88.6207%，bootstrap 95% 置信区间半宽为 1.0673 个百分点。刷新历史后仍为同一任务。下载的 Markdown、ZIP 清单内六项和环境释放均已核对。该轮请求了增强核验，协议模型返回无效 JSON，最终完成的是普通作者后备路径，等级为 `author_code_completed`。另一次固定来源回放由 `train_mask` 的十列确认原生重复次数，并拒绝把每列 542 个验证节点当作 609 个测试节点。[GPR-LS 两轮网页记录](evidence/sgnn_ls_browser_regression_20261204.json) · [次数与样本核对](evidence/sgnn_ls_run_bound_replay_20261204.json)

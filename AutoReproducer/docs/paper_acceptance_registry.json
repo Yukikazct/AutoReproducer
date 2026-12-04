@@ -2558,13 +2558,21 @@
       ],
       "repository_url": "https://github.com/datake/AdaGCN",
       "repository_revision": "feae864a2cfa4c490f8da14f41dcef4ad9cd92a9",
-      "status": "candidate",
+      "status": "regression",
+      "retirement_reason": "The original browser comparison exposed a PDF column-layout problem. The frozen PDF and its exact proposal were subsequently used to develop and verify the layout repair.",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 2 APPNP (ours) on Citeseer, 20 author training/stopping splits with five model initializations each.",
           "evidence": "docs/evidence/adagcn_appnp_citeseer_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_protocol_conflict_author_completed",
+          "frozen_commit": "486721b5cd7d708011bf5bbe147b93a32752719f",
+          "experiment": "All 100 APPNP author repetitions completed. The published early-stopping parameters differ from the README. This run informed the PDF table layout repair.",
+          "evidence": "docs/evidence/adagcn_appnp_citeseer_browser_20261204.json"
         }
       ]
     },

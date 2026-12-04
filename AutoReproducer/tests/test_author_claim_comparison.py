@@ -371,6 +371,42 @@ def test_flat_table_value_must_belong_to_the_correct_dataset_column(sources):
         validate_comparisons(payload, packet, fixture['workspace'], records)
 
 
+@pytest.mark.parametrize('previous_table,caption,matching_caption', [
+    pytest.param('', 'Table 2: Training time in seconds to reach a target accuracy.', True,
+                 id='accuracy-is-a-target'),
+    pytest.param('Table 1: Average accuracy across splits.\nDataset Accuracy\nOld 100\n',
+                 'Table 2: Training time in seconds.', False, id='accuracy-belongs-to-previous-table'),
+])
+def test_positioned_cell_without_reported_metric_keeps_values_without_difference(
+        sources, previous_table, caption, matching_caption):
+    fixture, packet, records, payload = sources
+    header = 'Method SignGrid Other Grid'
+    row = 'Signal Linear 81.5 79.4'
+    citation = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(p for p in packet['pdf']['pages'] if p['page'] == citation['page'])
+    page['text'] = previous_table + '\n'.join([header, row, caption])
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    citation['quote'] = page['text']
+    proposal = payload['comparisons'][0]['reference']
+    proposal.update(value=81.5, value_quote=row, column_quote=header, runs=None, aggregation='unknown')
+    physical_caption = caption if matching_caption else caption.removesuffix('.')
+    layout = previous_table + '\n'.join([physical_caption, 'Method           SignGrid       OtherGrid',
+                                         'Signal Linear    81.5           79.4'])
+
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records,
+                                   allow_reference_only=True, layout_reader=lambda _: layout)
+    compared, = rows
+    paper = compared['reference']
+    assert paper['column_verified'] is True
+    located = paper['column_evidence']
+    assert located['cell_quote'] == '81.5'
+    assert located['positioned_table'].get('caption_quote') == (caption if matching_caption else None)
+    assert paper['metric_evidence']['status'] == 'unknown'
+    assert paper['value'] == 81.5 and compared['actual']['value'] == 1.0
+    assert compared['status'] == 'reference_only'
+    assert compared['difference'] is None and compared['relative_difference'] is None
+
+
 @pytest.mark.parametrize('target', ['1', '2', 'different_method'])
 def test_ordinary_comparison_keeps_the_requested_table_selection(sources, target):
     fixture, packet, records, payload = _flat_table(sources)
