@@ -17,7 +17,21 @@
       "3/6",
       "4/9"
     ],
-    "per_call_visible_output_and_reasoning_tokens": "not archived"
+    "per_call_visible_output_and_reasoning_tokens": "not archived",
+    "experiment_request": {
+      "method": "CASTOR",
+      "dataset": "Cornell",
+      "table": "1"
+    },
+    "product_sha256_before_and_after": "7bfac0b3dfe3a2cf215e215a3446945e1921823d02cdb5fc9b7b530c23310bbf",
+    "strict_requested": true,
+    "registered_unused_at_submission": true,
+    "author_training_started": false,
+    "independent_reloads": 0,
+    "original_report_published": false,
+    "worker_cleanup_confirmed": true,
+    "environment_released": true,
+    "progress_sha256": "05ec44e85357fa41500ed898c90a5cd60fcaed8dd430c020a2ce32c82bf3cdaa"
   },
   "derived_from_canonical_pdf_and_initial_split_algorithm": {
     "text_sha256": "5d63b24cbf43ff26f171325fc9d6f9b32cc82adb06a8243c380ac621bc0c4282",
@@ -110,5 +124,21 @@
     "markdown_decision": "numeric_content_changed",
     "table_header": "Dataset MLP GCN SGC GCN-II GCN-JK GAT-JK H2GCN GAT MixHop BernNet GPRGNN M2MGNN CO-GNN GAMMA CASTOR",
     "cornell_row": "Cornell 76.67±6 49.17±4 51.39±5 39.72±5 46.94±4 43.33±5 78.06±5 43.61±4 65.56±5 76.39±4 56.94±8 62.22±5 80.83±6 79.74±3 81.67±4"
+  },
+  "failure_publication_replay": {
+    "original_pdf_sha256": "cb8181f447697b07162ae7f7f829b626ea7e2446a8ade2620e9b115fbfb5ba3f",
+    "replay": "archived Reader error injected at the original stage, offline backend entry point",
+    "model_calls": 0,
+    "state": "ERROR",
+    "validation": "analysis_failed",
+    "report_file": "report_20261204_182541.md",
+    "report_sha256": "f5fc1efd492b4d70fe421519dddd1bdccde46788de88a1194914c68387f0f34d",
+    "structured_sha256": "a0ae696a75ae221618bbc257ed14b2376958548b7d153f8dec9237e549ce1380",
+    "zip_manifest_verified_files": 4,
+    "zip_sha256": "04054e10833b37cc6395a85a030b9cd4f854c68c90e349d4762269e60036f369",
+    "cleanup": "released",
+    "strict_requested": true,
+    "is_reproduced": null,
+    "source_commit": "f7e42a7"
   }
 }

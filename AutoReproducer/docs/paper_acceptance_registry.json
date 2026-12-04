@@ -2525,15 +2525,22 @@
       ],
       "repository_url": "https://github.com/amir-ghz/CASTOR",
       "repository_revision": "d29c5a9e93e8ee7f4a69856db931f0aac49647ef",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 1 Cornell full-graph node classification. Ten original 48/32/20 splits and validation-selected checkpoints.",
           "evidence": "docs/evidence/castor_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_browser_reader_truncated_before_training",
+          "frozen_commit": "4650ecc4718b154d9fb00d5ffc9206c91dd71e00",
+          "evidence": "docs/evidence/castor_reader_cutoff_20261204.json"
         }
-      ]
+      ],
+      "retirement_reason": "The first strict browser trial stopped in paper reading. The recorded truncation and missing early failure report informed product repairs."
     }
   ]
 }

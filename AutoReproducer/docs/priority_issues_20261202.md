@@ -18,6 +18,10 @@
 
 ReNode 的原始作者运行完成 15 次训练。修复双行 F1 汇总解析后，归档回放将加权 F1 78.0% 与论文的 77.0%、宏 F1 76.4% 与论文的 76.0% 分别配对。CSNA 的网页回归完成 10 个划分、830 次更新，原始结果文件哈希保持一致；作者命令没有打印可比较的汇总值。[ReNode 对照](evidence/renode_browser_20261204.json) · [CSNA 网页回归](evidence/csna_browser_20261204.json)
 
+CASTOR 首轮触发了全文阅读和失败报告修复，已登记为回归样本。原网页只留有进度和错误记录。修复后的离线回放在同一原文区间注入截断，十段连续覆盖全部 217,629 个字符；持续失败时会保留先前已读范围和原始诊断。在原 PDF 上回放已归档的 Reader 错误，网页后端正确归档了失败报告、历史和 ZIP，四个清单成员校验通过，独立指标仍为空。[CASTOR 原试次与两项回归](evidence/castor_reader_cutoff_20261204.json)
+
+AKGNN 也在正式网页执行了“仅评估资源”，显存上限为 1,536 MiB。八次 CUDA 更新用时 10.782 秒，跳过首次更新后平均每秒 27.61 次，PyTorch 保留和分配显存峰值分别为 118.00 和 92.10 MiB，进程内存峰值为 1,081.42 MiB。网页和历史下载的 Markdown 及两个 ZIP 的七个成员逐字节一致。任务结束后实际运行和工作进程均为零，旧历史页仍展示三个进行中操作。[网页资源评估与导出](evidence/akgnn_browser_resource_20261204.json)
+
 ## 12 月 4 日 AdaSpec GPU 重放
 
 从历史网页任务取出固定的 Cornell 作者命令，在 RTX 4060 Laptop GPU 和 PyTorch 2.5.1+cu121 上重放。重放前后核对了 42 个原始文件。首次启动在 `small/training.py:35` 的反向传播重现了 cuBLAS 确定性错误。程序为报错步骤设置 `CUBLAS_WORKSPACE_CONFIG=:4096:8` 后重跑相同命令，原生十次实验全部结束，共观察到 2,028 次优化器更新。作者打印的测试准确率均值为 24.8555%，bootstrap 95% 置信区间半宽为 7.9249 个百分点。结果等级为 `author_code_completed`。此次使用历史实验计划，尚未验证 AdaSpec 的新 PDF 严格规划及独立模型重载。[原命令、源码摘要和日志哈希](evidence/adaspec_cuda_author_replay_20261204.json)

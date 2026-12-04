@@ -1,0 +1,157 @@
+{
+  "date": "2026-12-04",
+  "scope": "Ordinary uploaded PDF, resource assessment with a bounded CUDA optimizer probe. The full author experiment and a paper metric comparison were outside this request.",
+  "browser_request": {
+    "browser": "Microsoft Edge via Playwright",
+    "entry": "Streamlit PDF upload",
+    "method": "AKGNN",
+    "dataset": "Cora",
+    "selected_options": {
+      "mode": "assess",
+      "probe": true,
+      "vram_mib": 1536
+    },
+    "submitted_progress_files": 1,
+    "progress_file": "progress_1796379256302.jsonl",
+    "run_id": "repository_62d00ff6d2154bfba6baff672ea9ffe3",
+    "session_id": "20261204_181425",
+    "frozen_product_commit": "4650ecc4718b154d9fb00d5ffc9206c91dd71e00",
+    "product_sha256_before_submission_and_after_download": "7bfac0b3dfe3a2cf215e215a3446945e1921823d02cdb5fc9b7b530c23310bbf"
+  },
+  "inputs": {
+    "paper_title": "Adaptive Kernel Graph Neural Network",
+    "pdf_sha256": "1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2",
+    "repository_url": "https://github.com/jumxglhf/AKGNN",
+    "repository_commit": "5082d24672d3e0627efe368834929b08f0060e0d",
+    "repository_files_hash_verified_in_both_workspaces": 35,
+    "entrypoint": {
+      "argv": [
+        "python",
+        "train_cora.py"
+      ],
+      "cwd": ".",
+      "source_sha256": "d720e5c379c7da3436cf31060b114e8cada7eed111d820a5085242c1b1601fdf"
+    },
+    "bundled_dataset_verified": true,
+    "bundled_dataset_files_sha256": {
+      "data/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+      "data/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+      "data/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+      "data/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+      "data/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+      "data/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+      "data/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+      "data/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875"
+    },
+    "spec_sha256": "e6bd1cf62b7a38a0789d0a21a122a587dcab01eb5a09d996f166982fef8e5d05"
+  },
+  "result": {
+    "state": "COMPLETED",
+    "validation_status": "prepared",
+    "method": "measured_prefix",
+    "author_baseline_executed": false,
+    "author_baseline_completion_receipt": false,
+    "independent_reproduction": null,
+    "stages": {
+      "assess_resources": "success",
+      "execute_repository": "skipped",
+      "finish_execution": "skipped"
+    }
+  },
+  "probe": {
+    "status": "completed",
+    "step_id": "train_cora",
+    "execution": {
+      "execution_id": "ac8f98496e6f43eaab9cb6c2b4fb171c",
+      "exit_code": 0,
+      "process_cleanup_confirmed": true
+    },
+    "deadline_seconds": 120,
+    "elapsed_s": 10.781999999999243,
+    "requested_updates": 8,
+    "completed_updates": 8,
+    "optimizer_update_intervals_seconds": [
+      4.526148499997362,
+      0.05149660000097356,
+      0.040324599998712074,
+      0.028582000002643326,
+      0.030797199997323332,
+      0.034757000001263805,
+      0.03090420000080485,
+      0.03667470000073081
+    ],
+    "training_prefix_seconds": 4.7796847999998135,
+    "throughput_excluding_first_update": {
+      "observed_updates": 7,
+      "average_updates_per_second": 27.609458684741824,
+      "fastest_updates_per_second": 34.98705478649212
+    },
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "vram_limit_mib": 1536,
+    "peak_training_process_ram_bytes": 1133948928,
+    "peak_pytorch_reserved_vram_bytes": 123731968,
+    "peak_pytorch_allocated_vram_bytes": 96572928
+  },
+  "full_run_estimate": {
+    "steps_per_epoch": null,
+    "steps_per_run": null,
+    "per_epoch_seconds": null,
+    "per_run_seconds": null,
+    "total_seconds": null,
+    "peak_ram_bytes": null,
+    "peak_vram_bytes": null
+  },
+  "cleanup": {
+    "environment_status": "released",
+    "environment_freed_bytes": 4835413305,
+    "remaining": [],
+    "errors": [],
+    "supervisor_status": "released",
+    "final_active_runs": 0,
+    "final_active_workers": 0,
+    "final_completion_blockers": []
+  },
+  "browser_exports": {
+    "live_report_and_history_row_downloads": {
+      "live": {
+        "markdown_sha256": "6211d83f54bca7e4efc0082bbc393ea7a1dd9c562044c8869152137d4f742031",
+        "markdown_bytes": 7451,
+        "zip_sha256": "a8dbd44f000db57943c0d1ea0a4ee6652009c47c89f6b5b04d201f20e8efcec9",
+        "zip_bytes": 67957,
+        "manifest_sha256": "f57a9bbd6fc368dc69d01970e865d9be2d272318d98a6c8283bc0fca1d39a238",
+        "member_count": 7,
+        "manifest_verified_payload_members": 6
+      },
+      "history": {
+        "markdown_sha256": "6211d83f54bca7e4efc0082bbc393ea7a1dd9c562044c8869152137d4f742031",
+        "markdown_bytes": 7451,
+        "zip_sha256": "673f1067fc3ab8de362554f44af71801f69e9b5bab9cec6dca47b2a2f7a0399e",
+        "zip_bytes": 67957,
+        "manifest_sha256": "f57a9bbd6fc368dc69d01970e865d9be2d272318d98a6c8283bc0fca1d39a238",
+        "member_count": 7,
+        "manifest_verified_payload_members": 6
+      }
+    },
+    "all_uncompressed_zip_members_identical": true,
+    "evidence_json_resource_assessment_matches_saved_result": true,
+    "saved_reports_identical": true,
+    "structured_records_identical": true,
+    "history_reconnected_to_same_progress_file": true,
+    "progress_file_count_after_download": 1,
+    "history_resource_monitor": {
+      "displayed_running_resource_operations": 3,
+      "source": "The history tab counted prior running events among the latest 100 resource events after successful cleanup."
+    }
+  },
+  "saved_artifact_sha256": {
+    "experiment_spec.json": "c7e1c3120561d2b289835633afc865cb597461e901dcce20b7be31248c76afff",
+    "dataset.json": "d110575a2a67f8588a08b1d39a8370ed0676c1748db66a6c719a150687c2966a",
+    "repository.json": "898a943f1789ca9fc09c97eb272612532e53e6c07d42091a30f3347a77dde19d",
+    "resource_assessment.json": "e2dd3950d974d7718ba766add49b6099f687c39a51bb0b54ea91b5e9db7116ec",
+    "resource_probe/probe.json": "37dab86c12ba59e62d997f0521992c54375278b7b232173bc99f739e7b2f3324",
+    "resource_probe/repo/_autorepro_capture/resource_measurements.json": "0fa3fdd8600e019514ac9e738cdfce69ac76405963df997b0dc03734aceddecf",
+    "environment_cleanup.json": "58d6de1a694d0c6103714eecbc9026f2b1a899be9a3db6c191350b4a86352be1",
+    "report.md": "cf5702f1702fbbd5aa7c7a5d739958d1dd76aa82ff518dae777a6750974f1792"
+  }
+}
