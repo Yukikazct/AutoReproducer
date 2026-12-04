@@ -2436,6 +2436,31 @@
           "evidence": "docs/evidence/renode_static_20261204.json"
         }
       ]
+    },
+    {
+      "id": "pc-conv",
+      "title": "PC-Conv: Unifying Homophily and Heterophily with Two-fold Filtering",
+      "aliases": [
+        "PC-Conv"
+      ],
+      "source_ids": [
+        "arxiv:2312.14438",
+        "doi:10.1609/aaai.v38i12.29246"
+      ],
+      "pdf_sha256": [
+        "2dce938fcb06487015c61670a4e16b7f4bcda8c997034eb553198d4e60bc128d"
+      ],
+      "repository_url": "https://github.com/uestclbh/PC-Conv",
+      "repository_revision": "3307b4fcd54f3f6cac5c6cd22b7f2087deefb323",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 2 semi-supervised Cora node classification with PCNet across ten author-seeded splits.",
+          "evidence": "docs/evidence/pc_conv_static_20261204.json"
+        }
+      ]
     }
   ]
 }
