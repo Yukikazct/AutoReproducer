@@ -86,8 +86,17 @@ def check_comparison_table(number, pdf, reference, refs):
         raise ValueError('Comparison lacks a verified original cell on the requested table page')
     boundary = _BOUNDARY.search(page['text'], caption.end())
     row_start, row_end = cell['row_span']
-    if not (caption.end() <= cell['header_span'][0] < row_start < row_end
-            <= (boundary.start() if boundary else len(page['text']))) or not _cited_span(refs, page, row_start, row_end):
+    after_caption = (caption.end() <= cell['header_span'][0] < row_start < row_end
+                     <= (boundary.start() if boundary else len(page['text'])))
+    positioned_caption = (cell.get('positioned_table') or {}).get('caption_quote')
+    if positioned_caption:
+        belongs = (bool(pdf.get('sha256')) and cell.get('pdf_sha256') == pdf['sha256']
+                   and cell['header_span'][0] < row_start < row_end <= caption.start()
+                   and positioned_caption.splitlines()[0].strip() == caption[0].strip()
+                   and page['text'][caption.start():].lstrip(' \t').startswith(positioned_caption))
+    else:
+        belongs = after_caption
+    if not belongs or not _cited_span(refs, page, row_start, row_end):
         raise ValueError('Compared cell is outside the requested table or its cited original row')
     return {'table': number, 'page': page['page'], 'caption': caption[0].strip()}
 

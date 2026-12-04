@@ -1585,7 +1585,8 @@ class DiscoveredRepositoryReproduction:
             event(phase, 'running')
             try:
                 comparison.update(compare_author_claims(self.llm, packet, plan, workspace, execution,
-                                                        sources=metric_sources, metric_workspace=metric_workspace))
+                                                        sources=metric_sources, metric_workspace=metric_workspace,
+                                                        pdf_path=request['pdf_path']))
                 validation['metric_records'] = comparison['metric_records']
             except Exception as exc:
                 comparison['diagnostic'] = str(exc) or type(exc).__name__

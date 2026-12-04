@@ -15,7 +15,7 @@ _MAX_COLUMNS = 64
 _MAX_LEVELS = 6
 _MAX_QUOTE = 12000
 _MAX_PAGE = 2 * 1024 * 1024
-_MISSING = re.compile(r'(?:N/A|NA|nan|[-—–])(?=$|\s|[,|)])', re.I)
+_MISSING = re.compile(r'(?:N/A|NA|nan|OOM|[-—–])(?=$|\s|[,|)])', re.I)
 _SCALAR = re.compile(r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
                      r'(?:\s*(?:±|\+/-|\x06)\s*(?P<std>' + NUMBER_PATTERN + r')\s*(?P<std_percent>%)?)?'
                      r'(?P<footnote>[†‡*]+)?'
@@ -751,7 +751,7 @@ def _tuple_metric(reference, cells, page_text, header_start):
     return orders[0].index(metric), None, None
 
 
-def locate_table_value(reference, quote, header, *, page_text=None):
+def locate_table_value(reference, quote, header, *, page_text=None, layout_reader=None, page_number=None):
     """Locate a requested column in unchanged, already hash-validated PDF text.
 
     ``column_labels`` selects an original header path, e.g. ``['dataset', 'Fixed']``.
@@ -841,9 +841,18 @@ def locate_table_value(reference, quote, header, *, page_text=None):
     if dataset_group is not None:
         paths = [[dataset_group['quote'], label] for label in grouped_labels]
         rules = ['complete_named_metric_header', dataset_group['basis']]
+    positioned = None
+    if ((paths is None or len(cells) != len(paths)) and layout_reader is not None
+            and not (parameter_axis or marked_group or dataset_group or transposed)):
+        from src.author_pdf_layout import positioned_table_columns
+        positioned = positioned_table_columns(header, between, quote, cells,
+                                              layout_reader(page_number), page_number, page_text, _one_cell)
+        if positioned:
+            paths = [[label] for label in positioned['labels']]
+            rules = ['aligned_columns_in_frozen_pdf_layout']
     if paths is None or len(cells) != len(paths):
         return _result('unknown', 'Complete header/row widths do not establish a unique table layout')
-    intervening = [] if dataset_group is not None or parameter_axis else _body_layout(between, len(paths))
+    intervening = [] if dataset_group is not None or parameter_axis or positioned else _body_layout(between, len(paths))
     if marked_group:
         if not _marked_task_rows(between, marked_group):
             return _result('unknown', 'Selected task header is separated from its row by an incompatible panel')
@@ -874,6 +883,8 @@ def locate_table_value(reference, quote, header, *, page_text=None):
                 'orientation': 'datasets_in_rows' if transposed else 'methods_in_rows',
                 'row_span': row_span, 'header_span': header_span, 'basis': rules,
                 'cell_span': selected['span'], 'cell_quote': quote[slice(*selected['span'])]}
+    if positioned:
+        evidence['positioned_table'] = positioned
     if metadata_location is not None:
         evidence['leading_metadata'] = metadata_location
         evidence['basis'].append('explicit_leading_metadata_column')
