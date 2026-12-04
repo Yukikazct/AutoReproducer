@@ -15,9 +15,10 @@ def author_environment(packet, workspace):
     for source in list(files.values()):
         needed.update(re.findall(r'(?:os\.)?environ\s*\[\s*[\'"]([A-Za-z_]\w*)[\'"]', source['text']))
         needed.update(re.findall(r'(?:os\.)?(?:getenv|environ\.get)\s*\(\s*[\'"]([A-Za-z_]\w*)[\'"]', source['text']))
-    queue = [(name, '.') for name in files if Path(name).name.lower().startswith('readme')]
+    readmes = [name for name in files if Path(name).name.lower().startswith('readme')]
+    queue = [(name, '.') for name in readmes]
     queue.extend((name, Path(name).parent.as_posix()) for name in packet['file_inventory']
-                 if name.endswith('.sh') and any(name in files[readme]['text'] for readme, _ in queue))
+                 if name.endswith('.sh') and any(name in files[readme]['text'] for readme in readmes))
     visited, bindings, records, warnings = set(), {}, {}, []
     while queue:
         name, cwd = queue.pop(0)
