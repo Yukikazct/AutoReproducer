@@ -439,6 +439,29 @@ class DiscoveredRepositoryReproduction:
                 data[key] = deepcopy(request[key])
         phase, error = "prepare_repository", None
         before_calls = self.llm.get_call_count() if self.llm else 0
+
+        def record_stopped_execution(exc, stopped_phase):
+            if getattr(exc, 'process_cleanup_confirmed', True) is False:
+                data['environment_cleanup'] = deepcopy(exc.cleanup_receipt)
+            execution = getattr(exc, 'execution', None)
+            if stopped_phase == 'assess_resources':
+                data['execution'] = {'mode': 'repository', 'executed': False, 'success': False,
+                                     'repository_executed': False, 'reason': '完整作者命令尚未启动。'}
+                if execution is not None:
+                    data['resource_probe_execution'] = execution
+            elif execution is not None:
+                data['environment_preparation' if stopped_phase == 'prepare_environment' else 'execution'] = execution
+            assessment = data.get('resource_assessment') or {}
+            probe = assessment.get('probe') or {}
+            if probe.get('status') == 'pending':
+                probe.update(status='skipped', reason='任务在短程探针启动前停止，已保留静态评估。')
+            elif stopped_phase != 'assess_resources' or not probe:
+                return
+            try:
+                write_json(run_dir / 'resource_assessment.json', assessment)
+            except OSError as error:
+                exc.add_note('资源评估写入失败：' + str(error))
+
         try:
             event(phase, "running")
             if self.use_docker:
@@ -536,10 +559,17 @@ class DiscoveredRepositoryReproduction:
                 event('assess_resources', 'running')
                 assessment = assess_resources(resource_options, spec_sha256=data['spec_sha256'],
                                               plan=candidate_plan, packet=candidate_packet, workspace=workspace)
+                if assessment['probe']['status'] == 'pending' and assessment['recommendation']['status'] == 'unavailable':
+                    assessment['probe'].update(status='skipped', reason=assessment['recommendation']['reason'])
                 data['resource_assessment'] = assessment
                 write_json(run_dir / 'resource_assessment.json', assessment)
-                event('assess_resources', 'success', assessment['recommendation']['reason'])
-                if resource_options['mode'] == 'assess':
+                if assessment['probe']['status'] == 'pending':
+                    event('assess_resources', 'waiting', assessment['probe']['reason'])
+                elif assessment['probe']['status'] in ('unsupported', 'skipped'):
+                    event('assess_resources', 'skipped', assessment['probe']['reason'])
+                else:
+                    event('assess_resources', 'success', assessment['recommendation']['reason'])
+                if resource_options['mode'] == 'assess' and assessment['probe']['status'] != 'pending':
                     reason = '已评估冻结命令的资源需求，未准备完整数据与环境或执行作者训练。'
                     data['execution'] = {'mode': 'repository', 'executed': False, 'success': False, 'reason': reason}
                     data['validation'] = {'status': 'prepared', 'result_level': 'prepared',
@@ -558,6 +588,8 @@ class DiscoveredRepositoryReproduction:
                     event('prepare_dataset', 'skipped', '输入数据由原作者程序加载；完整数据来源尚未核验，先验证代码可运行')
                 self._execute_frozen(request, data, candidate_plan, candidate_snapshot, workspace,
                                      run_dir, candidate_environment, emit, event)
+                if resource_options['mode'] == 'assess':
+                    return
                 from src.outcome_recovery_runtime import recover_outcome
                 recover_outcome(self, request, data, candidate_plan, candidate_packet, candidate_snapshot,
                                 workspace, run_dir, emit, event)
@@ -771,10 +803,7 @@ class DiscoveredRepositoryReproduction:
             if investigation:
                 investigation.stop('cancelled', requires_human=False)
             data["interrupted"] = True
-            if getattr(exc, 'process_cleanup_confirmed', True) is False:
-                data['environment_cleanup'] = deepcopy(exc.cleanup_receipt)
-            if getattr(exc, "execution", None) is not None:
-                data["environment_preparation" if phase == "prepare_environment" else "execution"] = exc.execution
+            record_stopped_execution(exc, phase)
             validation = data.get('validation') or {}
             if phase in {'compare_author_claims', 'assess_reproduction'} and (
                     validation.get('execution_status') == 'author_code_completed'
@@ -809,6 +838,12 @@ class DiscoveredRepositoryReproduction:
             self.logger.add_llm_calls(data['total_llm_calls'])
             data['audit_stats'] = self.logger.get_stats()
             data['run_elapsed_s'] = time.monotonic() - started
+            if phase == 'assess_resources':
+                try:
+                    data.update(ReportGeneratorAgent(self.logger).run(data, report_path=data['report_path']))
+                    (run_dir / 'report.md').write_text(data['report'], encoding='utf-8')
+                except Exception as report_error:
+                    data['report_error'] = {'phase': 'generate_report', 'reason': str(report_error)}
             interrupted_result = {"state": "ERROR", "data": data, "error": "interrupted",
                                   "audit_stats": data['audit_stats']}
             write_json(run_dir / "result.json", interrupted_result)
@@ -819,10 +854,8 @@ class DiscoveredRepositoryReproduction:
         except Exception as exc:
             phase = getattr(exc, "reproduction_phase", phase)
             error = str(exc) or type(exc).__name__
-            if getattr(exc, 'execution', None) is not None:
-                data['environment_preparation' if phase == 'prepare_environment' else 'execution'] = exc.execution
+            record_stopped_execution(exc, phase)
             if getattr(exc, 'process_cleanup_confirmed', True) is False:
-                data['environment_cleanup'] = deepcopy(exc.cleanup_receipt)
                 exc.category = 'cleanup_unconfirmed'
             if investigation:
                 # Retain concrete preparation blockers even when no controlled
@@ -1364,6 +1397,29 @@ class DiscoveredRepositoryReproduction:
             author_managed_data = execution_only and not plan['datasets']
             if data['dataset_provenance'].get('verified') is not True and not native_pending and not author_managed_data:
                 raise ValueError('完整真实数据尚未冻结，不能开始作者训练')
+            assessment = data.get('resource_assessment') or {}
+            if (assessment.get('probe') or {}).get('status') == 'pending':
+                from src.repository_resource_probe import repository_probe
+                from src.resource_assessment import apply_probe
+                phase = 'assess_resources'
+                event(phase, 'running', '在独立工作区测量原作者命令的前几个优化器更新')
+                observation = repository_probe(self.runner, workspace, run_dir / 'resource_probe', plan, snapshot,
+                    data['dataset_provenance'], environment, assessment, progress)
+                apply_probe(assessment, observation)
+                write_json(run_dir / 'resource_assessment.json', assessment)
+                verify_frozen_inputs()
+                completed = observation['status'] == 'completed'
+                reason = ('已完成资源评估，短程探针的更新及测量已单独记录。' if completed else
+                          observation['reason'] + ' 已保留静态资源评估。')
+                event(phase, 'success' if completed else 'skipped', reason)
+                if assessment['options']['mode'] == 'assess':
+                    data['execution'] = {'mode': 'repository', 'executed': False, 'success': False,
+                                         'repository_executed': False, 'reason': reason}
+                    data['validation'] = {'status': 'prepared', 'result_level': 'prepared',
+                                          'is_reproduced': None, 'reason': reason}
+                    for identifier in ('execute_repository', 'finish_execution', 'compare_author_claims', 'assess_reproduction'):
+                        event(identifier, 'skipped', reason)
+                    return
             if request.get("prepare_environment"):
                 if request.get('source_repair'):
                     data['source_repair'].update(status='not_run', reason='仅准备环境，尚未运行或请求源码补丁。')

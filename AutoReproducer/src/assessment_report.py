@@ -59,7 +59,8 @@ def _resource_lines(assessment):
              '- 本机 CPU 逻辑核数 ' + _text(host.get('logical_cpus')) +
              (f"，可用内存 {host['available_ram_bytes'] / 1024**3:.1f} GiB" if host.get('available_ram_bytes') else ''),
              '- NVIDIA GPU ' + ('、'.join(gpus) or ('当前无可见设备' if host.get('gpu_status') == 'none' else '状态待核对')),
-             '- 估算方式 ' + ('静态配置与实测训练步校准' if assessment['method'] == 'calibrated' else '冻结配置静态估算'),
+             '- 估算方式 ' + {'calibrated': '静态配置与实测训练步校准',
+                            'measured_prefix': '已测训练前缀，完整步数待核对'}.get(assessment['method'], '冻结配置静态估算'),
              '- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒') +
              '，单次 ' + _range(estimate.get('per_run_seconds'), unit=' 秒') + '，总耗时 ' +
              _range(estimate.get('total_seconds'), unit=' 秒'),
@@ -71,6 +72,14 @@ def _resource_lines(assessment):
         lines.append(f"- 本次短探针跳过首步后共 {throughput['observed_updates']} 步，平均 "
                      f"{throughput['average_updates_per_second']:.3g} 步/秒，最快单步折合 "
                      f"{throughput['fastest_updates_per_second']:.3g} 步/秒。")
+        measurement = probe.get('measurement') or {}
+        if measurement.get('steps') and probe.get('elapsed_s') is not None:
+            lines.append(f"- 短探针执行耗时 {probe['elapsed_s']:.2f} 秒，包含 {measurement['steps']} 次实际更新。")
+        for field, label in (('peak_ram_bytes', '训练进程内存'), ('peak_vram_bytes', 'PyTorch 保留显存'),
+                             ('peak_vram_allocated_bytes', 'PyTorch 已分配显存')):
+            value = measurement.get(field)
+            if type(value) is int and value > 0:
+                lines.append(f"- 短探针实测{label}峰值 {value / 1024**2:.2f} MiB")
     if assessment['method'] == 'calibrated':
         lines.append('- 耗时区间包含训练进程启动及收尾。显存按 PyTorch 分配器保留量计，内存按训练进程峰值计。')
     for field, label in (('minimum_vram_bytes', '显存'), ('minimum_ram_bytes', '内存')):

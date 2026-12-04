@@ -94,6 +94,42 @@ def test_binary_upload_preview_displays_later_page_author_link_without_model(mon
     markdown.assert_not_called()
 
 
+@pytest.mark.parametrize('assess_only', [True, False])
+def test_uploaded_pdf_submits_opted_in_probe_budget(monkeypatch, tmp_path, assess_only):
+    from frontend import repository_entrypoint
+
+    paper = write_repository_pdf(tmp_path / 'probe.pdf', [['Resource experiment', 'Our code: ' + URL]])
+    upload = UploadedFile(UploadedFileRec('resource-probe', 'probe.pdf', 'application/pdf', paper.read_bytes()), FileURLs())
+
+    def upload_pdf(*args, **kwargs):
+        st.session_state[kwargs['key']] = upload
+        return upload
+
+    start = Mock()
+    monkeypatch.setattr(st, 'file_uploader', upload_pdf)
+    monkeypatch.setattr(history, 'get_project_data_dir', lambda: tmp_path)
+    monkeypatch.setattr(settings, 'load_local_llm_settings', Mock())
+    monkeypatch.setattr(repository_entrypoint, 'background_entrypoint', lambda background: start)
+    monkeypatch.setenv('AUTOREPRO_DATA_ROOT', str(tmp_path / 'data'))
+    monkeypatch.setenv('AUTOREPRO_DEPS_ROOT', str(tmp_path / 'deps'))
+    monkeypatch.delenv('AUTOREPRO_RESUME_PROGRESS', raising=False)
+    app = AppTest.from_file(str(APP), default_timeout=30)
+    app.session_state['input_mode'] = '上传PDF'
+    app.session_state['mock_mode'] = False
+    app.session_state['docker_probe'] = (False, 'test')
+    app.run()
+    assert not app.sidebar.checkbox(key='pdf_resource_probe').value
+    app.sidebar.checkbox(key='pdf_resource_only').set_value(assess_only).run()
+    app.sidebar.checkbox(key='pdf_resource_probe').set_value(True).run()
+    app.sidebar.number_input(key='pdf_resource_vram_cap').set_value(1536).run()
+    next(b for b in app.sidebar.button if '开始复现' in b.label).click().run()
+    assert not app.exception
+    assert start.call_count == 1, [item.value for item in app.error]
+    options = start.call_args.kwargs['resource_options']
+    assert options == {'mode': 'assess' if assess_only else 'run', 'probe': True, 'vram_mib': 1536}
+    Path(start.call_args.kwargs['pdf_path']).unlink()
+
+
 def test_same_pdf_preview_refreshes_for_new_source_generation_without_restarting(monkeypatch, tmp_path):
     """A cached upload must not hide an extraction repair on a running host."""
     import hashlib

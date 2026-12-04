@@ -496,8 +496,14 @@ with st.sidebar:
             and not experiment_profile and not corpus_paper):
         resource_only = st.checkbox('仅评估资源', key='pdf_resource_only', disabled=st.session_state.running,
                                     help='冻结作者源码和命令，给出资源估算与本机可行性。')
-        if resource_only:
-            resource_options = {'mode': 'assess'}
+        probe = st.checkbox('运行短程资源探针', key='pdf_resource_probe', disabled=st.session_state.running,
+                            help='在独立工作区测量单个作者训练命令的前 8 次优化器更新。选择「仅评估资源」后将在评估结束时停止。')
+        if resource_only or probe:
+            resource_options = {'mode': 'assess' if resource_only else 'run', 'probe': probe}
+        if probe:
+            cap = st.number_input('探针显存上限（MiB，0 使用当前可用显存）', 0, 262144, 0,
+                                  step=128, key='pdf_resource_vram_cap')
+            resource_options['vram_mib'] = cap or None
     if (not st.session_state.mock_mode and not corpus_paper and
             (experiment_profile or input_mode == "上传PDF" and uploaded_file) and
             (resource_options or {}).get('mode') != 'assess'):

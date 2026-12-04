@@ -202,7 +202,11 @@ def assess_resources(options, *, spec_sha256, plan=None, packet=None, workspace=
               'workload': facts, 'estimate': estimate, 'method': 'static', 'options': deepcopy(options),
               'probe': {'status': 'not_requested'}, 'recommendation': {}}
     if options['probe'] and (not profile or profile.get('adapter_id') not in _METHODS):
-        result['probe'] = {'status': 'unsupported', 'reason': '未配置可复用的有界训练探针；已提供冻结计划的静态评估。'}
+        from src.repository_resource_probe import supports_repository_probe
+        if plan and supports_repository_probe(plan):
+            result['probe'] = {'status': 'pending', 'reason': '等待准备数据和环境后测量作者训练的前几个优化器更新。'}
+        else:
+            result['probe'] = {'status': 'unsupported', 'reason': '当前训练入口缺少可独立运行的有界探针，已保留静态评估。'}
     _recommend(result)
     return result
 
@@ -267,24 +271,28 @@ def apply_probe(result, observation):
     mean = sum(stable) / len(stable)  # retains recurring inline evaluation
     result['probe'] = {**observation, 'update_throughput': {'observed_updates': len(stable),
                        'average_updates_per_second': 1 / mean, 'fastest_updates_per_second': 1 / stable[0]}}
-    if not count:
-        return
-    remaining = estimate['repeat_count']
-    cost = observation['elapsed_s'] - sum(measurement['update_seconds'])
-    cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
     middle = stable[len(stable) // 2]
     tail = stable[math.floor((len(stable) - 1) * .85)]
-    cost += max(0, update[0] - middle)
     # Adaptive integration can use more function evaluations later in training.
     # Its early-step sample needs more headroom than fixed-shape tensor updates.
     upper = max(tail, mean) * (2.25 if result.get('profile_id') == 'neural_ode_spiral' else 1.5)
+    if estimate['steps_per_epoch']:
+        estimate['per_epoch_seconds'] = [round(rate * estimate['steps_per_epoch'], 3)
+                                         for rate in (middle * .75, upper)]
+    if not count:
+        result['method'] = 'measured_prefix'
+        if result['recommendation'].get('status') == 'unknown':
+            result['recommendation'].update(reason='短训练前缀已测量，完整运行的更新次数或后续峰值仍待核对。',
+                strategy='按实测更新速率估算候选成本前，先确认每次运行的完整更新次数和重复次数。')
+        return
+    remaining = estimate['repeat_count']
+    cost = observation['elapsed_s'] - sum(update)
+    cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
+    cost += max(0, update[0] - middle)
     per_run = [round(cost + middle * count * .75, 3), round(cost * 1.5 + upper * count, 3)]
     estimate['per_run_seconds'] = per_run
     if remaining:
         estimate['total_seconds'] = [round(value * remaining, 3) for value in per_run]
-    if estimate['steps_per_epoch']:
-        estimate['per_epoch_seconds'] = [round(rate * estimate['steps_per_epoch'], 3)
-                                         for rate in (middle * .75, upper)]
     for source, target in (('peak_vram_bytes', 'peak_vram_bytes'), ('peak_ram_bytes', 'peak_ram_bytes')):
         value = measurement.get(source)
         if _positive(value):
