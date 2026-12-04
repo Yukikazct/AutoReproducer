@@ -153,5 +153,16 @@
     "resource_probe/repo/_autorepro_capture/resource_measurements.json": "0fa3fdd8600e019514ac9e738cdfce69ac76405963df997b0dc03734aceddecf",
     "environment_cleanup.json": "58d6de1a694d0c6103714eecbc9026f2b1a899be9a3db6c191350b4a86352be1",
     "report.md": "cf5702f1702fbbd5aa7c7a5d739958d1dd76aa82ff518dae777a6750974f1792"
+  },
+  "history_activity_replay": {
+    "commit": "d8b23a992c72ee4b592783a2c147dfaee587ee53",
+    "source": "Unchanged resource operation ledger from the original frozen browser session",
+    "sha256": "c2580973682b056e5a371e7cce4fcad14f5b32bacbc46da32ed3bf10f2f806b7",
+    "outstanding_operations_after_event_count": {
+      "6": 1,
+      "12": 0
+    },
+    "source_events": 12,
+    "additional_training_runs": 0
   }
 }
