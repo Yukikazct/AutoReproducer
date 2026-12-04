@@ -2366,6 +2366,33 @@
           "evidence": "https://arxiv.org/pdf/2603.24291"
         }
       ]
+    },
+    {
+      "id": "sgnn-ls",
+      "title": "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification: Technical Report",
+      "aliases": [
+        "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification",
+        "SGNN-LS"
+      ],
+      "source_ids": [
+        "arxiv:2501.04570",
+        "doi:10.1145/3690624.3709241"
+      ],
+      "pdf_sha256": [
+        "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+        "ed10d1c0bcaeec29bd8753610d3f35737b881d24f99dae263bc15c049ae744fd"
+      ],
+      "repository_url": "https://github.com/Reynard1ng/SGNN-LS-release",
+      "repository_revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1 GPR-LS on Cora. Ten original fixed splits and validation-selected epoch per split.",
+          "evidence": "docs/evidence/sgnn_ls_static_20261204.json"
+        }
+      ]
     }
   ]
 }
