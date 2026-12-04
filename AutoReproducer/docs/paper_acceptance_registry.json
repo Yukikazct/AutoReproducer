@@ -2406,6 +2406,30 @@
         }
       ],
       "retirement_reason": "The real strict browser run completed paper reading and failed to discover the author repository before training."
+    },
+    {
+      "id": "renode",
+      "title": "Topology-Imbalance Learning for Semi-Supervised Node Classification",
+      "aliases": [
+        "ReNode"
+      ],
+      "source_ids": [
+        "arxiv:2110.04099"
+      ],
+      "pdf_sha256": [
+        "bc84250fc7002205e1a8b846aea79c9d315e4fe3aced988d574bef7c7338c2f1"
+      ],
+      "repository_url": "https://github.com/victorchen96/ReNode",
+      "repository_revision": "feffff6f2b502e5eb8440c6b30410dc01903e3df",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1: SGC with ReNode on Cora, weighted and macro F1 over 5 splits and 3 training seeds per split.",
+          "evidence": "docs/evidence/renode_static_20261204.json"
+        }
+      ]
     }
   ]
 }

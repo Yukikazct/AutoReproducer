@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper_id": "renode",
+  "paper": "Topology-Imbalance Learning for Semi-Supervised Node Classification",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2110.04099",
+    "sha256": "bc84250fc7002205e1a8b846aea79c9d315e4fe3aced988d574bef7c7338c2f1",
+    "bytes": 1702614,
+    "pages": 17,
+    "repository_link_page": 1,
+    "repository_link_in_pdf": "https://github.com/victorchen96/ReNode"
+  },
+  "repository": {
+    "url": "https://github.com/victorchen96/ReNode",
+    "revision": "feffff6f2b502e5eb8440c6b30410dc01903e3df"
+  },
+  "prospective_comparison": {
+    "page": 6,
+    "table": 1,
+    "condition": "pure topology imbalance",
+    "model": "SGC",
+    "training": "w/ RN",
+    "dataset": "CORA",
+    "expected_metrics_percent": {
+      "weighted_f1": {
+        "mean": 77.0,
+        "sd_points": 1.1
+      },
+      "macro_f1": {
+        "mean": 76.0,
+        "sd_points": 1.1
+      }
+    },
+    "repetitions": {
+      "paper_pages": [
+        6,
+        15
+      ],
+      "split_seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "training_seeds_per_split": [
+        0,
+        1,
+        2
+      ],
+      "train_nodes_per_class": 20,
+      "validation_nodes_per_class": 30,
+      "test_nodes": "all remaining"
+    }
+  },
+  "author_entrypoint": {
+    "cwd": "transductive",
+    "readme_base_command": "python transductive_run.py",
+    "cpu_variant_derived_from_readme_and_argparse": [
+      "python",
+      "transductive_run.py",
+      "--renode-reweight",
+      "1",
+      "--gpu",
+      "-1"
+    ],
+    "argument_basis": [
+      "README.md, Transductive Setting: running command and renode-reweight 1/0 to switch ReNode.",
+      "transductive/opts.py defaults to SGC on Cora and accepts the integer gpu argument; transductive_run.py:103-106 uses CPU when gpu < 0."
+    ],
+    "selected_by_validation": "weighted F1; deepcopy best model on strictly higher validation score",
+    "training": "Adam backpropagation on the original train mask; maximum 200 epochs, with source-defined early stopping after epoch 40 and 20 epochs without a validation improvement.",
+    "data": "Original PyG Planetoid Cora download. The author builds splits and computes a dense 2708-by-2708 PageRank matrix locally if its cache is absent.",
+    "stdout": "transductive_run.py:155-165 computes NumPy mean/std for separate weighted and macro F1 arrays over all 15 tests, then prints two percentage mean-SD rows under Weighted_F1 | Macro_F1.",
+    "runtime_limits": "The released argv and paper agree on sample counts and seeds. The paper reports validation-tuning ranges for several hyperparameters, so preflight does not establish all selected values."
+  },
+  "source_sha256": {
+    "README.md": "b775931703237bb272c9333fcc40a7ddd5537ba9e5b811ffb27754ef485a75c5",
+    "requirements.txt": "a96fc228afb25de8c2d041d392b511d5e4c61c0b8024d8b8505ef08988c8593b",
+    "transductive/transductive_run.py": "41d5996ad7ad0bc77913ad21a2b32556926523f62181d724a7bae70c0a7024b4",
+    "transductive/opts.py": "2101de99b91d5b46a41640f3ac24f6e01a441dfd76d02cf0e6a3601d96c2b44e",
+    "transductive/load_data.py": "4114c7aabb2602538577d42eca7d5df6b44641cb09fd425ae168c021d2e68fa6",
+    "transductive/models.py": "989d6befe729e25302fe61385b516f7574a6eca211825f069158986fcbaa8b77",
+    "transductive/network/sgc.py": "5765431d1528f9f6aefd2f72290d6dbc0b4919d5f5ecc52e9a2c2d24e4af73ce",
+    "transductive/imb_loss.py": "d3f9babec1c23148341b397a53cbc698db380b8aab99834b3a25804be2a156db",
+    "transductive/utils.py": "275301ec06b7ab0abd4b1d14a2c16688d9bc34dbc5416427c0b531093daa77da"
+  },
+  "prior_history": "The 2026-10-21 audit read pinned source for strict classification eligibility and explicitly records no author execution or registration. Weighted and macro F1 are suitable for the ordinary author-metric comparison scope here.",
+  "run_observation": "Static inspection only. No author module was imported, no training was run, and no measured results are present."
+}
