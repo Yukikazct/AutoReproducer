@@ -2427,15 +2427,26 @@
       ],
       "repository_url": "https://github.com/victorchen96/ReNode",
       "repository_revision": "feffff6f2b502e5eb8440c6b30410dc01903e3df",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 1: SGC with ReNode on Cora, weighted and macro F1 over 5 splits and 3 training seeds per split.",
           "evidence": "docs/evidence/renode_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "ordinary_browser_author_completed_comparison_unavailable",
+          "evidence": "docs/evidence/renode_browser_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "archived_actual_output_two_reference_only_comparisons",
+          "evidence": "docs/evidence/renode_browser_20261204.json"
         }
-      ]
+      ],
+      "retirement_reason": "The frozen PDF browser trial completed all 15 author evaluations and missed the required numerical comparison. Its observed output and original paper table informed the parser fix."
     },
     {
       "id": "pc-conv",
