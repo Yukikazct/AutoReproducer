@@ -2,19 +2,20 @@
 import hashlib
 import json
 import re
+from src.stage_recovery import StageEvidenceError
 
 
 READING_TEXT_LIMIT = 120000
 
 
-class PaperReadingError(ValueError):
+class PaperReadingError(StageEvidenceError):
     def __init__(self, message, coverage, batches=None, originals=None, *, text=None):
-        super().__init__(message)
         self.reading_coverage = coverage
-        self.result = {'reading_coverage': coverage, 'reading_batches': batches or [],
-                       'reading_originals': originals or {}}
+        result = {'reading_coverage': coverage, 'reading_batches': batches or [],
+                  'reading_originals': originals or {}}
         if text is not None:
-            self.result['raw_text'] = text
+            result['raw_text'] = text
+        super().__init__(message, result)
 
 
 def check_reading_api_response(response, llm):

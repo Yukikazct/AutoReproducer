@@ -137,7 +137,7 @@ def run_stage(agent, stage, data):
                 session.record_issue(problem, evidence={'stage': stage}, role=agent.name)
                 raise
             if first is None and isinstance(getattr(exc, 'reading_coverage', None), dict):
-                first = {'reading_coverage': deepcopy(exc.reading_coverage)}
+                first = getattr(exc, 'result', None) or {'reading_coverage': deepcopy(exc.reading_coverage)}
             document, evidence = _pdf_evidence(data, first)
             issue = session.record_issue(problem, evidence=evidence, role=agent.name)
             session.remember_fact('original_pdf', {'sha256': document.sha256,

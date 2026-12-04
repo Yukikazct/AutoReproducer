@@ -22,7 +22,6 @@ from src.environment_lifecycle import release_run_environment
 from src.agent_collaboration import collaborative_run, current_collaboration
 from src.intelligent_recovery import investigating_run, current_investigation
 from src.stage_recovery import run_stage, StageEvidenceError
-from src.paper_reading import PaperReadingError
 
 # EnvBuilder 真实构建时使用的镜像名；成功构建后通过 env_config.image_tag
 # 透传给 CodeExecutor，让复现代码在本镜像内运行（含论文依赖）
@@ -305,7 +304,7 @@ class Orchestrator:
                 self.logger.end_plan(state_name)
             except Exception as e:
                 self.logger.end_plan(state_name)
-                if isinstance(e, (StageEvidenceError, PaperReadingError)):
+                if isinstance(e, StageEvidenceError):
                     self._merge_result(state_name, e.result)
                 if state_name == "EXECUTE_CODE":
                     self.data["validation"] = {

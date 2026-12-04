@@ -118,6 +118,18 @@
     "completed_characters": 217629,
     "source_spans_verified": true
   },
+  "offline_persistent_failure": {
+    "entry": "Orchestrator.run -> PaperReaderAgent, original PDF and local scripted length responses",
+    "external_requests": 0,
+    "state": "ERROR",
+    "verified_pdf_bytes": 1033662,
+    "verified_pdf_pages": 56,
+    "verified_pdf_sha256": "cb8181f447697b07162ae7f7f829b626ea7e2446a8ade2620e9b115fbfb5ba3f",
+    "saved_canonical_characters": 217629,
+    "reading_complete": false,
+    "completed_batches": 0,
+    "terminal_action": "incomplete"
+  },
   "page_9": {
     "canonical_text_sha256": "e8f2e9b1ea0965a1d772b99002cd9ddc2292d0f28ba6cc879149f7ed54fe91fe",
     "source_parser": "PyPDF2",

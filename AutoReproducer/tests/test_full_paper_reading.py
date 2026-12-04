@@ -93,6 +93,9 @@ def test_failed_middle_batch_never_synthesizes_or_claims_complete(monkeypatch):
     with pytest.raises(PaperReadingError) as failure:
         PaperReaderAgent(llm, logger=Mock()).run({'pdf_path': 'paper.pdf'})
     coverage = failure.value.reading_coverage
+    assert failure.value.result['pdf_input'] == {'sha256': 'a' * 64, 'pages': 50, 'bytes': 100000,
+                                                 'readable': True, 'extraction': {}}
+    assert coverage['scope'] == 'pdf_extracted_text' and coverage['text_format'] == 'markdown'
     assert coverage['complete'] is False and coverage['completed_batches'] == 1
     assert coverage['read_characters'] < len(text)
     assert len(llm.calls) == 3  # First batch, one failed batch and its one format repair.
@@ -187,6 +190,7 @@ def test_metadata_synthesis_failure_does_not_return_reader_success(monkeypatch):
     with pytest.raises(PaperReadingError, match='结构化汇总未完成') as failure:
         PaperReaderAgent(BatchLLM(final_valid=False), logger=Mock()).run({'pdf_path': 'paper.pdf'})
     assert failure.value.reading_coverage['complete'] is True  # Reading done, synthesis failed.
+    assert failure.value.result['pdf_input']['sha256'] == 'a' * 64
 
 
 def test_verifier_cannot_accept_incomplete_reader_without_making_model_calls():
