@@ -605,6 +605,18 @@ def strict_completed_run(completed_run, monkeypatch):
     return result, replay, plan
 
 
+def test_early_failure_with_only_a_strict_request_preserves_reader_error():
+    result = {'state': 'ERROR', 'data': {'strict_validation': True}, 'error': 'Reading batch was truncated'}
+    assert audit.strict_receipt(result) == {'requested': True}
+    assert audit.terminal_outcome(result) == 'execution_failed'
+    with pytest.raises(AssertionError, match='Reading batch was truncated'):
+        audit.verify_strict_completion(result, 'pdf-digest', 'https://github.com/fixture/author')
+    result.update(state='COMPLETED', error=None)
+    assert audit.terminal_outcome(result) == 'strict_incomplete'
+    with pytest.raises(AssertionError, match='Strict acceptance did not complete'):
+        audit.verify_strict_completion(result, 'pdf-digest', 'https://github.com/fixture/author')
+
+
 @pytest.mark.parametrize('matched', [True, False])
 def test_strict_audit_replays_real_artifact_verifier_and_preserves_numeric_conclusion(strict_completed_run, matched):
     result, replay, plan = strict_completed_run

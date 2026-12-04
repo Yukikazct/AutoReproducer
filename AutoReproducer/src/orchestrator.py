@@ -328,7 +328,8 @@ class Orchestrator:
 
         # 报告生成（合并复现 + 优化）
         if (not pipeline_failed or self.data.get("execution") or self.data.get("source_request")
-                or self.data.get('intelligent_recovery')):
+                or self.data.get('intelligent_recovery')
+                or (self.data.get('validation') or {}).get('status') == 'analysis_failed'):
             self.state = "GENERATE_REPORT"
             self._emit_state(self.state, "ReportGenerator", "running", phase_id="generate_report", attempt=1)
             self.logger.begin_plan("GENERATE_REPORT")
@@ -641,6 +642,15 @@ class Orchestrator:
         """进入 ERROR 状态并记录日志。"""
         self.state = "ERROR"
         self.error = message
+        if (stage in {"READ_PAPER", "FIND_RESOURCES"} and self.data.get("pdf_path")
+                and self.data.get("repository_executed") is False
+                and not self.data.get("execution") and not self.data.get("validation")):
+            self.data["validation"] = {"status": "analysis_failed", "failure_phase": stage,
+                                       "reason": message, "paper_metrics_verified": False,
+                                       "is_reproduced": None}
+            if self.data.get("strict_validation") is True:
+                self.data["strict_validation"] = {"requested": True, "status": "unavailable",
+                                                  "reason": message}
         investigation = current_investigation()
         if investigation:
             # Parsing/discovery failures precede the repository service's run

@@ -227,10 +227,16 @@ def verify_experiment_request(result, requested, strict_validation):
         assert saved == protocol.get('requested_table_evidence'), 'Saved table selection differs from its PDF evidence'
 
 
+def strict_receipt(result):
+    # Before repository planning, older results retained only the request flag.
+    record = (result.get('data') or {}).get('strict_validation')
+    return record if isinstance(record, dict) else {'requested': record if type(record) is bool else None}
+
+
 def terminal_outcome(result):
     """Describe the service's reported outcome; evidence is audited separately."""
     data = result.get('data') or {}
-    strict = data.get('strict_validation') or {}
+    strict = strict_receipt(result)
     validation = data.get('validation') or {}
     if result.get('state') != 'COMPLETED':
         return 'execution_failed'
@@ -399,9 +405,9 @@ def verify_strict_completion(result, pdf_hash, expected_repo):
     from src.strict_validation import verify_strict_execution
 
     data = result.get('data') or {}
-    strict = data.get('strict_validation') or {}
-    assert strict.get('requested') is True, 'The backend did not receive strict_validation=true'
+    strict = strict_receipt(result)
     assert result.get('state') == 'COMPLETED', result.get('error') or terminal_outcome(result)
+    assert strict.get('requested') is True, 'The backend did not receive strict_validation=true'
     assert strict.get('status') == 'verified', (
         'Strict acceptance did not complete: ' + terminal_outcome(result) + ': ' + str(strict.get('reason', '')))
     assert (data.get('source_repair') or {}).get('requested') is False, 'Strict acceptance cannot include source repair'
@@ -511,12 +517,12 @@ def verify_saved_report(result, downloaded):
                     'source_repair', 'reproduction_scope',
                     'report', 'report_length', 'runtime_preparation'):
             assert saved.get('data', {}).get(key) == result['data'].get(key), 'Saved result differs: ' + key
-    if (result['data'].get('strict_validation') or {}).get('requested') is True:
+    if strict_receipt(result).get('requested') is True:
         verify_strict_report(text, result['data']['validation'])
     elif (result['data'].get('validation', {}).get('author_claim_comparison') or {}).get('comparisons'):
         verify_comparison_report(text, result['data']['validation'])
     if ((result['data'].get('validation', {}).get('author_claim_comparison') or {}).get('comparisons')
-            or (result['data'].get('strict_validation') or {}).get('requested') is True):
+            or strict_receipt(result).get('requested') is True):
         verify_report_conclusion(text, result['data'])
     return {'saved_reports_identical': True, 'structured_records_identical': True}
 
@@ -1039,7 +1045,7 @@ def main(args):
                     result = snapshot["result"] or {}
                     save("full_result", result)
                     save("terminal_observation", {"reported_outcome": terminal_outcome(result),
-                        "backend_strict_request": (result.get('data', {}).get('strict_validation') or {}).get('requested'),
+                        "backend_strict_request": strict_receipt(result).get('requested'),
                         "strict_validation_required": strict_requested, "evidence_audited": False})
                     cleanup = cleanup_evidence(result, data_root, deps_root)
                     save("cleanup", cleanup)
@@ -1084,7 +1090,7 @@ def main(args):
                               "cleanup": cleanup, "live_page_completed": True,
                               "claim_comparison_required": args.require_comparison, "report_checks": report_check,
                               "strict_validation_required": strict_requested,
-                              "backend_strict_request": (result['data'].get('strict_validation') or {}).get('requested'),
+                              "backend_strict_request": strict_receipt(result).get('requested'),
                               "audited_outcome": terminal_outcome(result),
                               "installation_checks": installation_checks,
                               "live_page_paper_accepted": strict_requested and validation.get('is_reproduced') is True,

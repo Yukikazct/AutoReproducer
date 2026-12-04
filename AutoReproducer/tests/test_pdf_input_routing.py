@@ -409,7 +409,11 @@ def test_direct_orchestrator_strict_known_pdf_reaches_generic_reader(monkeypatch
     logger.get_stats.return_value = {}
     orchestrator = Orchestrator(llm_client=llm, mock_mode=False, logger=logger,
                                 resource_manager=Mock(data_root=tmp_path))
-    reader = Mock(side_effect=ValueError('generic reader reached'))
+    def fail_in_reader(request):
+        assert request['strict_validation'] is True
+        raise ValueError('generic reader reached')
+
+    reader = Mock(side_effect=fail_in_reader)
     orchestrator.agents['reader'].run = reader
     preset = Mock(side_effect=AssertionError('Explicit strict PDF must not use preset'))
     monkeypatch.setattr(repository, 'RepositoryReproduction', preset)
@@ -417,7 +421,7 @@ def test_direct_orchestrator_strict_known_pdf_reaches_generic_reader(monkeypatch
     assert result['state'] == 'ERROR'
     assert 'generic reader reached' in result['error']
     assert reader.called
-    assert reader.call_args.args[0]['strict_validation'] is True
+    assert result['data']['strict_validation']['requested'] is True
     preset.assert_not_called()
     llm.chat.assert_not_called()
 
