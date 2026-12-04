@@ -65,6 +65,10 @@ def test_binary_upload_preview_displays_later_page_author_link_without_model(mon
     ])
     upload = UploadedFile(UploadedFileRec("repository-preview", "input.pdf", "application/pdf",
                                          paper.read_bytes()), FileURLs())
+    extract = Mock(wraps=current_pdf._extract_pdf_payload)
+    monkeypatch.setattr(current_pdf, "_extract_pdf_payload", extract)
+    markdown = Mock(side_effect=AssertionError("Preview only uses visible title and repository evidence"))
+    monkeypatch.setattr(current_pdf, "convert_pdf_pages", markdown)
 
     def uploaded_file(*args, **kwargs):
         st.session_state[kwargs["key"]] = upload
@@ -86,6 +90,8 @@ def test_binary_upload_preview_displays_later_page_author_link_without_model(mon
     assert any("代码公开声明" in item.value for item in app.markdown)
     assert not app.session_state["running"] and app.session_state["progress_file"] is None
     LLMClient.chat.assert_not_called()
+    extract.assert_called_once_with(paper.read_bytes(), preview=True)
+    markdown.assert_not_called()
 
 
 def test_same_pdf_preview_refreshes_for_new_source_generation_without_restarting(monkeypatch, tmp_path):
@@ -106,22 +112,22 @@ def test_same_pdf_preview_refreshes_for_new_source_generation_without_restarting
         module.PDFInputError = current_pdf.PDFInputError
         module.PDFParserUnavailable = current_pdf.PDFParserUnavailable
         module.owner = {"running": True, "calls": 0}
-        module.Path, module.payload = Path, payload
+        module.payload = payload
         module.document = SimpleNamespace(
             sha256=hashlib.sha256(payload).hexdigest(), page_count=1,
             repository_links=({"url": url, "page": 1, "is_author_code": True,
                                "evidence_type": "author_code_statement",
                                "context": "Our code is available at " + url},))
-        exec("def extract_pdf_input(path):\n"
-             "    assert Path(path).read_bytes() == payload\n"
+        exec("def preview_pdf_input(upload, mock_mode):\n"
+             "    assert upload == payload and not mock_mode\n"
              "    owner['calls'] += 1\n"
-             "    return document\n", vars(module))
-        module.resolve_pdf_request = Mock(return_value={})
+             "    return {'resolution': {}, 'repository_links': list(document.repository_links),\n"
+             "            'pdf_input': {'sha256': document.sha256, 'pages': document.page_count}}\n", vars(module))
         return module
 
     old_parser = generation("preview-old-source-generation", old_url)
     new_parser = generation("preview-new-source-generation", new_url)
-    old_extract = old_parser.extract_pdf_input
+    old_extract = old_parser.preview_pdf_input
     selected = {"module": old_parser}
     monkeypatch.setattr(repository_entrypoint, "load_pdf_input", lambda: selected["module"])
     upload = UploadedFile(UploadedFileRec("source-generation-preview", "generation.pdf",

@@ -72,6 +72,8 @@ def test_visible_canonical_pdf_title_selects_fixed_profile_with_actual_byte_prov
                "use_llm_review": False, "allow_result_summary_review": False,
                "optimization_mode": "off"}
     result = pdf_input.resolve_pdf_request(request)
+    assert pdf_input.preview_pdf_input(path.read_bytes(), False)["resolution"] == result["pdf_resolution"]
+    assert pdf_input.preview_pdf_input(path.read_bytes(), True)["resolution"] == {}
     assert result["experiment_profile"] == profile
     resolution = result["pdf_resolution"]
     assert resolution["source"] == "exact_pdf_header"
@@ -152,6 +154,9 @@ def test_invalid_or_unreadable_pdf_rejected_before_any_llm_or_code(tmp_path, kin
     with pytest.raises(pdf_input.PDFInputError):
         pdf_input.resolve_pdf_request({"pdf_path": str(path), "mock_mode": mock_mode,
                                        "paper_title": TITLE})
+    if path.is_file():
+        with pytest.raises(pdf_input.PDFInputError):
+            pdf_input.preview_pdf_input(path.read_bytes(), mock_mode)
     llm = LLMClient(mock_mode=mock_mode)
     llm.chat = Mock(side_effect=AssertionError("Unreadable PDF must not reach a model"))
     reader = PaperReaderAgent(llm, logger=Mock())

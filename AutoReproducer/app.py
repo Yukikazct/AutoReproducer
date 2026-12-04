@@ -258,26 +258,12 @@ def _preview_pdf_input(payload: bytes, mock_mode: bool):
 def _cached_preview_pdf_input(payload: bytes, mock_mode: bool, source_fingerprint: str, _pdf_module):
     """Inspect bytes once per source generation without hashing module objects."""
     pdf_module = _pdf_module
-    temporary = ""
     try:
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as handle:
-            handle.write(payload)
-            temporary = handle.name
-        document = pdf_module.extract_pdf_input(temporary)
-        request = pdf_module.resolve_pdf_request({"pdf_path": temporary, "mock_mode": mock_mode})
-        return {"resolution": request.get("pdf_resolution", {}),
-                "repository_links": list(document.repository_links),
-                "pdf_input": {"sha256": document.sha256, "pages": document.page_count}}
+        return pdf_module.preview_pdf_input(payload, mock_mode)
     except pdf_module.PDFParserUnavailable:
         return {"parser_pending": True}
     except pdf_module.PDFInputError as exc:
         return {"error": str(exc)}
-    finally:
-        if temporary:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
 
 
 def render_paper_input():
