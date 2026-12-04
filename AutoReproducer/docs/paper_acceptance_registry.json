@@ -2409,6 +2409,11 @@
           "date": "2026-12-04",
           "outcome": "strict_browser_repository_not_found",
           "evidence": "docs/evidence/sgnn_ls_browser_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "browser_repository_discovered_ten_training_splits_terminal_aggregation_failed",
+          "evidence": "docs/evidence/sgnn_ls_browser_regression_20261204.json"
         }
       ],
       "retirement_reason": "The real strict browser run completed paper reading and failed to discover the author repository before training."

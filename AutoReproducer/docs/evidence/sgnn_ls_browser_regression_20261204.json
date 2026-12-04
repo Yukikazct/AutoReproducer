@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "sgnn-ls",
+  "trial": "real browser regression after repository discovery repair",
+  "product_commit": "7ddfee6ef902f471d26066e54e6b1ec40ce9dbbd",
+  "product_sha256": "4ccc7e95095515d63c70c3d33fa0244734c5736765db444ed68a387aa8148f7d",
+  "pdf_sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+  "experiment_request": {
+    "method": "GPR-LS",
+    "dataset": "Cora"
+  },
+  "progress_file": "progress_1796369043721.jsonl",
+  "repository": {
+    "url": "https://github.com/Reynard1ng/SGNN-LS-release",
+    "resolved_sha": "b5213c21117444d36bf600b0e6d5ddca9dc52126"
+  },
+  "strict_validation": {
+    "status": "unavailable",
+    "reason": "No validated author experiment plan: PlanEvidenceError: Proposed parameter differs from actual author CLI/default: runs; proposed=10, actual=5. Preserve the frozen protocol argv; runtime device selection is not an author CLI value.",
+    "failure_kind": "invalid_evidence"
+  },
+  "execution": {
+    "author_command": "python training.py --dataset Cora --net LSGPR   --device 0 --lr 0.05 --prop_lr 0.05 --weight_decay 0.0005 --prop_wd 0.0005 --dropout 0.8 --alpha 0.9 --hidden 64 --K 10 --ec 3",
+    "step": "train_gpr_ls_cora",
+    "exit_code": 1,
+    "per_run_printed_test_accuracy_fraction": [
+      0.8867,
+      0.8867,
+      0.8703,
+      0.8555,
+      0.8851,
+      0.8998,
+      0.9031,
+      0.8982,
+      0.8654,
+      0.9113
+    ],
+    "stdout_sha256": "96b010b491a13bd7b1b7229dd0719de06fa96f6b1f08a3612176f4602c78106e",
+    "stderr_sha256": "e2a49004f7528bccddee053585ab27f1ba98b0d6cea3ad70e74a2ed4aa1bfab5",
+    "terminal_failure": "training.py:238, np.asarray(results)[:,0], ValueError: setting an array element with a sequence."
+  },
+  "validation": {
+    "status": "execution_failed",
+    "result_level": "failed",
+    "failure_phase": "execute_repository",
+    "is_reproduced": null
+  },
+  "history": {
+    "browser_reconnected": true,
+    "additional_runs_created": 0,
+    "persisted_markdown_matched": true,
+    "zip_markdown_bytes_matched": true,
+    "exported_state_and_validation_matched": true,
+    "zip_manifest_members_verified": 6,
+    "markdown_sha256": "02cea3950407504c6eaf6bcbee6bc118585cf8bb5250a12bf2d0fd1a0162f990",
+    "zip_sha256": "db55aec69cf6768bd67e5e42cbc7456c9301cc62bbc37b59c4f8930e6d62c8c5"
+  },
+  "cleanup": {
+    "status": "released",
+    "remaining": [],
+    "all_verifier_checks_passed": true
+  }
+}
