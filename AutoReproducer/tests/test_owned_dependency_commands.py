@@ -22,19 +22,37 @@ def executor(tmp_path):
     return instance
 
 
+def wait_for_fixture_before_timeout(monkeypatch, ready_file):
+    # The short deadline covers an active installer. Give slow interpreters
+    # time to produce their output and start any descendant before the first
+    # deadline poll; process ownership, the deadline and cleanup are real.
+    resume = runtime.ProcessJob.resume
+
+    def resume_until_ready(job, process):
+        resume(job, process)
+        startup_deadline = time.monotonic() + 30
+        while not ready_file.exists():
+            assert process.poll() is None and time.monotonic() < startup_deadline, 'Installer fixture did not start'
+            time.sleep(.02)
+
+    monkeypatch.setattr(runtime.ProcessJob, 'resume', resume_until_ready)
+
+
 @pytest.mark.parametrize("boundary", ["installer", "health_probe"])
 def test_dependency_timeout_stops_descendant_before_retry_and_keeps_logs(monkeypatch, tmp_path, boundary):
     started_file = tmp_path / "descendant_started.txt"
     sentinel = tmp_path / "surviving_installer.txt"
     descendant = ("import time;from pathlib import Path;"
                   f"Path({str(started_file)!r}).write_text('started');"
-                  f"time.sleep(1.6);Path({str(sentinel)!r}).write_text('orphan')")
+                  f"target=Path({str(sentinel)!r});deadline=time.monotonic()+30\n"
+                  "while not target.exists() and time.monotonic()<deadline: time.sleep(.02)\n"
+                  "if target.exists(): target.write_text('orphan')")
     program = ("import subprocess,sys,time;"
-               f"subprocess.Popen([sys.executable,'-I','-c',{descendant!r}]);"
                "print('partial target copy',flush=True);"
-               "print('native wheel extraction',file=sys.stderr,flush=True);time.sleep(10)")
+               "print('native wheel extraction',file=sys.stderr,flush=True);"
+               f"subprocess.Popen([sys.executable,'-I','-c',{descendant!r}]);time.sleep(60)")
     instance = executor(tmp_path)
-    began = time.monotonic()
+    wait_for_fixture_before_timeout(monkeypatch, started_file)
     if boundary == "installer":
         command = [sys.executable, "-I", "-c", program]
         with pytest.raises(subprocess.TimeoutExpired) as captured:
@@ -54,8 +72,8 @@ def test_dependency_timeout_stops_descendant_before_retry_and_keeps_logs(monkeyp
         assert "partial target copy" in diagnostic and "native wheel extraction" in diagnostic
         record, = instance.env_config["dependency_health_attempts"]
         assert record["timed_out"] and not record["success"]
-    assert time.monotonic() - began < 4, "timeout did not finish promptly"
     assert started_file.exists(), "the descendant must have started before its owner timed out"
+    assert time.time() - started_file.stat().st_mtime < 4, "timeout did not finish promptly after startup"
     # Simulate a retry immediately reusing the same destination. A redirector
     # that survived subprocess.run's kill used to write into this new target.
     sentinel.write_text("retry target", encoding="utf-8")
@@ -81,9 +99,12 @@ def test_owned_dependency_cancellation_propagates(monkeypatch, tmp_path):
         instance._run_dependency_command(["python", "-m", "pip"], timeout=300, env={})
 
 
-def test_owned_timeout_output_retains_only_bounded_stream_tails():
-    program = ("import sys,time;print('x'*10000+'STDOUT_TAIL',flush=True);"
-               "print('y'*10000+'STDERR_TAIL',file=sys.stderr,flush=True);time.sleep(10)")
+def test_owned_timeout_output_retains_only_bounded_stream_tails(monkeypatch, tmp_path):
+    ready = tmp_path / 'output-flushed'
+    wait_for_fixture_before_timeout(monkeypatch, ready)
+    program = ("import sys,time;from pathlib import Path;print('x'*10000+'STDOUT_TAIL',flush=True);"
+               "print('y'*10000+'STDERR_TAIL',file=sys.stderr,flush=True);"
+               f"Path({str(ready)!r}).touch();time.sleep(60)")
     with pytest.raises(runtime.RuntimePreparationTimeout) as captured:
         runtime.run_owned_process([sys.executable, "-I", "-c", program], timeout_s=.6,
                                   max_output_bytes=128)
@@ -170,10 +191,13 @@ def test_real_pip_timeout_reaps_descendants_before_scratch_cleanup(monkeypatch, 
     scratch_file = tmp_path / 'scratch-path.txt'
     started_file = tmp_path / 'child-started.txt'
     survivor = tmp_path / 'surviving-child.txt'
+    release_file = tmp_path / 'retry-started.txt'
     child = (
-        'import os,time;from pathlib import Path;'
+        'import os,sys,time;from pathlib import Path;'
         f'Path({str(started_file)!r}).write_text("started");'
-        'time.sleep(1.6);'
+        f'retry=Path({str(release_file)!r});deadline=time.monotonic()+30\n'
+        'while not retry.exists() and time.monotonic()<deadline: time.sleep(.02)\n'
+        'if not retry.exists(): sys.exit(0)\n'
         'work=Path(os.environ["TMPDIR"]);work.mkdir(parents=True,exist_ok=True);'
         '(work/"late-copy").write_text("orphan");'
         f'Path({str(survivor)!r}).write_text("orphan")')
@@ -182,8 +206,9 @@ def test_real_pip_timeout_reaps_descendants_before_scratch_cleanup(monkeypatch, 
         'work=Path(os.environ["TMPDIR"]);'
         f'Path({str(scratch_file)!r}).write_text(str(work));'
         '(work/"unpacked-wheel").write_bytes(b"x"*3000);'
-        f'subprocess.Popen([sys.executable,"-I","-c",{child!r}]);'
-        'print("unpacking",flush=True);time.sleep(10)')
+        'print("unpacking",flush=True);'
+        f'subprocess.Popen([sys.executable,"-I","-c",{child!r}]);time.sleep(60)')
+    wait_for_fixture_before_timeout(monkeypatch, started_file)
     real_owned = runtime.run_owned_process
     monkeypatch.setattr(runtime, 'run_owned_process', lambda argv, **kwargs:
                         real_owned([sys.executable, '-I', '-c', program], **kwargs))
@@ -196,5 +221,6 @@ def test_real_pip_timeout_reaps_descendants_before_scratch_cleanup(monkeypatch, 
     assert not scratch.exists()
     receipt, = instance.env_config['dependency_temporary_files']
     assert receipt['status'] == 'removed' and receipt['freed_bytes'] >= 3000
+    release_file.touch()
     time.sleep(1.9)
     assert not scratch.exists() and not survivor.exists()
