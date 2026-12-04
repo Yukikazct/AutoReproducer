@@ -426,6 +426,34 @@ def test_ordinary_comparison_keeps_the_requested_table_selection(sources, target
     assert rows[0]['reference']['requested_table_evidence']['table'] == '1'
 
 
+def test_numbered_table_resolves_only_the_paper_dataset_label(sources):
+    fixture, packet, records, payload = sources
+    caption = 'Table 3: Mean test accuracy (%) over 2 datasets.'
+    header = 'Method Other. Sign. Avg. Rank'
+    row = 'Linear 89±2 (0) 95±3 (0, 3-4) 1.0'
+    page = next(p for p in packet['pdf']['pages'] if p['page'] == 3)
+    page['text'] = '\n'.join([caption, header, 'Baseline 76±2 (0) 84±3 (0) 2.0', row,
+        'We evaluate using 2 datasets: OtherGrid and SignGrid. We report the mean in Table 3. '
+        'The values in the parentheses denote neighborhood layers.'])
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')['quote'] = page['text']
+    packet['experiment_request'] = {'table': '3', 'method': 'Linear', 'dataset': 'SignGrid'}
+    proposal = payload['comparisons'][0]
+    proposal['actual_context'].update(method='Linear')
+    proposal['reference'].update(method='Linear', dataset='Sign.', value=95, std=3, value_quote=row,
+                                 column_quote=header, column_labels=['Sign.'], metric_quote=caption)
+    checked, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    result, = checked
+    reference = result['reference']
+    assert result['status'] == 'reference_only' and result['within_tolerance'] is None
+    assert result['difference'] == pytest.approx(5.0)
+    assert reference['dataset'] == 'SignGrid' and reference['requested_table_evidence']['table'] == '3'
+    assert reference['column_evidence']['dataset_definition']['label'] == 'Sign.'
+    proposal['actual_context']['dataset'] = 'OtherGrid'
+    with pytest.raises(ValueError, match='Actual experiment'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
 @pytest.mark.parametrize('separator', ['±', '+/-', '\x06'])
 def test_reference_deviation_cannot_come_from_another_dataset_column(sources, separator):
     import hashlib
