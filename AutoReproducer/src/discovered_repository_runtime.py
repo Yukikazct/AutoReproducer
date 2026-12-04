@@ -234,7 +234,7 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             if not selected_steps or not selected_citations:
                 raise ValueError('Derived test counts need the validated author command and original citations')
             train = next(step for step in selected_steps if step['kind'] == 'train')
-            mode = _effective_author_parameters(packet, train).get('split', {}).get('value')
+            mode = _effective_author_parameters(packet, train, workspace).get('split', {}).get('value')
             citations = {item['id']: item for item in selected_citations}
             refs = [citations[key] for key in capture['citations']]
             original = {key: value for key, value in samples.items() if key not in {'train_fraction', 'validation_fraction'}}

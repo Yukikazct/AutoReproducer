@@ -165,7 +165,12 @@ def validate_experiment_protocol(payload, packet, workspace):
     steps = _steps([{'id':'author_train','kind':'train','argv':implementation.get('argv'),
              'cwd':implementation.get('cwd'),'timeout_s':7200,'citations':implementation['citations']}],
            citations, packet, workspace)
-    actual_parameters = _effective_author_parameters(packet, steps[0])
+    actual_parameters = _effective_author_parameters(packet, steps[0], workspace)
+    for name, declaration in actual_parameters.items():
+        bound = declaration.get('tensor_shape_binding') or {}
+        if bound.get('partition') and count != declaration['value']:
+            raise PlanEvidenceError(f"Paper repetition count {count} conflicts with the selected author's "
+                f"{name}={declaration['value']} from {bound['path']} ({bound['sha256']}).")
     for parameter in training['parameters']:
         actual = actual_parameters.get(parameter['name'])
         if actual is None or actual['value'] != parameter['value']:
