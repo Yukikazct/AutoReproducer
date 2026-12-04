@@ -134,15 +134,19 @@ def is_trusted_repo_candidate(query: str, candidate: RepoCandidate) -> bool:
         # An observed exact-title README result can be relevant even when its
         # abbreviated repository name and absent description contain no title
         # tokens. This establishes a search candidate, never author identity.
-        expected = build_github_readme_query(query)
+        expected = candidate.search_query
+        if not expected or expected not in (build_github_readme_query(query),
+                                            build_github_readme_query(query, keep_report_suffix=True)):
+            return False
         try:
             parsed = urllib.parse.urlsplit(candidate.evidence_url)
             parameters = urllib.parse.parse_qs(parsed.query)
         except (TypeError, ValueError):
             return False
-        return bool(expected and candidate.search_query == expected
-            and parsed.scheme == 'https' and parsed.netloc == 'api.github.com'
-            and parsed.path == '/search/repositories'
+        api_search = parsed.netloc == 'api.github.com' and parsed.path == '/search/repositories'
+        web_search = (parsed.netloc == 'github.com' and parsed.path == '/search'
+                      and parameters == {'q': [expected], 'type': ['repositories']})
+        return bool(parsed.scheme == 'https' and (api_search or web_search)
             and parameters.get('q') == [expected]
             and not {'sort', 'order'} & parameters.keys()
             and type(candidate.search_rank) is int and 1 <= candidate.search_rank <= 100
@@ -284,8 +288,11 @@ def build_github_fallback_queries(title: str) -> List[str]:
     return queries[:4]
 
 
-def build_github_readme_query(title: str) -> str:
-    """Quote a complete multiword title as one literal README search phrase."""
+def build_github_readme_query(title: str, *, keep_report_suffix: bool = False) -> str:
+    """Quote the paper title, preserving subtitles that describe the research."""
+    title = clean_paper_title(title)
+    if not keep_report_suffix:
+        title = re.sub(r'\s*[:：]\s*technical report$', '', title, flags=re.IGNORECASE)
     title = normalize_search_query(title)
     if not title or len(title.split()) < 2 or ARXIV_ID_RE.fullmatch(title):
         return ''
@@ -346,6 +353,28 @@ def _search_pwc(query: str, limit: int = 5,
     return candidates, ""
 
 
+def _readme_candidates(ranked_items, query, evidence_url):
+    candidates, seen = [], set()
+    for rank, repo in ranked_items:
+        if not isinstance(repo, dict) or repo.get('private') is True:
+            continue
+        full_name = repo.get('full_name')
+        if (not isinstance(full_name, str)
+                or not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}', full_name)
+                or any(part in {'.', '..'} for part in full_name.split('/'))
+                or full_name.casefold() in seen):
+            continue
+        seen.add(full_name.casefold())
+        stars = repo.get('stargazers_count')
+        candidates.append(RepoCandidate(
+            title=full_name.split('/')[1], repo_name=full_name,
+            description=repo.get('description') if isinstance(repo.get('description'), str) else '',
+            repo_urls=['https://github.com/' + full_name], source='github_search_readme',
+            stars=stars if type(stars) is int and stars >= 0 else 0,
+            score_hint=1000 - rank, evidence_url=evidence_url, search_query=query, search_rank=rank))
+    return candidates
+
+
 def _search_github(query: str, limit: int = 5,
                    timeout: float = 8.0) -> tuple:
     """GitHub 搜索 API，返回 (候选, 错误)。"""
@@ -362,29 +391,10 @@ def _search_github(query: str, limit: int = 5,
             {'q': exact_query, 'per_page': limit})
         exact_data, exact_error = _http_json(exact_url, timeout, headers)
         items = exact_data.get('items') if isinstance(exact_data, dict) else None
-        exact_candidates = []
         if not exact_error and isinstance(items, list):
-            seen = set()
-            for rank, repo in enumerate(items[:limit], 1):
-                if not isinstance(repo, dict) or repo.get('private') is True:
-                    continue
-                full_name = repo.get('full_name')
-                if (not isinstance(full_name, str)
-                        or not re.fullmatch(r'[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}', full_name)
-                        or any(part in {'.', '..'} for part in full_name.split('/'))
-                        or full_name.casefold() in seen):
-                    continue
-                seen.add(full_name.casefold())
-                stars = repo.get('stargazers_count')
-                exact_candidates.append(RepoCandidate(
-                    title=full_name.split('/')[1], repo_name=full_name,
-                    description=repo.get('description') if isinstance(repo.get('description'), str) else '',
-                    repo_urls=['https://github.com/' + full_name], source='github_search_readme',
-                    stars=stars if type(stars) is int and stars >= 0 else 0,
-                    score_hint=1000 - rank, evidence_url=exact_url,
-                    search_query=exact_query, search_rank=rank))
-        if exact_candidates:
-            return exact_candidates, ''
+            exact_candidates = _readme_candidates(enumerate(items[:limit], 1), exact_query, exact_url)
+            if exact_candidates:
+                return exact_candidates, ''
         if exact_error:
             errors.append('Exact-title README search: ' + exact_error)
     data, err = _http_json(
@@ -431,7 +441,8 @@ def _search_github_web(query, limit=5, timeout=8.0):
     """Recover from API limits using observed public results, never guessed URLs."""
     from src.agents.github_web_search import search_repository_page
     prefix = re.split(r'[:：]', clean_paper_title(query), maxsplit=1)[0].strip()
-    queries = [query]
+    exact_query = build_github_readme_query(query)
+    queries = [exact_query, query] if exact_query else [query]
     if prefix != query and 2 <= len(prefix) <= 80:
         queries.append(prefix)
     errors = []
@@ -439,6 +450,11 @@ def _search_github_web(query, limit=5, timeout=8.0):
         repos, evidence_url, error = search_repository_page(current, limit=limit, timeout=timeout)
         if error:
             errors.append(error)
+        if current == exact_query:
+            exact_candidates = _readme_candidates(((repo['search_rank'], repo) for repo in repos), current, evidence_url)
+            if exact_candidates:
+                return exact_candidates, ' | '.join(errors)
+            continue
         candidates = []
         for repo in repos:
             full_name = repo['full_name']
