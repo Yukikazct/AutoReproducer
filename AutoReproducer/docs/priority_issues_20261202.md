@@ -2,6 +2,14 @@
 
 本次按公开 issue 的标题及维护者评论确定范围。#74 的优先级来自维护者的 P0 评论。#27、#30、#41、#78 为 P1，#34 为 P2。
 
+## 12 月 4 日网页验收与推送
+
+#27 的普通网页从此前未运行的 AKGNN PDF 定位到作者仓库，并执行原命令 `python train_cora.py`。在 Cora 上训练一次、更新 267 步后，作者打印测试准确率 84.8%。网页自动配对论文第 6 页表 1 的 84.4% ± 0.3 个百分点，差值为 +0.4 个百分点。表格列头的自动核验仍为 `unknown`，比较等级为 `reference_only`。历史页面保留同一比较，下载的 Markdown、ZIP 中的 6 个成员及环境释放均已核对。[AKGNN 网页验收](evidence/akgnn_browser_20261204.json)
+
+ReNode 的原始作者运行完成 15 次训练。修复双行 F1 汇总解析后，归档回放将加权 F1 78.0% 与论文的 77.0%、宏 F1 76.4% 与论文的 76.0% 分别配对。CSNA 的网页回归完成 10 个划分、830 次更新，原始结果文件哈希保持一致；作者命令没有打印可比较的汇总值。[ReNode 对照](evidence/renode_browser_20261204.json) · [CSNA 网页回归](evidence/csna_browser_20261204.json)
+
+GPR-LS 的网页回归找到了固定作者仓库，完成十个划分的训练后在 NumPy 汇总处退出。修复后回放原有输出及作者汇总代码，得到测试均值 88.6207%。严格规划器现在从固定掩码确认实际训练 10 次，拒绝将每列 542 个验证节点当作 609 个测试节点。PC-Conv 首次网页任务因数据下载连接重置而在训练前退出。其 README 参数行与唯一训练入口的绑定已在冻结源码上通过回归。#30、#41 的新 PDF 严格网页验收仍待完成，须验证模型重载和测试指标独立复算。[GPR-LS 网页任务](evidence/sgnn_ls_browser_regression_20261204.json) · [次数与样本核对](evidence/sgnn_ls_run_bound_replay_20261204.json) · [作者汇总回放](evidence/sgnn_ls_ragged_summary_20261204.json) · [PC-Conv 网页任务](evidence/pc_conv_browser_20261204.json)
+
 ## 12 月 4 日 AdaSpec GPU 重放
 
 从历史网页任务取出固定的 Cornell 作者命令，在 RTX 4060 Laptop GPU 和 PyTorch 2.5.1+cu121 上重放。重放前后核对了 42 个原始文件。首次启动在 `small/training.py:35` 的反向传播重现了 cuBLAS 确定性错误。程序为报错步骤设置 `CUBLAS_WORKSPACE_CONFIG=:4096:8` 后重跑相同命令，原生十次实验全部结束，共观察到 2,028 次优化器更新。作者打印的测试准确率均值为 24.8555%，bootstrap 95% 置信区间半宽为 7.9249 个百分点。结果等级为 `author_code_completed`。此次使用历史实验计划，尚未验证 AdaSpec 的新 PDF 严格规划及独立模型重载。[原命令、源码摘要和日志哈希](evidence/adaspec_cuda_author_replay_20261204.json)
