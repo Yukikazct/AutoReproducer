@@ -2391,15 +2391,21 @@
       ],
       "repository_url": "https://github.com/Reynard1ng/SGNN-LS-release",
       "repository_revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 1 GPR-LS on Cora. Ten original fixed splits and validation-selected epoch per split.",
           "evidence": "docs/evidence/sgnn_ls_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_browser_repository_not_found",
+          "evidence": "docs/evidence/sgnn_ls_browser_20261204.json"
         }
-      ]
+      ],
+      "retirement_reason": "The real strict browser run completed paper reading and failed to discover the author repository before training."
     }
   ]
 }
