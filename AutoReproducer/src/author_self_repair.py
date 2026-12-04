@@ -2,6 +2,7 @@
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 
@@ -9,6 +10,15 @@ from src.agents.code_executor import _safe_install_diagnostic
 from src.author_dependencies import declared_requirements
 from src.method_adapters import write_json
 from src.safety.paths import workspace_path
+
+
+_CUBLAS_ERROR = (
+    'RuntimeError: Deterministic behavior was enabled with either `torch.use_deterministic_algorithms(True)` '
+    'or `at::Context::setDeterministicAlgorithms(true)`, but this operation is not deterministic because '
+    'it uses CuBLAS and you have CUDA >= 10.2. To enable deterministic behavior in this case, you must '
+    'set an environment variable before running your PyTorch application: '
+    'CUBLAS_WORKSPACE_CONFIG=:4096:8 or CUBLAS_WORKSPACE_CONFIG=:16:8.'
+)
 
 
 def failure_diagnostic(result):
@@ -84,6 +94,46 @@ def traceback_sources(diagnostic, workspace, inventory):
         except (OSError, ValueError):
             continue
     return list(dict.fromkeys(found))
+
+
+def cublas_workspace_repair(result, workspace, plan, steps, packet):
+    """Bind PyTorch's terminal CUDA workspace requirement to the failed author step."""
+    final = result.get('final') or {}
+    key = 'CUBLAS_WORKSPACE_CONFIG'
+    if (plan.get('capture', {}).get('device') != 'cuda' or final.get('kind') != 'train'
+            or final.get('executed') is not True or final.get('exit_code') in (None, 0)
+            or key in os.environ):
+        return None
+    selected = steps.get('steps', []) if isinstance(steps, dict) else steps
+    step = next((item for item in selected if item.get('id') == final.get('id')), None)
+    if not step or key in step.get('env', {}) or key in plan.get('author_environment', {}):
+        return None
+    author = next((item for item in plan.get('steps', [])
+                   if item['id'] == step['id'] and item['kind'] == 'train'), {})
+    entry = (author.get('entrypoint') or {}).get('source_path')
+    # The abbreviated display diagnostic can lose the author frame when an
+    # observer reports a long terminal traceback on stdout.
+    diagnostic = '\n'.join(str(final.get(stream) or '') for stream in ('stdout', 'stderr')).replace('\r\n', '\n')
+    traces = list(re.finditer(r'(?m)^Traceback \(most recent call last\):$', diagnostic))
+    if not entry or not traces:
+        return None
+    trace = diagnostic[traces[-1].end():].strip()
+    message = trace.splitlines()[-1] if trace else ''
+    if message.partition(' For more information, go to ')[0] != _CUBLAS_ERROR:
+        return None
+    inventory = packet.get('file_inventory') or {}
+    frames = [line for path, line in traceback_sources(trace, workspace, inventory) if path == entry]
+    if not frames:
+        return None
+    try:
+        source = workspace_path(workspace, entry, 'failed CUDA author entrypoint', must_exist=True)
+        sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    except (OSError, ValueError):
+        return None
+    if sha256 != inventory[entry].get('sha256'):
+        return None
+    return {'step': step['id'], 'variable': key, 'value': ':4096:8',
+            'source_path': entry, 'source_sha256': sha256, 'traceback_line': frames[-1]}
 
 
 def repair_local_import(result, workspace, packet, requirements=None):

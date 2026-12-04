@@ -1469,6 +1469,15 @@ def validate_plan(payload, packet, workspace):
     capture_context = ({'selected_steps': accepted['steps'], 'selected_citations': list(citations.values())}
                        if isinstance(capture.get('expected_test_samples'), dict) else {})
     accepted["capture"] = _validate_capture(capture, packet, workspace, **capture_context)
+    if accepted['capture'].get('device') == 'cuda':
+        from src.author_environment import author_environment
+        # Environment discovery may load additional readme-linked shell files.
+        # Preserve the original, already-reviewed source packet on replay.
+        inputs = {'repository': {'files': dict(packet['repository']['files'])},
+                  'file_inventory': packet['file_inventory']}
+        declarations, _ = author_environment(inputs, workspace)
+        if 'CUBLAS_WORKSPACE_CONFIG' in declarations:
+            accepted['author_environment'] = {'CUBLAS_WORKSPACE_CONFIG': declarations['CUBLAS_WORKSPACE_CONFIG']}
     if packet.get('experiment_protocol'):
         from src.agents.experiment_protocol import bind_plan_to_protocol
         bind_plan_to_protocol(accepted, packet['experiment_protocol'])

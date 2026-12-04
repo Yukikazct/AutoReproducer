@@ -10,7 +10,8 @@ from src.discovered_repository_plan import _load_execution_source
 def author_environment(packet, workspace):
     workspace = Path(workspace).resolve()
     files = packet['repository']['files']
-    needed = {'PYTHONPATH'}
+    # CUDA reads this declaration natively, even if Python never calls getenv.
+    needed = {'PYTHONPATH', 'CUBLAS_WORKSPACE_CONFIG'}
     for source in list(files.values()):
         needed.update(re.findall(r'(?:os\.)?environ\s*\[\s*[\'"]([A-Za-z_]\w*)[\'"]', source['text']))
         needed.update(re.findall(r'(?:os\.)?(?:getenv|environ\.get)\s*\(\s*[\'"]([A-Za-z_]\w*)[\'"]', source['text']))

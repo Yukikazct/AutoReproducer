@@ -341,6 +341,8 @@ def materialize_capture(workspace, plan, spec_hash, *, snapshot=None):
         # an estimated planner budget. Independent inference has its own limit.
         step['timeout_s'] = None
         step["env"] = {"PYTHONUNBUFFERED": "1"}
+        if 'CUBLAS_WORKSPACE_CONFIG' in plan.get('author_environment', {}):
+            step['env']['CUBLAS_WORKSPACE_CONFIG'] = plan['author_environment']['CUBLAS_WORKSPACE_CONFIG']['value']
         if any(pin.startswith('dgl==') for pin in plan['requirements']['compatibility']):
             step['env']['DGLBACKEND'] = 'pytorch'
         if plan["capture"].get("device", "cpu") == "cpu":
