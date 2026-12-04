@@ -1,0 +1,357 @@
+{
+  "date": "2026-12-04",
+  "issue": 78,
+  "stage": "generic_pdf_cuda_resource_probe",
+  "entry_point": {
+    "service": "DiscoveredRepositoryReproduction.run",
+    "invocation": "Direct local PDF and pinned repository supplied to the normal discovered-repository service. The selected source archive was pre-cached. Online installation prepared dependencies in an empty isolated root.",
+    "profile_id": null,
+    "browser_used": false,
+    "llm_calls": 0
+  },
+  "paper": {
+    "title": "Adaptive Kernel Graph Neural Network",
+    "url": "https://arxiv.org/pdf/2112.04575",
+    "sha256": "1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2",
+    "bytes": 1459991,
+    "pages": 8
+  },
+  "repository": {
+    "url": "https://github.com/jumxglhf/AKGNN",
+    "revision": "5082d24672d3e0627efe368834929b08f0060e0d",
+    "archive_sha256": "55fb8cccc334e3a239ad615edabd05dc263b3fd6be6258da506fa3ff93a57db7",
+    "acquisition": "cached"
+  },
+  "experiment": {
+    "dataset": "Cora",
+    "frozen_spec_sha256": "f4b0e98c2782fad64b521f5f64b95ae1d28e647519fe10209c7bf55deda7fb74",
+    "step": {
+      "id": "train",
+      "kind": "train",
+      "cwd": ".",
+      "argv": [
+        "python",
+        "train_cora.py"
+      ]
+    },
+    "command_source": {
+      "path": "README.md",
+      "quote": "```python train_cora.py ```",
+      "sha256": "aee59abf874d362666a0c3c69fc4bf7cbab2078cd1bdf5197ff976a9eb4fee00",
+      "template_bindings": {}
+    },
+    "loader_source": "train_cora.py:54 calls load_data('cora', args.seed, 20). utils.py:21-31 loads seven pickles and the test index. train_cora.py:85 calls optimizer.step()."
+  },
+  "input_verification": {
+    "all_snapshot_files_matching_baseline_and_probe": 35,
+    "previous_static_evidence_file": "akgnn_static_20261204.json",
+    "previous_static_evidence_sha256": "12eb8e0e24d5fe8f7862f2678ab5ab012d7d4e6ad3f6564a4aaf47a565f92fb1",
+    "author_code_and_cora_sha256": {
+      "README.md": "aee59abf874d362666a0c3c69fc4bf7cbab2078cd1bdf5197ff976a9eb4fee00",
+      "train_cora.py": "d720e5c379c7da3436cf31060b114e8cada7eed111d820a5085242c1b1601fdf",
+      "utils.py": "6898ed4ce8e63502ea8c72726332b3e1b4dbb6814de50fc061129ffe190ea381",
+      "utils_pygcn.py": "4ae63f81e3c37537920054c2629bdc5408016a4cd6a848326b5d8fdbf5f7dd1e",
+      "models.py": "8d9781f00b87d7184bb5d24379733a9171a9fb219156d81c8117312479d1e0b3",
+      "layers_custom.py": "8732233e827364e4737fdce34a5fb97ff94893cb0e15121bf6998646601aec36",
+      "data/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+      "data/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+      "data/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+      "data/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+      "data/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+      "data/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+      "data/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+      "data/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875"
+    },
+    "service_dataset_provenance": {
+      "kind": "author_managed_unverified",
+      "verified": false
+    },
+    "runtime_data_evidence": "The probe's stderr shows the original graph loader using the adjacency matrix and sparse tensor conversions at utils.py lines 46 and 95. All eight Cora inputs match the static pinned Git blobs. The service did not record per-file read receipts."
+  },
+  "request": {
+    "mode": "assess",
+    "probe": true,
+    "vram_mib": 4096,
+    "budget_seconds": 120
+  },
+  "runs": {
+    "initial_worktree": {
+      "source_build": {
+        "base_commit": "0262a66383ebb881a7838add6800ea84455975bc",
+        "source_state": "In-progress worktree. Source hashes were sampled during environment preparation. Concurrent edits prevent attributing all imported modules to one release snapshot.",
+        "source_sha256_at_sample": {
+          "src/discovered_repository_reproduction.py": "03b145a21883aecc91fd689b91ab652891e1f04be7b383be58c1ce47c5c2f584",
+          "src/repository_resource_probe.py": "2db65979104e221d57f873810c4137e6ac38cde986e8e7395e91de8ae847b114",
+          "src/resource_assessment.py": "d965bcee20b7bb364a1f7698fee1ca4fd923e748edf4938340e73053913939ad",
+          "src/experiments/probe_author_updates.py": "0b5bafd8e3e0072f1c549e1cde36fec87504dfa15ed4de6354c572f1f4eb4098",
+          "src/experiments/method_telemetry.py": "772bd1dcf037169077f36d4bd5b40b6f25ae8d02b709516ed4d06b3166a4af43",
+          "src/assessment_report.py": "c710138182433c0f1cce61d6e8af4cbbef02a2b33bc6bbdd6504a067d36f6cfd"
+        },
+        "executed_probe_copy_sha256": {
+          "method_telemetry.py": "772bd1dcf037169077f36d4bd5b40b6f25ae8d02b709516ed4d06b3166a4af43",
+          "probe_author_updates.py": "0b5bafd8e3e0072f1c549e1cde36fec87504dfa15ed4de6354c572f1f4eb4098"
+        },
+        "files_observed_changed_after_initial_sample": [
+          "src/discovered_repository_reproduction.py",
+          "src/repository_resource_probe.py",
+          "src/resource_assessment.py",
+          "src/assessment_report.py"
+        ]
+      },
+      "environment": {
+        "runtime": "cpython-312-win32-AMD64",
+        "python": "3.12.10",
+        "platform": "Windows-11-10.0.22631-SP0",
+        "installed_versions": {
+          "networkx": "2.8.8",
+          "numpy": "1.26.4",
+          "scipy": "1.14.1",
+          "torch": "2.5.1+cu121"
+        },
+        "logical_cpus": 32,
+        "available_ram_bytes_at_assessment": 15425368064,
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "total_bytes": 8585740288,
+          "free_bytes": 6469713920,
+          "driver": "621.14",
+          "cuda_compute_capability": "8.9"
+        },
+        "effective_allocator_budget_bytes": 4294967296
+      },
+      "probe": {
+        "status": "completed",
+        "step": "train",
+        "deadline_seconds": 120,
+        "runner_wall_seconds": 10.984000000000378,
+        "child_elapsed_seconds": 7.204,
+        "service_wall_seconds_including_preparation_and_cleanup": 356.0050392150879,
+        "measurement": {
+          "spec_sha256": "f4b0e98c2782fad64b521f5f64b95ae1d28e647519fe10209c7bf55deda7fb74",
+          "probe": true,
+          "device": "cuda",
+          "setup_seconds": 0.00021919999926467426,
+          "finish_seconds": 0.00013649999891640618,
+          "training_seconds": 4.7621896999989985,
+          "steps": 8,
+          "update_seconds": [
+            4.530887199998688,
+            0.03533410000090953,
+            0.03664740000021993,
+            0.03061610000077053,
+            0.035337799999979325,
+            0.0339574999998149,
+            0.02984210000067833,
+            0.029567499997938285
+          ],
+          "peak_ram_bytes": 1132539904,
+          "peak_vram_bytes": 123731968,
+          "peak_vram_allocated_bytes": 96572928,
+          "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+        },
+        "update_throughput": {
+          "observed_updates": 7,
+          "average_updates_per_second": 30.263399660576923,
+          "fastest_updates_per_second": 33.820918240288464
+        },
+        "measurement_scope": "A synchronized optimizer post-hook counted updates with gradient-bearing parameters on the selected CUDA device and stopped on update eight. The first interval includes author startup and data loading. Throughput uses the remaining seven intervals. VRAM peaks use PyTorch max_memory_reserved and max_memory_allocated. RAM is the Windows process peak working set.",
+        "author_stdout_epoch_lines": 7
+      },
+      "outcome": {
+        "service_state": "COMPLETED",
+        "method": "measured_prefix",
+        "complete_experiment_executed": false,
+        "repository_executed": false,
+        "validation": {
+          "status": "prepared",
+          "is_reproduced": null
+        },
+        "baseline_author_train_receipt_present": false,
+        "estimated_total_seconds": null,
+        "feasibility": "unknown",
+        "scope": "Measured prefix of one README-selected author command. Full-run time, final paper accuracy and reproduction were not established."
+      },
+      "cleanup": {
+        "process": {
+          "exit_code": 0,
+          "process_cleanup_confirmed": true
+        },
+        "timed_out": false,
+        "cancelled": false,
+        "environment": {
+          "status": "released",
+          "freed_bytes": 4835393961,
+          "remaining": [],
+          "errors": []
+        },
+        "training_python": "released",
+        "runtime_downloads": "released",
+        "remaining_dependency_entries": 0
+      },
+      "artifacts_sha256": {
+        "experiment_spec.json": "f022953d71d63915141859c7876df6f17602f8eb60a2d3f3fad0c89c7ac75ae6",
+        "source_packet.json": "08ffdaaa47fab70679b325a1e775e978faf40d622003638662b5f2442e3fa582",
+        "repository.json": "3c9b58a6c5ae22d35add101b05e0c7bc31747948fe746b366d7bf596a4d8ac58",
+        "dataset.json": "5cd03e53bfe3ae6e7a8d88177a519f9d8208130d8754eeca0d59ccf3a5c3aa4b",
+        "runtime_manifest.json": "434d5b214280f9fa1daf5b4eef42b90b154fbd1e30d2821923e3e984e3d76a64",
+        "environment_preparation.json": "b0daa385288efb4e2064a16e47dbf118b5b80fc0f15f8620b400c89f9aab93d4",
+        "resource_probe/probe.json": "9f4b6fbd3ff0357785910e02700d8a4b6cd3fbc76762068d1a9356dbc283e066",
+        "resource_probe/repo/_autorepro_capture/probe_config.json": "0a0ce7cb8309218230b4df0edaa1460f8d0277c4f320f00e4c9ae3f7748df2ec",
+        "resource_probe/repo/_autorepro_capture/resource_measurements.json": "15758aeaa5afbef401d40f2023e238d8a94365cb2a3af80d5687212ed8dc94ea",
+        "resource_assessment.json": "a0c346548baad3043f127317ae3ca08ab43a346c8367239ed7706406067ed859",
+        "environment_cleanup.json": "59f3a9ef85a18cb5dd9dbac44bd5fc4cfdb86815520baadfc94b481af9041d9a",
+        "run_status.json": "c4a9e8065fe592f441b0df98f7cb7795fe4dbd3ad7ab96706f9d1bbf5e8e1130",
+        "report.md": "14196d124362b8a639ead7b39d38f7c28622ab2315bb2139c51dde3ca674e9b1",
+        "result.json": "b8f4caf0b68404fba797c59055b6dd3c70b640547fde36016df92b1587967e7f"
+      },
+      "probe_runner_artifacts_sha256": {
+        "resource_probe.json": "f1dcea31b0352dc99768ff18eabc8a5b7ea17c11c10b7ed0b0d005ce8aa6d987",
+        "resource_probe.stdout.log": "6eb141ffdbb047e58e88df87c5b14c433d3171f4280f831d7fd17fbb536ac902",
+        "resource_probe.stderr.log": "a373b833c9e39b0acc088b73cf2076da4c70893da5b885006181fe0b4d59f43b",
+        "artifacts/resource_probe/_autorepro_capture/resource_measurements.json": "15758aeaa5afbef401d40f2023e238d8a94365cb2a3af80d5687212ed8dc94ea"
+      }
+    },
+    "frozen_commit": {
+      "source_build": {
+        "base_commit": "4650ecc4718b154d9fb00d5ffc9206c91dd71e00",
+        "source_state": "Run from a separate clean Git archive of the exact commit. The exported Python sources were SHA-256 checked before and after the full service call.",
+        "source_sha256_at_sample": {
+          "src/discovered_repository_reproduction.py": "b96abd171b1534966b0fec9d4b453ed9ff29f34e4093e3850a68852e11f9cb8a",
+          "src/repository_resource_probe.py": "4a82701d04be257f9c302b5d3b591708a1ee8e191375cd327cc2b79a7250c8b9",
+          "src/resource_assessment.py": "c2e5c5fda2059a4d6e7cc4e3520350e4ea836ba0fdd45193caca31fbad2788e6",
+          "src/experiments/probe_author_updates.py": "a7a82263dc1f5226cff39b9ad65ed64a1e3578520027d8e21ab779b7ccf571bd",
+          "src/experiments/method_telemetry.py": "772bd1dcf037169077f36d4bd5b40b6f25ae8d02b709516ed4d06b3166a4af43",
+          "src/assessment_report.py": "67682e22c6b17fe87a80efb39d5061633ba6305edb3a0cf7ab338d6f85c70136"
+        },
+        "executed_probe_copy_sha256": {
+          "method_telemetry.py": "772bd1dcf037169077f36d4bd5b40b6f25ae8d02b709516ed4d06b3166a4af43",
+          "probe_author_updates.py": "a7a82263dc1f5226cff39b9ad65ed64a1e3578520027d8e21ab779b7ccf571bd"
+        },
+        "archive_commit_comment": "4650ecc4718b154d9fb00d5ffc9206c91dd71e00",
+        "archive_sha256": "3edc1d5e80203f22f87312a37a0ba2cd5ccf984ae4a3a0538126e6dd9f1a835c"
+      },
+      "environment": {
+        "runtime": "cpython-312-win32-AMD64",
+        "python": "3.12.10",
+        "platform": "Windows-11-10.0.22631-SP0",
+        "installed_versions": {
+          "networkx": "2.8.8",
+          "numpy": "1.26.4",
+          "scipy": "1.14.1",
+          "torch": "2.5.1+cu121"
+        },
+        "logical_cpus": 32,
+        "available_ram_bytes_at_assessment": 14838427648,
+        "gpu": {
+          "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+          "total_bytes": 8585740288,
+          "free_bytes": 6398410752,
+          "driver": "621.14",
+          "cuda_compute_capability": "8.9"
+        },
+        "effective_allocator_budget_bytes": 4294967296
+      },
+      "probe": {
+        "status": "completed",
+        "step": "train",
+        "deadline_seconds": 120,
+        "runner_wall_seconds": 11.03099999999904,
+        "child_elapsed_seconds": 7.203,
+        "service_wall_seconds_including_preparation_and_cleanup": 283.94188117980957,
+        "measurement": {
+          "spec_sha256": "f4b0e98c2782fad64b521f5f64b95ae1d28e647519fe10209c7bf55deda7fb74",
+          "probe": true,
+          "device": "cuda",
+          "setup_seconds": 6.070000017643906e-05,
+          "finish_seconds": 0.00013730000137002207,
+          "training_seconds": 4.7929162999971595,
+          "steps": 8,
+          "update_seconds": [
+            4.537518599998293,
+            0.0343566000010469,
+            0.04033580000032089,
+            0.032250599997496465,
+            0.035930500001995824,
+            0.04477480000059586,
+            0.035054899999522604,
+            0.03269449999788776
+          ],
+          "peak_ram_bytes": 1149149184,
+          "peak_vram_bytes": 123731968,
+          "peak_vram_allocated_bytes": 96572928,
+          "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+        },
+        "update_throughput": {
+          "observed_updates": 7,
+          "average_updates_per_second": 27.40823429510553,
+          "fastest_updates_per_second": 31.007175062715966
+        },
+        "measurement_scope": "A synchronized optimizer post-hook counted updates with gradient-bearing parameters on the selected CUDA device and stopped on update eight. The first interval includes author startup and data loading. Throughput uses the remaining seven intervals. VRAM peaks use PyTorch max_memory_reserved and max_memory_allocated. RAM is the Windows process peak working set.",
+        "author_stdout_epoch_lines": 7
+      },
+      "outcome": {
+        "service_state": "COMPLETED",
+        "method": "measured_prefix",
+        "complete_experiment_executed": false,
+        "repository_executed": false,
+        "validation": {
+          "status": "prepared",
+          "is_reproduced": null
+        },
+        "baseline_author_train_receipt_present": false,
+        "estimated_total_seconds": null,
+        "feasibility": "unknown",
+        "scope": "Measured prefix of one README-selected author command. Full-run time, final paper accuracy and reproduction were not established."
+      },
+      "cleanup": {
+        "process": {
+          "exit_code": 0,
+          "process_cleanup_confirmed": true
+        },
+        "timed_out": false,
+        "cancelled": false,
+        "environment": {
+          "status": "released",
+          "freed_bytes": 4835393961,
+          "remaining": [],
+          "errors": []
+        },
+        "training_python": "released",
+        "runtime_downloads": "released",
+        "remaining_dependency_entries": 0
+      },
+      "artifacts_sha256": {
+        "experiment_spec.json": "f022953d71d63915141859c7876df6f17602f8eb60a2d3f3fad0c89c7ac75ae6",
+        "source_packet.json": "08ffdaaa47fab70679b325a1e775e978faf40d622003638662b5f2442e3fa582",
+        "repository.json": "880c85078c307c35f93b6fc76926dcb7e85f4f1cc6059c74b2ba2ff80edfd3af",
+        "dataset.json": "5cd03e53bfe3ae6e7a8d88177a519f9d8208130d8754eeca0d59ccf3a5c3aa4b",
+        "runtime_manifest.json": "6d43c596a4575b5f2d1be5553ff211e1bd4c007121cea08939224ed9d669f142",
+        "environment_preparation.json": "1cb11b15cb3c54e03d5d4d1102d559b7bcfb15eef76374c42c9307a3957a4c70",
+        "resource_probe/probe.json": "6e4ec6b7bc5dd8170b01f4c87896e6fcba11ea570f641852dd3a12eb8332d393",
+        "resource_probe/repo/_autorepro_capture/probe_config.json": "0a0ce7cb8309218230b4df0edaa1460f8d0277c4f320f00e4c9ae3f7748df2ec",
+        "resource_probe/repo/_autorepro_capture/resource_measurements.json": "7841833fafb1a408d9e3f02c4ab360fadce17ad9b7064856b53f0b4ae7ce520b",
+        "resource_assessment.json": "724623a06900c877f2e1dd55f3b78a6cd2af313935991085e74e3f04b41a00f4",
+        "environment_cleanup.json": "16c43516aa8b638eb2e307f6d3853d4b694397d9958aad3c8bc62f5de51dae1a",
+        "run_status.json": "b1be4cd809978f3a39ce2b3a8b37e166b9fb04c49e1f13b83152c01fe9d4b30d",
+        "report.md": "ac2c991f624341f8376f6469e76d018cf0c7b1cb7489a70ce66fa1fd43fdc396",
+        "result.json": "750ba08f34c870e23b0f97beb1a3ac6bff0227a02dab8d0784ccea4b393bde44"
+      },
+      "probe_runner_artifacts_sha256": {
+        "resource_probe.json": "40c9a1375e70a25e3ec35570a39f8dce3c73be7befef7d8374c038f839cb87ed",
+        "resource_probe.stdout.log": "8a60cc1a8df1b7ea1f5cc8886d0cd1f574ac418b01c567fd31dbc34cf8b1faf9",
+        "resource_probe.stderr.log": "4a085ce6de860ba76886da2668d5f7a3ce12c154e6fd1d0652e203c0ae01ff9f",
+        "artifacts/resource_probe/_autorepro_capture/resource_measurements.json": "7841833fafb1a408d9e3f02c4ab360fadce17ad9b7064856b53f0b4ae7ce520b"
+      }
+    }
+  },
+  "cross_run_verification": {
+    "same_pdf_source_revision_dataset_bytes_and_experiment_spec": true,
+    "assess_only_gpu_updates_per_run": [
+      8,
+      8
+    ],
+    "probe_and_runtime_measurement_sha256_match_within_each_run": true,
+    "measurement_artifacts_have_distinct_sha256": true,
+    "release_verification_run": "frozen_commit"
+  }
+}
