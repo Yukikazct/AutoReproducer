@@ -329,7 +329,12 @@ def build_analysis(data, conclusion):
                 and _map(data.get('source_repair')).get('status') != 'succeeded'
                 and data.get('execution_source') != 'patched_author_repository')
     metrics, used = [], set()
-    rows = _rows(comparison.get('comparisons')) or _strict_rows(validation)
+    rows = _rows(comparison.get('comparisons'))
+    citations = comparison.get('citations')
+    if not rows:
+        rows = _strict_rows(validation)
+        if rows:
+            citations = _map(data.get('grounded_repository_plan')).get('citations')
     if not rows and not comparison:
         preset_records, rows = _preset_records(data, validation)
         records.update(preset_records)
@@ -353,7 +358,7 @@ def build_analysis(data, conclusion):
     effect = paired_factor_effect(data.get('optimization'))
     return {'version': 1, 'config': deepcopy(config), 'metrics': metrics,
             'citations': {row['id']: {key: row[key] for key in ('page', 'path') if key in row}
-                          for row in _rows(comparison.get('citations')) if isinstance(row.get('id'), str)},
+                          for row in _rows(citations) if isinstance(row.get('id'), str)},
             'factor_effects': [effect] if effect else [], 'generalization': _generalization(metrics, effect if eligible else None),
             'score': _score({'environment': environment,
                              'metrics': [{'label': metric_label(row), 'score': row['score'], 'evidence': row['evidence']}

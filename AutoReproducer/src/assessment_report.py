@@ -23,10 +23,10 @@ def _requested_line(assessment):
     """Echo only the options this request actually asked for, never the defaults."""
     options = assessment.get('options') or {}
     mode = options.get('mode')
-    if mode not in ('assess', 'explore'):
-        return ''  # A plain run never asked for an assessment; defaults stay out.
+    if mode not in ('run', 'assess', 'explore'):
+        return ''
     explore = mode == 'explore'
-    requested = ['按预算验证候选' if explore else '仅评估资源']
+    requested = {'run': [], 'assess': ['仅评估资源'], 'explore': ['按预算验证候选']}[mode]
     if explore and options.get('budget_seconds'):
         requested.append(f"时间预算 {_text(options['budget_seconds'])} 秒")
     if explore and options.get('max_candidates'):
@@ -35,7 +35,7 @@ def _requested_line(assessment):
         requested.append('运行短程资源探针')
     if options.get('vram_mib'):
         requested.append(f"显存上限 {_text(options['vram_mib'])} MiB")
-    return '- 本次请求 ' + '，'.join(requested)
+    return '- 本次请求 ' + '，'.join(requested) if requested else ''
 
 
 def _resource_lines(assessment):
@@ -97,13 +97,17 @@ def _resource_lines(assessment):
     return [*lines, '']
 
 
+def _location(source, refs):
+    if not isinstance(source, str) or not source:
+        return ''
+    ref = refs.get(source, {})
+    return '论文第 ' + str(ref['page']) + ' 页' if ref.get('page') else ref.get('path') or source
+
+
 def _value(node, refs):
     if not node:
         return '待核对'
-    source = node.get('source')
-    ref = refs.get(source, {}) if isinstance(source, str) else {}
-    location = ('论文第 ' + str(ref['page']) + ' 页' if ref.get('page') else
-                ref.get('path') or source)
+    location = _location(node.get('source'), refs)
     value = _text(node.get('value'))
     return value + ('（' + _text(location) + '）' if location else '')
 
@@ -118,19 +122,24 @@ def _analysis_lines(analysis):
             continue  # 没有任何证据时不生成指标行，避免占位文字被读成论文指标。
         scope = f"（{_text(row['scope'])}）" if row.get('scope') else ''
         lines.append(f"- **{_text(row['metric'])}**{scope}　论文 {_text(row['paper_value'])} / 本次 {_text(row['actual_value'])}")
+        evidence = row.get('evidence') or {}
+        locations = dict.fromkeys(_location(source, analysis['citations']) for source in evidence.get('paper', []))
+        if paper_sources := '、'.join(_text(location) for location in locations if location):
+            lines.append('  - 论文依据 ' + paper_sources)
+        if actual_source := evidence.get('actual'):
+            lines.append('  - 实测依据 ' + _text(actual_source))
         delta = row['difference']
         unit = ' 个百分点' if row['difference_unit'] == 'percentage_points' else ''
         if delta is not None:
             relative = (f"，相对偏差 {row['relative_difference']:+.2%}" if row['relative_difference'] is not None else '')
             qualifier = '（参考差值）' if row['comparability'] == 'reference_only' else ''
             lines.append(f'  - 实测减论文 {delta:+.6g}{unit}{relative}{qualifier}')
-            overstate = -delta if row['direction'] == 'higher' else delta if row['direction'] == 'lower' else None
-            if overstate is not None and overstate > 0:
-                basis = ('设置或统计尚未核对，仅作参考' if row['comparability'] == 'reference_only'
-                         else '按指标方向判定')
-                lines.append(f'  - 论文相对高估 {overstate:.6g}{unit}（{basis}）')
-        if row['shortfall']:
-            lines.append(f"  - 按指标方向，本次低于论文表现 {row['shortfall']:.6g}{unit}")
+            if row['comparability'] == 'reference_only':
+                overstate = -delta if row['direction'] == 'higher' else delta if row['direction'] == 'lower' else 0
+                if overstate > 0:
+                    lines.append(f'  - 论文相对高估 {overstate:.6g}{unit}（设置或统计尚未核对，仅作参考）')
+            elif row['shortfall']:
+                lines.append(f"  - 论文相对高估 {row['shortfall']:.6g}{unit}（按指标方向判定）")
         for factor in row['factors']:
             lines.append(f"  - {FACTORS[factor['field']]} · {status_labels[factor['status']]}。"
                          f"论文 {_value(factor['paper'], analysis['citations'])} / "
