@@ -673,7 +673,17 @@ class DiscoveredRepositoryReproduction:
                                 from src.discovered_repository_plan import propose_plan
                                 author_packet = deepcopy(packet)
                                 try:
-                                    protocol = ExperimentProtocolAgent(self.llm, self.logger).run(packet, workspace)
+                                    protocol_agent = ExperimentProtocolAgent(self.llm, self.logger)
+                                    try:
+                                        protocol = protocol_agent.run(packet, workspace)
+                                    finally:
+                                        attempt_file = ('experiment_protocol_attempts.json' if index == 1
+                                                        else f'experiment_protocol_attempts_{index}.json')
+                                        write_json(run_dir / attempt_file, protocol_agent.attempts)
+                                        attempt['protocol_attempts_file'] = attempt_file
+                                        data['strict_validation'].update(protocol_attempts_file=attempt_file,
+                                            protocol_attempts=[{k: v for k, v in entry.items() if k != 'response_excerpt'}
+                                                               for entry in protocol_agent.attempts])
                                     packet['experiment_protocol'] = protocol
                                     if collaboration:
                                         collaboration.send('ExperimentProtocol', 'AuthorPlanner', 'protocol', {

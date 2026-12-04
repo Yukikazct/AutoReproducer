@@ -15,6 +15,15 @@ _ALIGNMENT_STATUSES = ('matched', 'conflict', 'insufficient')
 _SCHEMA_FAILURE_LIMIT = 3
 
 
+def _visible_excerpt(text, credential):
+    from src.author_claim_comparison import _redact_text
+    # Some gateways put tagged reasoning in message.content instead of a
+    # separate reasoning_content field. Keep it out of persistent diagnostics.
+    visible = re.sub(r'<(think|thinking|analysis)\b[^>]*>.*?(?:</\1\s*>|\Z)',
+                     '[REDACTED]', text, flags=re.I | re.S)
+    return _redact_text(visible, credential)
+
+
 PROTOCOL_SCHEMA = {
     'version': 1,
     'method': {'name': 'actual method', 'variant': 'exact variant', 'citations': ['evidence IDs']},
@@ -227,8 +236,10 @@ class ExperimentProtocolAgent(BaseAgent):
     def __init__(self, llm, logger=None):
         super().__init__('ExperimentProtocol', logger)
         self.llm = llm
+        self.attempts = []
 
     def run(self, packet, workspace):
+        self.attempts = []
         if self.llm is None or getattr(self.llm, 'mock_mode', False):
             raise PlanEvidenceError('Experiment protocol selection requires a real model')
         feedback = ''
@@ -237,6 +248,8 @@ class ExperimentProtocolAgent(BaseAgent):
         requests = 0
         text_requests = dataset_requests = 0
         automatic_source_reads = 0
+        credential = getattr(self.llm, 'api_key', '')
+        credential = credential if isinstance(credential, str) else ''
         while len(failures) < _SCHEMA_FAILURE_LIMIT:
             prompt = ('Select one complete experimental protocol before generating any execution steps. '
                 'If experiment_request is present, select its requested method and dataset rather than another '
@@ -348,8 +361,23 @@ class ExperimentProtocolAgent(BaseAgent):
                 + 'Protocol evidence:\n' + _canonical(_planning_view(packet)))
             response = self.llm.chat(prompt, system_prompt=self.system_prompt, temperature=0,
                                      task='experiment_protocol')
+            record = {'attempt': len(self.attempts) + 1, 'prompt_chars': len(prompt),
+                      'system_chars': len(self.system_prompt), 'response_type': type(response).__name__}
+            self.attempts.append(record)
+            transport = getattr(self.llm, 'last_protocol_transport', None)
+            if isinstance(transport, dict) and transport:
+                record['transport'] = dict(transport)
+            safe_response = _visible_excerpt(response, credential) if isinstance(response, str) else ''
+            if isinstance(response, str):
+                from src.author_claim_comparison import _bounded_excerpt
+                record.update(response_chars=len(response),
+                              response_sha256=_digest(response.encode('utf-8', errors='surrogatepass')),
+                              response_excerpt=_bounded_excerpt(safe_response, 6000),
+                              response_truncated=len(safe_response) > 6000)
+            phase = 'parse'
             try:
                 payload = _json_response(response)
+                phase = 'validation'
                 if isinstance(payload, dict) and 'request_files' in payload:
                     text, dataset = _source_request_kinds(payload['request_files'])
                     if (set(payload) != {'request_files'} or (text and text_requests >= 2)
@@ -361,10 +389,13 @@ class ExperimentProtocolAgent(BaseAgent):
                     text_requests += int(text)
                     dataset_requests += int(dataset)
                     read_feedback = _source_request_progress(names, packet, text_requests, dataset_requests)
+                    record['status'] = 'sources_read'
                     continue
                 while True:
                     try:
-                        return validate_experiment_protocol(payload, packet, workspace)
+                        protocol = validate_experiment_protocol(payload, packet, workspace)
+                        record['status'] = 'accepted'
+                        return protocol
                     except PlanEvidenceError as missing:
                         # The source analyzer knows an exact local dependency;
                         # Follow a program-resolved local dependency under the
@@ -376,13 +407,16 @@ class ExperimentProtocolAgent(BaseAgent):
                         _add_requested_files(required, packet, workspace)
                         automatic_source_reads += len(required)
             except (PlanEvidenceError, ValueError, TypeError, KeyError) as exc:
+                feedback = _visible_excerpt(str(exc), credential)[:2000]
+                record.update(status=phase + '_failed', error=feedback)
                 if getattr(exc, 'planning_evidence', None):
+                    exc.planning_evidence['attempts'] = deepcopy(self.attempts)
                     raise
-                feedback = str(exc)[:2000]
                 failures.append(feedback)
         raise PlanEvidenceError('No evidence-bound experiment protocol: ' + feedback,
             planning_evidence={'stage':'experiment_protocol','schema_failures':failures,
                                'source_requests':requests,
                                'text_requests':text_requests, 'dataset_requests':dataset_requests,
                                'automatic_source_reads':automatic_source_reads,
-                               'response_excerpt':str(response)[:24000]}, category='model_structure_error')
+                               'response_excerpt':safe_response[:24000], 'attempts': self.attempts},
+                               category='model_structure_error')

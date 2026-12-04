@@ -1,7 +1,9 @@
 """A protocol binds experiment selection before execution; unsupported stays failed."""
 from copy import deepcopy
 import hashlib
+import io
 import json
+import urllib.error
 
 import numpy as np
 import pytest
@@ -18,6 +20,48 @@ def protocol_fixture(tmp_path):
     raw = fixture_protocol(fixture['proposal'], planner._planning_view(packet))
     protocol = validate_experiment_protocol(raw, packet, fixture['workspace'])
     return fixture, packet, raw, protocol
+
+
+def test_protocol_records_each_transport_without_reusing_usage_or_saving_credentials(tmp_path, monkeypatch):
+    from src.llm.llm_client import LLMClient
+    fixture, packet, _, _ = protocol_fixture(tmp_path)
+    credential = 'test-service-credential'
+    hidden = 'private-test-reasoning'
+    client = LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash',
+                       api_key=credential, max_tokens=48)
+    calls = []
+
+    def provider(req, timeout):
+        calls.append(json.loads(req.data))
+        if len(calls) == 3:
+            body = f'<think>{hidden}</think> account {credential}'
+            raise urllib.error.HTTPError(req.full_url, 402, 'Payment Required', {}, io.BytesIO(body.encode()))
+        first = len(calls) == 1
+        message = {'content': '' if first else '{}', 'reasoning_content': hidden}
+        usage = {'prompt_tokens': 123, 'completion_tokens': 48, 'total_tokens': 171,
+                 'completion_tokens_details': {'reasoning_tokens': 48}} if first else {}
+        return io.BytesIO(json.dumps({'choices': [{'finish_reason': 'length' if first else 'stop',
+                        'message': message}], 'usage': usage}).encode())
+
+    monkeypatch.setattr('urllib.request.urlopen', provider)
+    agent = ExperimentProtocolAgent(client)
+    with pytest.raises(planner.PlanEvidenceError) as failure:
+        agent.run(packet, fixture['workspace'])
+    evidence = failure.value.planning_evidence
+    one, two, three = evidence['attempts']
+    assert one['response_chars'] == 0 and one['response_excerpt'] == ''
+    assert one['transport'] == {'output_token_limit': 48, 'thinking_disabled': False, 'finish_reason': 'length',
+        'prompt_tokens': 123, 'completion_tokens': 48, 'reasoning_tokens': 48, 'total_tokens': 171,
+        'visible_content_chars': 0}
+    assert two['status'] == 'validation_failed' and two['response_excerpt'] == '{}'
+    assert two['transport'] == {'output_token_limit': 48, 'thinking_disabled': True,
+                                'finish_reason': 'stop', 'visible_content_chars': 2}
+    assert three['transport'] == {'output_token_limit': 48, 'thinking_disabled': False, 'http_status': 402}
+    assert three['status'] == 'parse_failed' and 'HTTP 402' in evidence['response_excerpt']
+    assert [a['prompt_chars'] for a in evidence['attempts']] == [len(c['messages'][1]['content']) for c in calls]
+    assert all(a['system_chars'] == len(agent.system_prompt) for a in evidence['attempts'])
+    assert len(evidence['schema_failures']) == 3 and evidence['attempts'] == agent.attempts
+    assert credential not in json.dumps(evidence) and hidden not in json.dumps(evidence)
 
 
 @pytest.mark.parametrize('case', [
