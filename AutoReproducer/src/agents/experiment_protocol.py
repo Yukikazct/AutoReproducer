@@ -5,6 +5,7 @@ import math
 import re
 
 from src.base_agent import BaseAgent
+from src.author_series_bound import direct_series_bound
 from src.discovered_repository_plan import (PlanEvidenceError, _canonical, _citations, _has_value,
     CPU_COMPATIBILITY_PINS, _PACKAGE_IMPORTS, _add_requested_files, _json_response,
     _planning_view, _references, _source_request_kinds, _source_request_progress, _steps, _digest,
@@ -175,6 +176,13 @@ def validate_experiment_protocol(payload, packet, workspace):
              'cwd':implementation.get('cwd'),'timeout_s':7200,'citations':implementation['citations']}],
            citations, packet, workspace)
     actual_parameters = _effective_author_parameters(packet, steps[0], workspace)
+    entry = steps[0]['entrypoint'].get('source_path')
+    native_bound = direct_series_bound(packet['repository']['files'], entry, actual_parameters)
+    if native_bound is not None:
+        name, runs, line = native_bound
+        if runs != count:
+            raise PlanEvidenceError(f"Paper repetition count {count} conflicts with the original score series: "
+                                    f"{entry}:{line} records one selected result per iteration of {name}={runs}.")
     for name, declaration in actual_parameters.items():
         bound = declaration.get('tensor_shape_binding') or {}
         if bound.get('partition') and count != declaration['value']:
