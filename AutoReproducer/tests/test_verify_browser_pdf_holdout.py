@@ -16,6 +16,41 @@ import pytest
 from scripts import verify_browser_pdf_holdout as audit
 
 
+@pytest.mark.parametrize('outcome', ['slow_worker', 'ambiguous', 'expired', 'launch_error'])
+def test_wait_for_submitted_worker(tmp_path, monkeypatch, outcome):
+    previous = tmp_path / 'progress_old.jsonl'
+    previous.touch()
+    current = tmp_path / 'progress_new.jsonl'
+    clock = 0
+
+    def advance(milliseconds):
+        nonlocal clock
+        clock += milliseconds / 1000
+        if clock >= 135 and outcome in ('slow_worker', 'ambiguous'):
+            current.touch()
+            if outcome == 'ambiguous':
+                (tmp_path / 'progress_another.jsonl').touch()
+
+    launch_error = SimpleNamespace(is_visible=lambda: outcome == 'launch_error',
+                                   inner_text=lambda: '任务未启动：worker initialization failed')
+    page = SimpleNamespace(wait_for_timeout=advance, get_by_text=lambda pattern: launch_error)
+    monkeypatch.setattr(audit.time, 'monotonic', lambda: clock)
+    if outcome == 'slow_worker':
+        assert audit.wait_for_submitted_progress(page, tmp_path, {previous}, 150) == current
+        assert clock == 135
+    elif outcome == 'launch_error':
+        with pytest.raises(RuntimeError, match='worker initialization failed'):
+            audit.wait_for_submitted_progress(page, tmp_path, {previous}, 150)
+        assert clock == 0
+    elif outcome == 'expired':
+        with pytest.raises(TimeoutError, match='before resubmitting'):
+            audit.wait_for_submitted_progress(page, tmp_path, {previous}, 1.25)
+        assert clock == 1.25
+    else:
+        with pytest.raises(AssertionError, match='cannot identify'):
+            audit.wait_for_submitted_progress(page, tmp_path, {previous}, 150)
+
+
 def compared_result():
     observed = {'id': 'train:stdout:1', 'value': 0.8328, 'unit': 'fraction', 'split': 'test',
                 'aggregation': 'mean', 'runs': 10,

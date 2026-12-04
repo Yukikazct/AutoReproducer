@@ -899,6 +899,23 @@ def verify_terminal_page(page, validation, strict_validation=False, *, result_da
     page.get_by_text('任务完成', exact=True).wait_for(timeout=30000)
 
 
+def wait_for_submitted_progress(page, runtime, before, deadline):
+    """Keep the submitted page open while the application initializes its worker."""
+    launch_error = page.get_by_text(re.compile(r"^任务未启动："))
+    while True:
+        created = set(runtime.glob("progress_*.jsonl")) - before
+        if len(created) > 1:
+            raise AssertionError("More than one new task in --data-root; cannot identify the submitted run")
+        if created:
+            return created.pop()
+        if launch_error.is_visible():
+            raise RuntimeError(launch_error.inner_text())
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("No new progress file observed before the deadline; check --data-root before resubmitting")
+        page.wait_for_timeout(min(500, remaining * 1000))
+
+
 def main(args):
     # Browser/runtime imports stay optional for CLI help and local audit tests.
     from playwright.sync_api import sync_playwright
@@ -961,14 +978,9 @@ def main(args):
             assert page.get_by_label("API Key", exact=True).input_value() == credential, "Credential changed during PDF upload"
             before = set(runtime.glob("progress_*.jsonl"))
             page.get_by_role("button", name="开始复现", exact=True).click()
-            deadline, created = time.monotonic() + 30, set()
-            while time.monotonic() < deadline:
-                created = set(runtime.glob("progress_*.jsonl")) - before
-                if created:
-                    break
-                page.wait_for_timeout(250)
-            assert len(created) == 1, "Exactly one browser-submitted task must be created; check --data-root"
-            progress = created.pop()
+            submitted_at = datetime.now(timezone.utc).isoformat()
+            deadline = time.monotonic() + args.observation_timeout
+            progress = wait_for_submitted_progress(page, runtime, before, deadline)
             save("request", {"progress_file": str(progress), "input": "real_browser_pdf_upload",
                              "author_execution_only": not strict_requested,
                              "strict_validation": strict_requested, "source_repair": settings['source_repair'], "llm": config,
@@ -977,12 +989,11 @@ def main(args):
                              "repository_preview_required": not args.allow_no_preview_link,
                              "data_root": str(data_root), "deps_root": str(deps_root),
                              "pdf_sha256": pdf_hash, "freeze": freeze, "eligibility": eligibility,
-                             "submitted_at": datetime.now(timezone.utc).isoformat()})
+                             "submitted_at": submitted_at})
             emit({"progress_file": str(progress), "input": "real_browser_pdf_upload"})
             previous, observations = None, []
             installation_checks = {'heartbeat_seen': False, 'measured_download_seen': False,
                                    'live_panel_seen': False}
-            deadline = time.monotonic() + args.observation_timeout
             while time.monotonic() < deadline:
                 snapshot = ProgressStore.read_snapshot(str(progress))
                 installations = snapshot.get('dependency_installations') or []
