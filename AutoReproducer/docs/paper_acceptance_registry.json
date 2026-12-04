@@ -2493,13 +2493,20 @@
       "pdf_sha256": ["1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2"],
       "repository_url": "https://github.com/jumxglhf/AKGNN",
       "repository_revision": "5082d24672d3e0627efe368834929b08f0060e0d",
-      "status": "candidate",
+      "status": "accepted",
+      "acceptance_scope": "Issue #27 ordinary author execution and automated paper comparison",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 1 AKGNN on the Cora public split, final selected test accuracy",
           "evidence": "docs/evidence/akgnn_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "ordinary_author_completed_new_pdf_comparison_reference_only",
+          "frozen_commit": "465bbf65599eecdf3a0b4c434b6445420f2f1e88",
+          "evidence": "docs/evidence/akgnn_browser_20261204.json"
         }
       ]
     }

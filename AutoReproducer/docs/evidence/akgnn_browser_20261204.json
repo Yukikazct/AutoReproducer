@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "akgnn",
+  "acceptance_scope": "Issue #27, ordinary execution of an unused PDF through the browser and automated comparison against the paper.",
+  "product_commit": "465bbf65599eecdf3a0b4c434b6445420f2f1e88",
+  "product_sha256": "768f8ac1b05814e1162dba87600852dbe985e4e6727f1f28e490bcafd62d274f",
+  "registry_sha256": "7d83f70f4cad215ed8695ecfef39eb6f4db9b98e9e3d68c8d2e122bf29ac614b",
+  "pdf_sha256": "1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2",
+  "progress_file": "progress_1796370647413.jsonl",
+  "source": "real_browser_pdf_upload",
+  "state": "COMPLETED",
+  "audited_outcome": "ordinary_completed",
+  "unused_candidate_at_submission": true,
+  "experiment_request": {
+    "method": "AKGNN, Table 1 overall classification accuracy on the public split",
+    "dataset": "Cora"
+  },
+  "repository": {
+    "url": "https://github.com/jumxglhf/AKGNN",
+    "revision": "5082d24672d3e0627efe368834929b08f0060e0d",
+    "pinned_files_verified_against_runtime_checkout": 14,
+    "file_evidence": "docs/evidence/akgnn_static_20261204.json"
+  },
+  "author_execution": {
+    "argv": [
+      "python",
+      "train_cora.py"
+    ],
+    "cwd": ".",
+    "natural_return": true,
+    "optimizer_steps": 267,
+    "device": "cuda",
+    "torch_version": "2.5.1+cu121",
+    "output": "Test ACC: 0.848",
+    "repetitions_observed": 1,
+    "metric_source": "train_cora:stdout:370"
+  },
+  "comparison": {
+    "metric": "accuracy",
+    "status": "reference_only",
+    "paper": {
+      "page": 6,
+      "table": 1,
+      "row": "AKGNN (ours)",
+      "column_in_static_preflight": "Cora",
+      "value": 84.4,
+      "unit": "percent",
+      "reported_spread_percentage_points": 0.3,
+      "column_evidence": {
+        "status": "unknown",
+        "reason": "Requested dataset/metric/header path is missing or ambiguous",
+        "page": 6,
+        "page_sha256": "591a488f79f6a20a1e5d90daeb46e3f593a3155b3ec3f11e1193fcd9126d821f",
+        "pdf_sha256": "1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2"
+      },
+      "runs": null
+    },
+    "actual": {
+      "value": 0.848,
+      "unit": "fraction",
+      "aggregation": "single",
+      "split": "test",
+      "comparator_run_count": null
+    },
+    "difference_percentage_points": 0.4,
+    "relative_difference": 0.004739336492890867,
+    "settings_status": "different",
+    "within_tolerance": null,
+    "meets_reference": null
+  },
+  "verdict": {
+    "ai_assessment": "reproduced",
+    "conclusion_status": "verification_pending",
+    "strict_requested": false,
+    "paper_metrics_verified": false,
+    "protocol_pass": null,
+    "independent_metrics_pass": null,
+    "independent_status": "unavailable",
+    "dataset_provenance_verified": false,
+    "conclusion_is_reproduced": null
+  },
+  "report": {
+    "browser_history_reconnect_preserved_comparison": true,
+    "report_and_zip_bytes_identical": true,
+    "saved_report_text_identical": true,
+    "zip_evidence_matches_saved_conclusion_and_validation": true,
+    "full_output_attachment_identical": true,
+    "zip_manifest_members_verified": 6,
+    "markdown_sha256": "db071bc40ce872ec4c5525c39dca7131b16db00881e2fc7f34cd4429fed9b05f",
+    "zip_sha256": "bcc0df85e0f483ec50ec521aa76445c18470c170c2b0bca9da0d5a9bc573af2a"
+  },
+  "cleanup": {
+    "all_checks_passed": true,
+    "active_runs": 0,
+    "active_workers": 0,
+    "active_executions": 0,
+    "remaining_dependencies": [],
+    "remaining_training_roots": []
+  },
+  "stored_validation": {
+    "status": "ai_reproduced",
+    "is_reproduced": true,
+    "verdict_source": "ai",
+    "execution_status": "author_code_completed"
+  }
+}
