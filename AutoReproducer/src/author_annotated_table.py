@@ -15,6 +15,8 @@ _CELL = re.compile(rf'\s+({_VALUE})\s*±\s*({_VALUE})\s*'
 _CAPTION = re.compile(r'(?im)^[ \t]*Table[ \t]+(\d+[A-Za-z]?)[ \t]*[:.][ \t]+[^\r\n]+')
 _BOUNDARY = re.compile(r'(?im)^[ \t]*(?:Table|Figure|Fig\.|Section)[ \t]+\d+(?=[\s.:A-Za-z])')
 _ROW_START = re.compile(rf'\S+[ \t]+(?:{_VALUE}(?=\s|±)|[-–—]+(?=\s)|N/A(?=\s))')
+_UNCERTAIN = re.compile(r"\b(?:not|no|never|neither|nor|without|unless|if|may|might|except|excluding)\b"
+                        r"|n['’]t\b", re.I)
 
 
 def annotated_dataset_header(line):
@@ -26,7 +28,7 @@ def reports_percent_accuracy(caption):
     # different units from the score. Require the named absolute measure.
     return isinstance(caption, str) and re.fullmatch(
         r'Table\s+\d+[A-Za-z]?\s*[:.]\s+(?:(?:summary of|average|mean)\s+)?'
-        r'(?:(?:fully?[- ]supervised|full[- ]supervised|semi[- ]supervised|test|classification)\s+)*'
+        r'(?:(?:fully?[- ]supervised|semi[- ]supervised|test|classification)\s+)*'
         r'accuracy\s*\(%\)\s*(?:±\s*(?:stdev|std\.?|standard deviation)\s*)?'
         r'(?:(?:over|across|on)\s+\d+\s+datasets?)?\s*\.?', caption, re.I) is not None
 
@@ -36,14 +38,17 @@ def _dataset_names(body, labels, number):
     # must belong to the same passage, without an intervening table reference.
     matches = []
     for found in _NAMES.finditer(body):
+        lead = re.split(r'[.!?]', body[max(0, found.start() - 320):found.start()])[-1]
+        if (not re.search(r'\b(?:we\s+use|(?:evaluate|compare|test)\b[^.!?]{0,180}?\b(?:on|using))\s+$',
+                          lead, re.I) or _UNCERTAIN.search(lead)):
+            continue
         passage = re.split(r'\n[ \t]*\n|\n(?=\d+\.\d+\s)', body[found.end():found.end() + 1000], 1)[0]
         table = re.search(r'\bTable\s+(\d+[A-Za-z]?)(?!\w|\.\d)', passage, re.I)
         if not table or table[1].casefold() != number.casefold():
             continue
         statement = re.split(r'[.!?]', passage[:table.start()])[-1]
         if (not re.search(r'\b(?:we|and)\s+(?:report|present)\b[^.!?]{0,170}\bin\s*$', statement, re.I)
-                or re.search(r"\b(?:not|no|never|neither|nor|without|unless|if|may|might)\b|n['’]t\b",
-                             statement, re.I)):
+                or _UNCERTAIN.search(statement)):
             continue
         meaning = re.match(r'\.\s*(?:(?:We note that\s+)?(?:here\s+)?the\s+)?(?:numbers|values) in the\s+'
                            r'parentheses (?:again )?(?:correspond to|denote|indicate)\s+'

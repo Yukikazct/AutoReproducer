@@ -37,6 +37,7 @@ def test_resolves_the_complete_ordered_axis_and_preserves_condition(dataset):
     ('Alpha, Texas', 'WisconsinX, Texas'), (' in Table 3.', ' in Table 4.'),
     ('The numbers in the parentheses denote', 'The markers could denote'),
     ('We report', 'We do not report'), ('We report the mean', 'We report no mean'),
+    ('We evaluate using', 'We excluded'), ('We evaluate using', 'We do not evaluate using'),
     ('We report', 'See Table 9. We report'), ('We report', '\n\nWe report'),
     ('We evaluate', 'Figure 4: External legend.\nWe evaluate'),
     ('Base 70.0±1.0 (0)', 'Base 70.0±1.0'), ('(0-2) 2.0', '(0-2)'),

@@ -2591,15 +2591,23 @@
       ],
       "repository_url": "https://github.com/YuWVandy/TDGNN",
       "repository_revision": "505b1af90255aace255744ec81a7033a5d682b90",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 3 TDGNN-s on Wisconsin, 10 original splits evaluated 10 times. Static identity and masks verified. WebKB staging, abbreviated table binding and original-model CPU capture remain unverified.",
           "evidence": "docs/evidence/tdgnn_wisconsin_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_protocol_unavailable_author_fallback_completed",
+          "frozen_commit": "5a79b2bb9f6836161ada860a4765ef7230ef2485",
+          "evidence": "docs/evidence/tdgnn_wisconsin_browser_20261204.json",
+          "experiment": "Table 3 TDGNN-s on Wisconsin. The author command completed all 100 runs and 27,498 CPU optimizer updates. Strict planning stopped before any selected models or individual test predictions were exported."
         }
-      ]
+      ],
+      "retirement_reason": "The first strict browser attempt exposed an argv citation mismatch. The recorded trial is now used to investigate protocol grounding and table pairing."
     }
   ]
 }
