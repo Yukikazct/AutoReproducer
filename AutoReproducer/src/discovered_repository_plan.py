@@ -755,9 +755,33 @@ def _author_imports(packet, step, *, include_sources=False, device=None, workspa
             'ignored_import_paths': ignored_paths} if include_sources else imports
 
 
+def _list_argument_values(argv, index, nargs):
+    flag, attached, value = argv[index].partition('=')
+    end = index + 1
+    if attached:
+        values = [value]
+    else:
+        while end < len(argv):
+            token = argv[end]
+            # argparse treats these negative numbers as positional values, even without quoting.
+            if token.startswith('-') and token != '-' and not re.fullmatch(r'-\d+|-\d*\.\d+', token):
+                break
+            end += 1
+        values = argv[index + 1:end]
+    if not values or nargs != '+' and len(values) != nargs:
+        raise PlanEvidenceError('Documented list option disagrees with its author-declared argument count: ' + flag)
+    return values, end
+
+
+def _supported_list_arity(node):
+    return isinstance(node, ast.Constant) and (node.value == '+' or type(node.value) is int and node.value >= 1)
+
+
 def _effective_author_parameters(packet, step, workspace=None):
     """Resolve literal argparse defaults and the validated author's actual flags."""
     sources = _author_imports(packet, step, include_sources=True)['sources']
+    argv = step['argv']
+    entry = (Path(step.get('cwd', '.')) / argv[2 if argv[1] == '-u' else 1]).as_posix()
     definitions, flags = {}, {}
     for path in sources:
         source = packet['repository']['files'][path]
@@ -781,8 +805,19 @@ def _effective_author_parameters(packet, step, workspace=None):
             implicit = False if action=='store_true' else True if action=='store_false' else None
             default = literal('default', unresolved) if 'default' in kw else implicit
             converter = kw.get('type')
+            nargs = kw.get('nargs')
+            if nargs is not None and (path != entry or set(kw) - {
+                    'type', 'action', 'dest', 'required', 'default', 'nargs', 'metavar', 'help'}
+                    or any(not isinstance(arg, ast.Constant) or not isinstance(arg.value, str)
+                           for arg in node.args)
+                    or any(key in kw and not isinstance(kw[key], ast.Constant)
+                           for key in ('dest', 'action', 'required'))):
+                raise PlanEvidenceError('Author argparse declaration requires unsupported dynamic/action semantics: '
+                                        + str(dest), category='runtime_unsupported')
             if (action not in {'store', 'store_true', 'store_false'}
-                    or 'nargs' in kw or 'const' in kw
+                    or nargs is not None and (not _supported_list_arity(nargs) or action != 'store'
+                                              or default is not None and not isinstance(default, list))
+                    or 'const' in kw
                     or converter is not None and not (isinstance(converter, ast.Name)
                                                      and converter.id in {'str','int','float','bool'})):
                 raise PlanEvidenceError('Author argparse declaration requires unsupported dynamic/action semantics: '
@@ -794,12 +829,16 @@ def _effective_author_parameters(packet, step, workspace=None):
             declaration = {'value':default,'action':action,'type':converter,'required':literal('required', False),
                 'source':{'source':'repository','path':path,'quote':ast.get_source_segment(source['text'],node),
                           'sha256':source['sha256'],'revision':packet['repository']['revision']}}
+            if nargs is not None:
+                declaration['nargs'] = nargs.value
+            previous = {dest}.union(flags[option] for option in options if option in flags) & definitions.keys()
+            if previous and (nargs is not None or any('nargs' in definitions[key] for key in previous)):
+                raise PlanEvidenceError('Ambiguous author argparse list option: ' + str(dest))
             if dest in definitions and definitions[dest]['value']!=default:
                 raise PlanEvidenceError('Ambiguous author argparse defaults: ' + dest)
             definitions[dest] = declaration
             for option in options:
                 flags[option] = dest
-    argv = step['argv']
     index = 3 if argv[1]=='-u' else 2
     provided = set()
     while index < len(argv):
@@ -817,6 +856,15 @@ def _effective_author_parameters(packet, step, workspace=None):
                 raise PlanEvidenceError('Boolean author action cannot take an explicit value: ' + flag)
             definition['value'] = action=='store_true'
             index += 1
+        elif 'nargs' in definition:
+            values, index = _list_argument_values(argv, index, definition['nargs'])
+            converter = {'str':str,'int':int,'float':float,'bool':bool}[definition['type']]
+            try:
+                definition['value'] = [converter(token) for token in values]
+            except (ValueError, OverflowError) as exc:
+                raise PlanEvidenceError('Invalid author list option value for ' + flag) from exc
+            if any(isinstance(v, float) and not math.isfinite(v) for v in definition['value']):
+                raise PlanEvidenceError('Author list option needs finite values: ' + flag)
         else:
             if not sep:
                 index += 1
@@ -830,7 +878,6 @@ def _effective_author_parameters(packet, step, workspace=None):
         if definition['required'] and name not in provided:
             raise PlanEvidenceError('Selected author command omitted a required option: ' + name)
     from src.author_configuration import ConfigurationUnsupported, resolve_configured_parameters
-    entry = (Path(step.get('cwd', '.')) / argv[2 if argv[1] == '-u' else 1]).as_posix()
     try:
         definitions.update(resolve_configured_parameters(packet['repository']['files'], entry, definitions,
                                                         packet['repository']['revision']))
@@ -1174,6 +1221,38 @@ def _readme_arguments_for_script(arguments, name, refs, packet, workspace, step)
     return arguments
 
 
+def _cited_literal_command(argv, cwd, refs, packet, workspace):
+    """Bind all argv atoms to one cited physical line of the frozen launcher."""
+    for ref in refs:
+        path = ref.get('path', '')
+        document = Path(path)
+        if ref.get('source') != 'repository' or document.parent != Path(cwd) or (
+                document.suffix.lower() not in {'.sh', '.md', '.rst'} and document.name.lower() != 'readme'):
+            continue
+        quote = ref['quote']
+        source = None
+        for line in re.finditer(r'(?m)^[ \t]*(python3?[ \t]+[^\r\n]*)', quote):
+            command = line[1]
+            if re.search(r'[#$`\\;&|<>*?{}~\[\]]', command):
+                continue
+            try:
+                tokens = shlex.split(command)
+            except ValueError:
+                continue
+            if tokens != argv:
+                continue
+            if source is None:
+                source = _read_source(workspace, path, ref['sha256'])['text']
+            for cited in re.finditer(re.escape(quote), source):
+                start = cited.start() + line.start(1)
+                line_start = source.rfind('\n', 0, start) + 1
+                line_end = source.find('\n', start)
+                original = source[line_start:line_end if line_end >= 0 else len(source)]
+                if original.strip() == command.strip():
+                    return True
+    return False
+
+
 def _steps(items, citations, packet, workspace, *, device=None):
     if not isinstance(items, list) or not 1 <= len(items) <= 8:
         raise PlanEvidenceError("Plan needs a bounded list of author Python steps")
@@ -1209,6 +1288,7 @@ def _steps(items, citations, packet, workspace, *, device=None):
         refs = ([citations[key] for key in item.get('citations', []) if key in citations] if relaxed
                 else _references(item.get("citations"), citations, "repository"))
         quotes = "\n".join(ref["quote"] for ref in refs)
+        literal_command = not relaxed and _cited_literal_command(argv, cwd, refs, packet, workspace)
         readme_arguments = None
         if not relaxed and argv[position] not in quotes:
             readme_arguments = _readme_arguments_for_script(
@@ -1227,11 +1307,11 @@ def _steps(items, citations, packet, workspace, *, device=None):
             if arg in {"--no-cuda", "--cpu"}:
                 if arg not in quotes:
                     raise PlanEvidenceError("CPU selection must be a documented author option")
-            elif arg not in quotes and not (placements and arg in runtime_values):
+            elif arg not in quotes and not literal_command and not (placements and arg in runtime_values):
                 raise PlanEvidenceError(f"Author argv token has no source quote: {arg}")
         if not relaxed:
             _verify_author_arguments(argv[position + 1:], quotes, packet, script=argv[position], placements=placements,
-                                     readme_arguments=readme_arguments)
+                                     readme_arguments=readme_arguments, script_path=name, literal_command=literal_command)
         if item.get("env") or item.get("required", True) is not True:
             raise PlanEvidenceError("Planner cannot override the execution environment or optionalize training")
         # Author execution follows the command until it exits or is cancelled.
@@ -1329,9 +1409,11 @@ def _enumerated_command_values(quotes, script):
     return values
 
 
-def _verify_author_arguments(arguments, quotes, packet, *, script=None, placements=None, readme_arguments=None):
+def _verify_author_arguments(arguments, quotes, packet, *, script=None, placements=None, readme_arguments=None,
+                             script_path=None, literal_command=False):
     """Accept author CLI defaults or exact documented flag/value pairs only."""
     defaults, boolean_flags, declared_flags = {}, set(), set()
+    list_options = {}
     for name, source in packet["repository"]["files"].items():
         if not name.endswith(".py"):
             continue
@@ -1346,6 +1428,9 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
                      and isinstance(arg.value, str) and arg.value.startswith("-")]
             declared_flags.update(flags)
             keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+            nargs = keywords.get("nargs")
+            if name == script_path and _supported_list_arity(nargs):
+                list_options.update(dict.fromkeys(flags, nargs.value))
             action = keywords.get("action")
             if isinstance(action, ast.Constant) and action.value in {"store_true", "store_false"}:
                 boolean_flags.update(flags)
@@ -1358,6 +1443,8 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
                             defaults.setdefault(flag, []).append(str(value))
                 except (ValueError, TypeError):
                     pass
+    if list_options and not literal_command:
+        raise PlanEvidenceError('An author list option needs the complete literal command in one source citation')
     documented = [readme_arguments] if readme_arguments is not None else []
     text = quotes.replace("\\\n", " ").replace("\\\r\n", " ")
     # Prose contractions and Python source contain unmatched shell quotes.
@@ -1374,6 +1461,10 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
         token = arguments[index]
         if not token.startswith('-') or token in {'-', '--'}:
             raise PlanEvidenceError("Only explicit documented author options are supported")
+        name = token.partition('=')[0]
+        if name in list_options:
+            _, index = _list_argument_values(arguments, index, list_options[name])
+            continue
         if "=" in token:
             flag, value = token.split("=", 1)
             consumed = 1
