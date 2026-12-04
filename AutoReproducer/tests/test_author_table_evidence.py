@@ -21,6 +21,26 @@ def locate(case):
     return locate_table_value(ref, row, header, page_text=page)
 
 
+def test_dataset_leaf_under_shared_graph_heading_keeps_complete_source_path():
+    case = table({'column_labels': ['Beta'], 'dataset': 'Beta', 'value': 79.4, 'std': 1.9},
+                 header='Method\nGraph\nAlpha Beta', between='Other 55 62\n')
+    result = locate(case)
+    assert result['status'] == 'verified'
+    assert result['column_labels'] == ['Graph', 'Beta']
+    assert result['column_index'] == 1
+    assert result['cell_quote'] == '79.4 ± 1.9'
+    wrong = {**case[0], 'value': 81.5, 'std': 0.6}
+    assert locate((wrong, *case[1:]))['status'] == 'rejected'
+
+
+@pytest.mark.parametrize('header', [
+    'Method\nTest\nAlpha Beta', 'Method\nGraphs Benchmarks\nAlpha Beta',
+    'Method\nGraph\nAlpha Alpha', 'Method\nGraph\nAlpha Beta\nFixed Fixed',
+])
+def test_dataset_leaf_cannot_omit_conditions_or_select_ambiguous_column(header):
+    assert locate(table({'column_labels': ['Alpha']}, header=header))['status'] == 'unknown'
+
+
 def pyg_case():
     path = Path(__file__).resolve().parents[1] / 'docs/evidence/pyg_execution_20261019_regression_05.json'
     record = json.loads(path.read_text(encoding='utf-8'))

@@ -102,5 +102,52 @@
     "is_reproduced": true,
     "verdict_source": "ai",
     "execution_status": "author_code_completed"
+  },
+  "archived_comparison_replay": {
+    "date": "2026-12-04",
+    "original_response_sha256": "739c2ba859e7cf20efee1361b0370d96d82fea17576d2d7704d067208b694273",
+    "source_packet_sha256": "ccfb69d2a4a723d87e2f25b6f8157d0facf46ba63fd7cb33561db76e935590b7",
+    "validator": "validate_comparisons",
+    "proposal_unchanged": true,
+    "additional_training_runs": 0,
+    "column_evidence": {
+      "status": "verified",
+      "reason": "Complete same-page header and row identify one explicit value position",
+      "column_index": 0,
+      "column_labels": [
+        "Graph",
+        "Cora"
+      ],
+      "column_count": 3,
+      "orientation": "methods_in_rows",
+      "row_span": [
+        431,
+        470
+      ],
+      "header_span": [
+        0,
+        33
+      ],
+      "basis": [
+        "original_header_order",
+        "complete_repeated_child_pattern"
+      ],
+      "cell_span": [
+        13,
+        21
+      ],
+      "cell_quote": "84.4±0.3",
+      "value": 84.4,
+      "std": 0.3,
+      "page": 6,
+      "page_sha256": "591a488f79f6a20a1e5d90daeb46e3f593a3155b3ec3f11e1193fcd9126d821f",
+      "pdf_sha256": "1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2"
+    },
+    "metric_evidence": {
+      "status": "unknown",
+      "reason": "No unique explicit metric in the selected table context"
+    },
+    "comparison_status": "reference_only",
+    "paper_metrics_verified": false
   }
 }

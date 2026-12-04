@@ -472,7 +472,14 @@ def _select(reference, paths, row_prefix):
     if labels is not None:
         if (not isinstance(labels, list) or not labels or any(not isinstance(x, str) or not x.strip() for x in labels)):
             return None, 'column_labels must be a nonempty original header path'
-        selected_paths = [i for i in selected_paths if [_label(x) for x in paths[i]] == [_label(x) for x in labels]]
+        requested = [_label(x) for x in labels]
+        # A single shared dataset-axis title adds no choice of metric, split
+        # or variant. Retain that title in the verified original column path.
+        if (requested == [dataset] and all(len(path) == 2 for path in paths)
+                and len({_label(path[0]) for path in paths}) == 1
+                and _label(paths[0][0]) in {'graph', 'graphs', 'dataset', 'datasets', 'benchmark', 'benchmarks'}):
+            requested = [_label(paths[0][0]), dataset]
+        selected_paths = [i for i in selected_paths if [_label(x) for x in paths[i]] == requested]
     if subgroup is not None:
         if not isinstance(subgroup, str) or not subgroup.strip():
             return None, 'column_subgroup must name an original header label'
@@ -742,8 +749,9 @@ def _tuple_metric(reference, cells, page_text, header_start):
 def locate_table_value(reference, quote, header, *, page_text=None):
     """Locate a requested column in unchanged, already hash-validated PDF text.
 
-    ``column_labels`` selects a complete original header path, e.g.
-    ``['dataset', 'Fixed']``; ``column_subgroup`` selects one explicit child.
+    ``column_labels`` selects an original header path, e.g. ``['dataset', 'Fixed']``.
+    A dataset leaf may omit a shared axis title such as "Graph".
+    ``column_subgroup`` selects one explicit child.
     Neither the proposed number nor ``column_verified`` selects a position.
     ``verified`` certifies text position only, never independent reproduction.
     Every offset is zero-based; ``cell_span`` is relative to ``quote``.
