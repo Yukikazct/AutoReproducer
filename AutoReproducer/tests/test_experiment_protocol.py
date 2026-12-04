@@ -20,6 +20,64 @@ def protocol_fixture(tmp_path):
     return fixture, packet, raw, protocol
 
 
+@pytest.mark.parametrize('case', [
+    'complete', 'second_entrypoint', 'unread_script', 'omitted_option', 'mixed_examples',
+    'uncited_entrypoint', 'unknown_option', 'changed_source', 'no_reachable_training',
+])
+def test_strict_argument_only_readme_binds_the_complete_line_and_unique_parser(tmp_path, case):
+    command = ['--dataset', 'Signal', '--mode', 'heldout', '--test']
+    script = ("import argparse\n"
+              "import torch\n"
+              "if __name__ == '__main__':\n"
+              "    p = argparse.ArgumentParser()\n"
+              "    p.add_argument('--dataset', default='Other')\n"
+              "    p.add_argument('--mode', default='public')\n"
+              "    p.add_argument('--test', action='store_true')\n"
+              "    args = p.parse_args()\n"
+              "    if args.test:\n"
+              "        weight = torch.nn.Parameter(torch.tensor(1.0))\n"
+              "        optimizer = torch.optim.SGD([weight], lr=0.1)\n"
+              "        weight.square().backward()\n"
+              "        optimizer.step()\n")
+    first = ' '.join(command)
+    readme = f"Author's example\n{first}\n--dataset Other --mode public --test\n"
+    if case == 'no_reachable_training':
+        script = script.replace('if args.test:', 'if not args.test:')
+    sources = {'README.md': readme, 'entry.py': script, 'model.py': 'class Net: pass\n'}
+    if case == 'second_entrypoint':
+        sources['other.py'] = script
+    if case == 'unknown_option':
+        sources['README.md'] += first + ' --extra\n'
+        command.append('--extra')
+    if case == 'omitted_option':
+        command.pop()
+    if case == 'mixed_examples':
+        command[3] = 'public'
+    inventory, files = {}, {}
+    for name, source in sources.items():
+        raw = source.encode()
+        (tmp_path / name).write_bytes(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        inventory[name] = {'sha256': digest, 'bytes': len(raw)}
+        files[name] = {'text': source, **inventory[name]}
+    if case == 'unread_script':
+        del files['model.py']
+    if case == 'changed_source':
+        (tmp_path / 'model.py').write_text(script, encoding='utf-8')
+    packet = {'repository': {'files': files, 'revision': 'b' * 40}, 'file_inventory': inventory}
+    refs = {'doc': {'source': 'repository', 'path': 'README.md', 'quote': sources['README.md']},
+            'cli': {'source': 'repository', 'path': 'entry.py', 'quote': script}}
+    argv = ['python', 'entry.py', *command]
+    step = {'id': 'train', 'kind': 'train', 'argv': argv, 'cwd': '.', 'timeout_s': 300,
+            'citations': ['doc'] if case == 'uncited_entrypoint' else ['doc', 'cli']}
+    if case == 'complete':
+        accepted = planner._steps([step], refs, packet, tmp_path)
+        assert accepted[0]['argv'] == argv and accepted[0]['citations'] == ['doc', 'cli']
+    else:
+        with pytest.raises(planner.PlanEvidenceError, match='no source quote|changed after snapshot'):
+            planner._steps([step], refs, packet, tmp_path)
+
+
 @pytest.mark.parametrize('alignment', [None, [], {'reason': 'All source requirements are resolved.'},
     {'status': None}, {'status': True}, {'status': []}, {'status': 'match'}, {'status': 'MATCHED'}])
 def test_alignment_status_is_explicit_and_checked_before_other_evidence(tmp_path, alignment):

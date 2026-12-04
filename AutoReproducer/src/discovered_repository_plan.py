@@ -1108,6 +1108,67 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
     return result
 
 
+def _readme_arguments_for_script(arguments, name, refs, packet, workspace, step):
+    """Bind one full argument-only README line to the sole evidenced training CLI."""
+    files = packet['repository']['files']
+    cwd = step.get('cwd', '.')
+    if (step['kind'] != 'train' or not arguments or Path(name).parent.as_posix() != cwd
+            or not any(ref.get('source') == 'repository' and ref.get('path') == name
+                       for ref in refs)):
+        return None
+    matched = False
+    for ref in refs:
+        path = ref.get('path', '')
+        if (ref.get('source') != 'repository' or Path(path).stem.lower() != 'readme'
+                or Path(path).parent.as_posix() != cwd):
+            continue
+        readme = _read_source(workspace, path, packet['file_inventory'][path]['sha256'])
+        for line in readme['text'].splitlines():
+            line = line.strip()
+            if not line.startswith('-') or line not in ref['quote']:
+                continue
+            try:
+                matched = shlex.split(line) == arguments
+            except ValueError:
+                continue
+            if matched:
+                break
+        if matched:
+            break
+    if not matched:
+        return None
+
+    from src.author_cli_inference import infer_cli
+    from src.author_command_inference import _review_entrypoint, _training_evidence
+    inventory = packet['file_inventory']
+    options = {token.split('=', 1)[0] for token in arguments if token.startswith('-') and not _NUMBER.fullmatch(token)}
+    for path, entry in inventory.items():
+        if not path.endswith('.py'):
+            continue
+        if path not in files:
+            return None  # An unread script could also consume these arguments.
+        source = _read_source(workspace, path, entry['sha256'])['text']
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            return None
+        cli = infer_cli(source, inventory=inventory, source_path=path, cwd=cwd)
+        if path == name:
+            if not cli or not cli['parsed'] or not cli['complete']:
+                return None
+            if not options.issubset(flag for option in cli['options'] for flag in option['flags']):
+                return None
+            parameters = _effective_author_parameters(packet, step)
+            selected = [{'dest': key, 'value': value['value']} for key, value in parameters.items()]
+            if not _training_evidence(tree, source, selected):
+                return None
+        elif (cli or _review_entrypoint(tree, path, set(), None) or _training_evidence(tree, source)
+              or any(isinstance(node, ast.Attribute) and node.attr in {'argv', 'parse_args', 'parse_known_args'}
+                     for node in ast.walk(tree))):
+            return None
+    return arguments
+
+
 def _steps(items, citations, packet, workspace, *, device=None):
     if not isinstance(items, list) or not 1 <= len(items) <= 8:
         raise PlanEvidenceError("Plan needs a bounded list of author Python steps")
@@ -1143,14 +1204,20 @@ def _steps(items, citations, packet, workspace, *, device=None):
         refs = ([citations[key] for key in item.get('citations', []) if key in citations] if relaxed
                 else _references(item.get("citations"), citations, "repository"))
         quotes = "\n".join(ref["quote"] for ref in refs)
+        readme_arguments = None
+        if not relaxed and argv[position] not in quotes:
+            readme_arguments = _readme_arguments_for_script(
+                argv[position + 1:], name, refs, packet, workspace, {**item, 'entrypoint': entrypoint, 'argv': argv})
         placements = {}
         host_indices = (packet.get('execution_host') or {}).get('cuda_device_indices', [])
         runtime_values = {str(value) for value in host_indices}
-        for arg in argv[position:] if argv else []:
+        for index, arg in enumerate(argv[position:] if argv else []):
             if arg.split("=", 1)[0] in _FORBIDDEN_FLAGS:
                 raise PlanEvidenceError("A shortened diagnostic run cannot replace the author experiment")
             if relaxed:
                 continue  # Original CLI parsing determines supported flags and values.
+            if index == 0 and readme_arguments is not None:
+                continue
             # Runtime-only CPU selection is permitted, never tuning or data reduction.
             if arg in {"--no-cuda", "--cpu"}:
                 if arg not in quotes:
@@ -1158,7 +1225,8 @@ def _steps(items, citations, packet, workspace, *, device=None):
             elif arg not in quotes and not (placements and arg in runtime_values):
                 raise PlanEvidenceError(f"Author argv token has no source quote: {arg}")
         if not relaxed:
-            _verify_author_arguments(argv[position + 1:], quotes, packet, script=argv[position], placements=placements)
+            _verify_author_arguments(argv[position + 1:], quotes, packet, script=argv[position], placements=placements,
+                                     readme_arguments=readme_arguments)
         if item.get("env") or item.get("required", True) is not True:
             raise PlanEvidenceError("Planner cannot override the execution environment or optionalize training")
         # Author execution follows the command until it exits or is cancelled.
@@ -1256,7 +1324,7 @@ def _enumerated_command_values(quotes, script):
     return values
 
 
-def _verify_author_arguments(arguments, quotes, packet, *, script=None, placements=None):
+def _verify_author_arguments(arguments, quotes, packet, *, script=None, placements=None, readme_arguments=None):
     """Accept author CLI defaults or exact documented flag/value pairs only."""
     defaults, boolean_flags, declared_flags = {}, set(), set()
     for name, source in packet["repository"]["files"].items():
@@ -1285,7 +1353,7 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
                             defaults.setdefault(flag, []).append(str(value))
                 except (ValueError, TypeError):
                     pass
-    documented = []
+    documented = [readme_arguments] if readme_arguments is not None else []
     text = quotes.replace("\\\n", " ").replace("\\\r\n", " ")
     # Prose contractions and Python source contain unmatched shell quotes.
     # Parse individual original command lines so one unrelated apostrophe

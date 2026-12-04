@@ -248,6 +248,8 @@ class ExperimentProtocolAgent(BaseAgent):
                 'and bind the method row, dataset column, split and script to that table. Do not describe alternative '
                 'branches as the selected dataset split. A split filename containing ratios is NOT numerical proof: '
                 'use the actual bundled mask summaries and the paper table context. '
+                'If the README gives only an argument line, cite its entire original line and the unique '
+                'training script that parses it. Match split construction and settings when table numbers differ. '
                 'Choose a faithful complete experiment whose original imports fit the reviewed runtime. '
                 'The CPU runtime hides CUDA; an exact torch.cuda.is_available() branch is then inactive. '
                 'Unknown conditions remain conservative. GPU availability alone does not make unsupported GPU '
