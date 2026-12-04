@@ -104,6 +104,21 @@ def _orchestrator(tmp_path):
         resource_manager=ResourceManager(data_root=str(tmp_path / 'data')))
 
 
+def test_reader_failure_persists_only_completed_ranges_and_the_original_text(paper, tmp_path):
+    from src.paper_reading import PaperReadingError
+    orch = _orchestrator(tmp_path)
+    coverage = {'complete': False, 'read_characters': 3, 'total_characters': 6, 'spans': [[0, 3]],
+                'capacity_events': [{'primary_span': [3, 6], 'finish_reason': 'length', 'action': 'incomplete'}]}
+    originals = {'paper_chars_0_3': {'start': 0, 'end': 3, 'text': 'abc'}}
+    batches = [{'notes': [{'detail': 'first range', 'source_ids': list(originals)}]}]
+    orch.agents['reader'].run = Mock(side_effect=PaperReadingError(
+        'Paper batch response was truncated by the model', coverage, batches, originals, text='abcdef'))
+    result = orch.run({**paper, 'intelligent_recovery': False})
+    assert result['state'] == 'ERROR'
+    assert result['data']['raw_text'] == 'abcdef' and result['data']['reading_coverage'] == coverage
+    assert result['data']['reading_batches'] == batches and result['data']['reading_originals'] == originals
+
+
 def test_orchestrator_and_nested_repository_share_preparation_budget(paper, tmp_path, monkeypatch):
     import src.discovered_repository_reproduction as service
     orch = _orchestrator(tmp_path)

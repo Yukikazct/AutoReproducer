@@ -145,7 +145,7 @@ MSE/MAE 等保留原始单位。单位未知时留空，不按数值大小猜百
         parsed = self._parse_json(llm_result)
         if batches and (not parsed or not parsed.get('title')
                         or getattr(self.llm, 'last_finish_reason', '') == 'length'):
-            raise PaperReadingError('论文分批阅读完成，但结构化汇总未完成', coverage)
+            raise PaperReadingError('论文分批阅读完成，但结构化汇总未完成', coverage, batches, originals, text=pdf_text)
         if not parsed or not parsed.get("title"):
             coverage.update(complete=False, read_characters=0, spans=[],
                             failure='Model did not return valid structured paper reading')

@@ -1,0 +1,114 @@
+{
+  "date": "2026-12-04",
+  "paper": "Self-Tuning Graph Filters via State-Dependent Operator Composition",
+  "pdf_sha256": "cb8181f447697b07162ae7f7f829b626ea7e2446a8ade2620e9b115fbfb5ba3f",
+  "source_commit": "4650ecc4718b154d9fb00d5ffc9206c91dd71e00",
+  "browser_failure": {
+    "source": "Original browser result and its completed-batch progress messages",
+    "result_sha256": "2dcfecb45ff8886ca53c8b5edcfb0e65a553e65cc4db2140eef15b034b30d6f4",
+    "result_state": "ERROR",
+    "error": "论文第 5/9 批阅读未完成：Paper batch response was truncated by the model",
+    "read_paper_calls": 12,
+    "read_paper_prompt_tokens_total": 102855,
+    "read_paper_completion_tokens_total": 80986,
+    "completed_batch_positions": [
+      "1/5",
+      "2/6",
+      "3/6",
+      "4/9"
+    ],
+    "per_call_visible_output_and_reasoning_tokens": "not archived"
+  },
+  "derived_from_canonical_pdf_and_initial_split_algorithm": {
+    "text_sha256": "5d63b24cbf43ff26f171325fc9d6f9b32cc82adb06a8243c380ac621bc0c4282",
+    "text_characters": 217629,
+    "completed_spans": [
+      [
+        0,
+        14745
+      ],
+      [
+        14745,
+        22118
+      ],
+      [
+        22118,
+        29491
+      ],
+      [
+        29491,
+        33177
+      ]
+    ],
+    "failed_primary_span": [
+      33177,
+      36864
+    ],
+    "failed_context_span": [
+      32177,
+      37864
+    ],
+    "failed_primary_sha256": "c6d5d196473bd6aea2af8ff0cceea66c0e8a025862b7990777303baf23c318a0",
+    "failed_primary_characters": 3687
+  },
+  "offline_regression": {
+    "external_requests": 0,
+    "scope": "Original canonical PDF text; scripted batch capacity and finish signals exercise the observed partition and the retry branch. No live reader or paper result claimed.",
+    "target_actions": [
+      "retry_same_sources",
+      "split_at_source_line"
+    ],
+    "line_split_at": 35060,
+    "completed_spans": [
+      [
+        0,
+        14745
+      ],
+      [
+        14745,
+        22118
+      ],
+      [
+        22118,
+        29491
+      ],
+      [
+        29491,
+        33177
+      ],
+      [
+        33177,
+        35060
+      ],
+      [
+        35060,
+        36864
+      ],
+      [
+        36864,
+        44237
+      ],
+      [
+        44237,
+        58983
+      ],
+      [
+        58983,
+        117967
+      ],
+      [
+        117967,
+        217629
+      ]
+    ],
+    "completed_characters": 217629,
+    "source_spans_verified": true
+  },
+  "page_9": {
+    "canonical_text_sha256": "e8f2e9b1ea0965a1d772b99002cd9ddc2292d0f28ba6cc879149f7ed54fe91fe",
+    "source_parser": "PyPDF2",
+    "markdown_decision": "numeric_content_changed",
+    "table_header": "Dataset MLP GCN SGC GCN-II GCN-JK GAT-JK H2GCN GAT MixHop BernNet GPRGNN M2MGNN CO-GNN GAMMA CASTOR",
+    "cornell_row": "Cornell 76.67±6 49.17±4 51.39±5 39.72±5 46.94±4 43.33±5 78.06±5 43.61±4 65.56±5 76.39±4 56.94±8 62.22±5 80.83±6 79.74±3 81.67±4"
+  }
+}
