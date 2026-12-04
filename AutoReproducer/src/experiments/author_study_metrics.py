@@ -2,12 +2,34 @@
 import hashlib
 import json
 import math
+from numbers import Real
 from pathlib import Path
 import runpy
 import sys
 
 import torch
 from method_telemetry import apply_cuda_allocator_limit
+
+
+def classification_split(glob, label_name, logits):
+    labels = glob[label_name].detach().cpu()
+    if (logits.ndim != 2 or labels.ndim != 1 or logits.size(0) != len(labels) or not labels.numel()
+            or not torch.isfinite(logits).all() or labels.dtype != torch.long
+            or labels.min() < 0 or labels.max() >= logits.size(1)):
+        raise ValueError('Invalid source-bound classification tensors')
+    rows = []
+    for name in ('idx_train', 'idx_val', 'idx_test'):
+        index = glob[name].detach().cpu()
+        if index.dtype == torch.bool and index.shape == labels.shape:
+            index = index.nonzero(as_tuple=False).flatten()
+        if index.ndim != 1 or index.dtype != torch.long or not index.numel():
+            raise ValueError('Missing classification split indices')
+        rows.append(index.tolist())
+    combined = [i for row in rows for i in row]
+    if len(combined) != len(set(combined)) or min(combined) < 0 or max(combined) >= len(labels):
+        raise ValueError('Study requires disjoint nonempty train, validation and held-out sets')
+    identity = hashlib.sha256(json.dumps([rows, labels.tolist()], separators=(',', ':')).encode()).hexdigest()
+    return labels, rows, identity
 
 
 def main():
@@ -22,9 +44,11 @@ def main():
     author_best = None
     epochs = 0
     heldout_called = False
+    selected_predictions = heldout = None
 
     def inspect(frame, event, returned):
         nonlocal best_loss, best, split_hash, epochs, author_best, heldout_called
+        nonlocal selected_predictions, heldout
         code = frame.f_code
         if event == 'call' and code.co_name in {'test', contract['function']} and Path(code.co_filename).resolve() == target:
             if code.co_name == 'test':
@@ -36,12 +60,31 @@ def main():
                 heldout_called = True
             elif heldout_called:
                 raise ValueError('Training resumed after the held-out set was consulted')
-        if event != 'return' or code.co_name not in {contract['function'], '<module>'} or Path(code.co_filename).resolve() != target:
+        if event != 'return' or code.co_name not in {contract['function'], 'test', '<module>'} or Path(code.co_filename).resolve() != target:
             return
         if code.co_name == '<module>':
             value = frame.f_globals.get(contract['best_validation_loss'])
             if value is not None:
                 author_best = float(value.detach()) if torch.is_tensor(value) else float(value)
+            return
+        if code.co_name == 'test':
+            logits = frame.f_locals.get(contract['test_logits'])
+            if not heldout_called or not torch.is_tensor(logits) or selected_predictions is None:
+                raise ValueError('Terminal author evaluation did not produce the bound predictions')
+            logits = logits.detach()
+            labels, rows, identity = classification_split(frame.f_globals, contract['labels'], logits)
+            predictions = logits.argmax(dim=1).cpu()
+            if identity != split_hash or not torch.equal(predictions, selected_predictions):
+                raise ValueError('Terminal author predictions or data differ from the validation-selected epoch')
+            # The parent checks the author's scalar only after freezing a candidate. It is not a selection metric.
+            binding = contract['terminal_accuracy']
+            reported = returned if binding['source'] == 'return' else frame.f_locals.get(binding['name'])
+            if torch.is_tensor(reported) and reported.numel() == 1:
+                reported = reported.detach().item()
+            heldout = {'predicted': predictions[rows[2]].tolist(), 'actual': labels[rows[2]].tolist(),
+                       'author_accuracy': float(reported) if isinstance(reported, Real) and math.isfinite(reported) else None}
+            best['terminal_predictions_sha256'] = hashlib.sha256(
+                json.dumps(predictions.tolist(), separators=(',', ':')).encode()).hexdigest()
             return
         final_epoch = contract['epoch_selection'] == 'last'
         if code.co_firstlineno != contract['function_line'] or not final_epoch and returned is None:
@@ -55,30 +98,14 @@ def main():
                 or glob[contract['model']].training is not False):
             raise ValueError('Expected the source-bound scalar validation loss')
         epochs += 1
-        # Only validation loss determines the selected epoch. No test metric is computed in this process.
+        # This observer selects epochs from validation loss. The unchanged author can print its own terminal metrics.
         with torch.no_grad():
             logits = local[contract['logits']].detach()
-            labels = glob[contract['labels']].detach().cpu()
-            indices = [glob[name].detach().cpu() for name in ('idx_train', 'idx_val', 'idx_test')]
-            if (logits.ndim != 2 or labels.ndim != 1 or logits.size(0) != len(labels)
-                    or not torch.isfinite(logits).all() or labels.dtype != torch.long
-                    or labels.min() < 0 or labels.max() >= logits.size(1)):
-                raise ValueError('Invalid source-bound classification tensors')
-            rows = []
-            for index in indices:
-                if index.dtype == torch.bool and index.shape == labels.shape:
-                    index = index.nonzero(as_tuple=False).flatten()
-                if index.ndim != 1 or index.dtype != torch.long or not index.numel():
-                    raise ValueError('Missing classification split indices')
-                rows.append(index.tolist())
-            combined = [i for row in rows for i in row]
-            if len(combined) != len(set(combined)) or min(combined) < 0 or max(combined) >= len(labels):
-                raise ValueError('Study requires disjoint nonempty train, validation and held-out sets')
-            identity = hashlib.sha256(json.dumps([rows, labels.tolist()], separators=(',', ':')).encode()).hexdigest()
+            labels, rows, identity = classification_split(glob, contract['labels'], logits)
             if split_hash is not None and split_hash != identity:
                 raise ValueError('Original labels or splits changed during training')
             split_hash = identity
-            val, test = rows[1], rows[2]
+            val = rows[1]
             criterion = {'cross_entropy': torch.nn.functional.cross_entropy,
                          'nll_loss': torch.nn.functional.nll_loss}[contract['validation_loss_function']]
             observed_loss = criterion(logits[val], labels[val].to(logits.device))
@@ -86,9 +113,9 @@ def main():
                 raise ValueError('Returned validation loss differs from the frozen validation split')
             if (final_epoch and epochs != contract['epoch_limit'] or not final_epoch and observed_loss.item() >= best_loss):
                 return
-            predictions = logits.argmax(dim=1).cpu()
-            best = {'validation_accuracy': (predictions[val] == labels[val]).double().mean().item(),
-                    'selected_epoch': epochs, 'heldout': {'predicted': predictions[test].tolist(), 'actual': labels[test].tolist()}}
+            selected_predictions = logits.argmax(dim=1).cpu()
+            best = {'validation_accuracy': (selected_predictions[val] == labels[val]).double().mean().item(),
+                    'selected_epoch': epochs}
             best_loss = observed_loss.item()
 
     old = sys.getprofile()
@@ -100,9 +127,8 @@ def main():
         sys.setprofile(old)
     matched = (epochs == contract['epoch_limit'] if contract['epoch_selection'] == 'last' else
                author_best is not None and math.isclose(author_best, best_loss, rel_tol=1e-5, abs_tol=1e-7))
-    if not heldout_called or not best or not matched:
+    if heldout is None or not best or not matched:
         raise ValueError('No validation-selected epoch was observed')
-    heldout = best.pop('heldout')
     raw = json.dumps(heldout, separators=(',', ':'), allow_nan=False).encode()
     (runtime / 'heldout_predictions.json').write_bytes(raw)
     (runtime / 'study_measurement.json').write_text(json.dumps({

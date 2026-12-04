@@ -1,12 +1,15 @@
 from pathlib import Path
+import time
 from unittest.mock import Mock
 
 import pytest
 
 from src.author_study_contract import author_study_contract
-from src.author_resource_study import explore_author_repository
+from src.author_resource_study import AuthorClassificationStudy, explore_author_repository
+from src.discovered_repository_runtime import CAPTURE_DIR
 from src.resource_assessment import normalize_resource_request
-from src.method_adapters import digest, read_json
+from src.method_adapters import digest, read_json, write_json
+from src.repository_reproduction import spec_digest
 from test_discovered_repository_service import cpu_dependency_cache, setup_service, use_preinstalled_cache
 
 
@@ -96,6 +99,8 @@ def freeze(tmp_path, monkeypatch, source):
     ('def test():\n    output = model(features)', 'def test():\n    output = model(-features)'),
     ('def test():\n    output = model(features)',
      'opposite = -features\ndef test():\n    features = opposite\n    output = model(features)'),
+    ('    loss_test = F.cross_entropy', '    model(features)\n    loss_test = F.cross_entropy'),
+    ('    return float((output[idx_test].argmax(1) == labels[idx_test]).float().mean())', '    return True'),
     ('        best_val = loss_val\nbest_test = test()', '        best_test = test()\n        best_val = loss_val'),
     ('    optimizer.step()', '    if epoch % 2:\n        optimizer.step()')
 ])
@@ -118,6 +123,35 @@ def test_fixed_epoch_author_protocol_scores_the_last_update(tmp_path, monkeypatc
     contract = author_study_contract(plan, packet, workspace)
     assert contract['epoch_selection'] == 'last' and contract['epoch_limit'] == 40
     assert contract['best_validation_loss'] is None
+
+
+@pytest.mark.parametrize('intervening', [
+    'features.neg_()', 'with torch.no_grad():\n    model.linear.weight.neg_()',
+    'swapped = idx_test.clone()', "print(features.neg_())", "print('changed', model.train())",
+])
+def test_post_training_side_effects_are_not_terminal_evaluation(tmp_path, monkeypatch, intervening):
+    source = SCRIPT.replace('best_test = test()', intervening + '\nbest_test = test()')
+    plan, packet, workspace = freeze(tmp_path, monkeypatch, source)
+    assert author_study_contract(plan, packet, workspace) is None
+
+
+def test_sealed_author_accuracy_is_only_checked_after_selection_and_must_match(tmp_path):
+    plan = {'steps': []}
+    contract = {'baseline_spec_sha256': spec_digest(plan)}
+    study = AuthorClassificationStudy(None, plan, None, {}, {}, {}, tmp_path, contract,
+                                      time.monotonic() + 300, None, None)
+    label = 'candidate_1_2021'
+    prediction_file = tmp_path / 'trials' / label / 'repo' / CAPTURE_DIR / 'heldout_predictions.json'
+    prediction_file.parent.mkdir(parents=True)
+    write_json(prediction_file, {'actual': [0, 1], 'predicted': [0, 1], 'author_accuracy': 0.})
+    study.runs[label] = {'measurement': {'heldout_sha256': digest(prediction_file)}}
+    with pytest.raises(TimeoutError, match='候选尚未冻结'):
+        study.holdout(label)
+    write_json(tmp_path / 'selection.json', {'study_sha256': study.contract_hash, 'selected_run': label})
+    study.selection_closed = True
+    with pytest.raises(ValueError, match='与作者末次测试值不一致'):
+        study.holdout(label)
+    assert not (tmp_path / 'trials' / label / 'holdout.json').exists()
 
 
 @pytest.mark.parametrize('side_effect', [
@@ -185,6 +219,25 @@ def test_runtime_stops_indirect_holdout_callback_before_it_runs(tmp_path, monkey
     assert 'outside the frozen terminal call' in next(trial_logs.glob('*/train.stderr.log')).read_text(encoding='utf-8')
 
 
+def test_runtime_requires_actual_terminal_classes_to_match_selected_predictions(tmp_path, monkeypatch, cpu_dependency_cache):
+    # The final training callback changes the model after recording the validation logits. The author still exits normally.
+    source = SCRIPT.replace('    return loss_val', '''    if epoch + 1 == args.epochs:
+        with torch.no_grad():
+            model.linear.weight.neg_()
+    return loss_val''')
+    _, runner, request = fixture_plan(tmp_path, monkeypatch, source)
+    use_preinstalled_cache(monkeypatch, runner, cpu_dependency_cache)
+    result = runner.run({**request, 'resource_options': {'mode': 'explore', 'budget_seconds': 300}})
+    data = result['data']
+    assert result['state'] == 'COMPLETED' and data['execution']['success']
+    directory = Path(data['run_dir'])
+    assert data['optimization']['status'] == 'failed' and not (directory / 'selection.json').exists()
+    trial, = data['optimization']['trial_evidence']
+    assert trial['status'] == 'failed' and 'measurement' not in trial
+    logs = directory / 'trials' / trial['label'] / '.autorepro_repository_runs'
+    assert 'Terminal author predictions or data differ' in next(logs.glob('*/train.stderr.log')).read_text(encoding='utf-8')
+
+
 def test_cancelled_study_keeps_original_execution_and_verdict(tmp_path, monkeypatch, cpu_dependency_cache):
     _, runner, request = fixture_plan(tmp_path, monkeypatch)
     use_preinstalled_cache(monkeypatch, runner, cpu_dependency_cache)
@@ -228,6 +281,13 @@ def test_ordinary_pdf_study_preserves_author_run_and_freezes_selection_before_ho
     rows = [read_json(path) for path in (root / 'trials').glob('*/trial.json')]
     assert len(rows) == 5 and len({row['measurement']['split_sha256'] for row in rows}) == 1
     assert all(row['measurement']['effective_seed'] == row['seed'] for row in rows)
+    assert all(len(row['measurement']['terminal_predictions_sha256']) == 64 for row in rows)
+    for row in rows:
+        assert 'author_accuracy' not in row['measurement'] and 'author_accuracy' not in row['metrics']
+        holdout = root / 'trials' / row['label'] / 'holdout.json'
+        if holdout.exists():
+            saved = read_json(holdout)
+            assert saved['accuracy'] == saved['author_accuracy']
     assert {row['measurement']['effective_lr'] for row in rows} == {.005, .01, .02}
     initial = {}
     for row in rows:

@@ -70,6 +70,50 @@ def _arg(tree, parser, flag, typ):
             return value.value, call.lineno
 
 
+def _terminal_evaluation(tree, loop, call, parents):
+    """Only the bound test and simple final console summaries may follow training."""
+    node = parents[call]
+    direct = node
+    if isinstance(node, ast.Call) and ast.unparse(node.func) == 'print' and not node.keywords and all(
+            arg is call or isinstance(arg, ast.Constant) for arg in node.args):
+        direct = parents[node]
+    tail = tree.body[tree.body.index(loop) + 1:]
+    if direct not in tail or not isinstance(direct, (ast.Expr, ast.Assign)):
+        return False
+    result_name = None
+    if isinstance(direct, ast.Assign):
+        if direct.value is not call or len(direct.targets) != 1 or not isinstance(direct.targets[0], ast.Name):
+            return False
+        result_name = direct.targets[0].id
+    nodes = list(ast.walk(tree))
+    if _bindings(nodes, 'print'):
+        return False
+    # The public PyGCN command prints elapsed wall time between training and evaluation.
+    timers = {s.targets[0].id for s in tree.body[:tree.body.index(loop)] if isinstance(s, ast.Assign)
+              and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and ast.unparse(s.value) == 'time.time()'
+              and _bindings(nodes, s.targets[0].id) == [s.targets[0]]}
+    imported_time = _single(_bindings(nodes, 'time'))
+    if not isinstance(imported_time, ast.alias) or imported_time.name != 'time' or not isinstance(parents[imported_time], ast.Import):
+        timers.clear()
+    for stmt in tail:
+        if stmt is direct:
+            continue
+        if (not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call)
+                or ast.unparse(stmt.value.func) != 'print' or stmt.value.keywords):
+            return False
+        for arg in stmt.value.args:
+            if isinstance(arg, ast.Constant) or (
+                    stmt.lineno > direct.end_lineno and isinstance(arg, ast.Name) and arg.id == result_name):
+                continue
+            if not (isinstance(arg, ast.Call) and isinstance(arg.func, ast.Attribute) and arg.func.attr == 'format'
+                    and isinstance(arg.func.value, ast.Constant) and isinstance(arg.func.value.value, str)
+                    and not arg.keywords and len(arg.args) == 1 and isinstance(arg.args[0], ast.BinOp)
+                    and isinstance(arg.args[0].op, ast.Sub) and ast.unparse(arg.args[0].left) == 'time.time()'
+                    and isinstance(arg.args[0].right, ast.Name) and arg.args[0].right.id in timers):
+                return False
+    return True
+
+
 def author_study_contract(plan, packet, workspace):
     steps = plan.get('steps') or []
     if (len(steps) != 1 or steps[0].get('kind') != 'train' or (plan.get('capture') or {}).get('kind') != 'author_process'
@@ -138,11 +182,7 @@ def author_study_contract(plan, packet, workspace):
     call = parents.get(use)
     if not isinstance(call, ast.Call) or call.func is not use or call.args or call.keywords:
         return None
-    terminal = parents[call]
-    if isinstance(terminal, ast.Call) and ast.unparse(terminal.func) == 'print':
-        terminal = parents[terminal]
-    if (not isinstance(terminal, (ast.Assign, ast.Expr)) or terminal not in tree.body
-            or terminal.lineno <= loop.end_lineno):
+    if not _terminal_evaluation(tree, loop, call, parents):
         return None
     # Bind all accesses to the label tensor inside training to the declared train or validation split.
     for n in ast.walk(helper):
@@ -197,8 +237,12 @@ def author_study_contract(plan, packet, workspace):
             return None
         return _single({tuple(a.id for a in n.value.args) for n in assigns})
     args = forwards(helper, val[1])
+    test_forwards = [n for n in ast.walk(test) if isinstance(n, ast.Call) and ast.unparse(n.func) == model]
     if (not args or args != forwards(test, test_loss[1])
-            or any(not isinstance(stmt, (ast.Assign, ast.Expr, ast.Return)) for stmt in test.body)):
+            or any(not isinstance(stmt, (ast.Assign, ast.Expr, ast.Return)) for stmt in test.body)
+            or len(_bindings(ast.walk(test), test_loss[1])) != 1 or len(test_forwards) != 1
+            or any(n.lineno > test_forwards[0].lineno for n in ast.walk(test) if isinstance(n, ast.Call)
+                   and ast.unparse(n.func) == model + '.eval')):
         return None
     for function in (helper, test):
         nodes = list(ast.walk(function))
@@ -222,12 +266,35 @@ def author_study_contract(plan, packet, workspace):
     if any(isinstance(n, (ast.NamedExpr, ast.Lambda, ast.Yield, ast.YieldFrom, ast.ListComp, ast.DictComp,
                           ast.SetComp, ast.GeneratorExp)) for n in ast.walk(test)):
         return None
+    # Keep the author's own terminal scalar sealed with the predictions for an independent check after selection.
+    score_inputs = [test_loss[1] + '[idx_test]', val[2] + '[idx_test]']
+    score = _single(n for n in test.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
+                    and ast.unparse(n.value.func) == 'accuracy' and not n.value.keywords
+                    and [ast.unparse(a) for a in n.value.args] == score_inputs)
+    score_name = None
+    if score and len(score.targets) == 1 and len(_bindings(ast.walk(test), score.targets[0].id)) == 1:
+        score_name = score.targets[0].id
+    returns = [n for n in test.body if isinstance(n, ast.Return)]
+    if returns:
+        if len(returns) != 1 or returns[0] is not test.body[-1] or returns[0].value is None:
+            return None
+        expression = list(ast.walk(returns[0].value))
+        reads = {ast.unparse(n) for n in expression if isinstance(n, (ast.Subscript, ast.Name))}
+        if score_name not in reads and not set(score_inputs).issubset(reads):
+            return None
+        terminal_accuracy = {'source': 'return'}
+    else:
+        if not score_name:
+            return None
+        terminal_accuracy = {'source': 'local', 'name': score_name}
     return {'source': source, 'function': helper.name, 'function_line': helper.lineno, 'logits': val[1],
             'model': model, 'optimizer': ast.unparse(update.func.value), 'forward_inputs': list(args), 'labels': val[2],
             'validation_loss': val[0], 'best_validation_loss': best,
             'selection_line': loop.lineno if final_epoch else tail[0].lineno,
             'epoch_selection': 'last' if final_epoch else 'minimum_validation_loss', 'epoch_limit': workload[0],
-            'test_function_line': test.lineno, 'terminal_test_line': call.lineno, 'accuracy_helper': accuracy,
+            'test_function_line': test.lineno, 'terminal_test_line': call.lineno, 'test_logits': test_loss[1],
+            'terminal_prediction_check': 'all_node_classes_match_selected_epoch', 'accuracy_helper': accuracy,
+            'terminal_accuracy': terminal_accuracy,
             'train_loss_line': train[3], 'validation_loss_line': val[3], 'validation_loss_function': val[4],
             'test_loss_line': test_loss[3],
             'lr_line': lr[1], 'seed_line': seed[1], 'torch_seed_line': rng.lineno,
@@ -235,4 +302,5 @@ def author_study_contract(plan, packet, workspace):
             'original_lr': lr[0], 'original_seed': seed[0], 'seeds': [2021, 2022],
             'search_space': {'lr': [lr[0] / 2, lr[0] * 2]}, 'parameter_policy': 'half_or_double_native_lr',
             'selection_split': 'idx_val', 'confirmation_split': 'idx_test', 'metric': 'accuracy',
+            'heldout_access': 'original_terminal_test_in_each_trial',
             'confirmation_threshold': 'strictly_greater_on_both_seeds'}

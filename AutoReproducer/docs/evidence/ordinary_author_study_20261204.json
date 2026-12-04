@@ -241,14 +241,148 @@
       "optimization_spec.json": "70b6f1c4994f1349e0408394d5fb1337b5c935f92b7c2d90d43b18c11e448e65",
       "selection.json": "768c2a08de0592d78c372a20db08fd71aef3158b2b1176c82d87d593ffb63f67",
       "optimization.json": "eef82d5e071d1d6db2c5cfde12f94d3be18d18753da0608b7375d856c0c37ed7"
+    },
+    "terminal_verification_rerun": {
+      "scope": "Fresh six-run CPU replay of the frozen public README command with terminal prediction verification. Each original author process reads the test indices and prints its terminal accuracy. Candidate ranking only uses validation accuracy. Study timing starts after the original baseline.",
+      "source_revision": "1600b5b748b3976413d1e307540ccc62605b4d6d",
+      "original": {
+        "learning_rate": 0.01,
+        "seed": 42,
+        "process_seconds": 14.25,
+        "updates": 200,
+        "accuracy": 0.841,
+        "exit_code": 0,
+        "natural_return": true
+      },
+      "budget_seconds": 360,
+      "study_elapsed_s": 191.687,
+      "selection": {
+        "study_sha256": "58de83d8172f0b320b9f933be6637c63f89b9d4c5054f12e9abb3050db4e080f",
+        "selected_run": "candidate_2_2021",
+        "metric": "accuracy",
+        "validation_value": 0.81
+      },
+      "selected_learning_rate": 0.02,
+      "terminal_accuracy_binding": {
+        "source": "local",
+        "name": "acc_test"
+      },
+      "terminal_prediction_check": "all_node_classes_match_selected_epoch",
+      "trials": [
+        {
+          "label": "baseline_2021",
+          "seed": 2021,
+          "learning_rate": 0.01,
+          "validation_accuracy": 0.8,
+          "updates": 200,
+          "terminal_predictions_sha256": "b42343113f8f32745e0700100c6f8bb7cf02b1e3e35d14c7d6ce8f46cf524290",
+          "trial_sha256": "a9a97b0fa087644e7a0dec3720ea506eecc5b1895eafe124455e4d8d97b2e016",
+          "stdout_sha256": "521be47db82759323f82fbc574c7ed8acf9dab40f8726e800587aff7270fd3a8",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.817,
+          "author_accuracy": 0.817,
+          "heldout_samples": 1000,
+          "holdout_sha256": "4068cdbc647aec3e4cbdfeac0bc754950f16d57edaa1fcd186eb7de63a409beb"
+        },
+        {
+          "label": "candidate_1_2021",
+          "seed": 2021,
+          "learning_rate": 0.005,
+          "validation_accuracy": 0.8033333333333333,
+          "updates": 200,
+          "terminal_predictions_sha256": "867d70a24963d75f71e6420890f937f8e7b825a64680ab747270406218bf682f",
+          "trial_sha256": "b38d324d55e8ecca9075daa5cb65700bd05e48a42122a7f5c32844897ef0d0b9",
+          "stdout_sha256": "c0ce2a5ac925503083e0edde3351ef3fabd99fa3a62559a65015e52211382b6a",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true
+        },
+        {
+          "label": "candidate_2_2021",
+          "seed": 2021,
+          "learning_rate": 0.02,
+          "validation_accuracy": 0.81,
+          "updates": 200,
+          "terminal_predictions_sha256": "883107a81fd68dae99fcfc42e47df45033082856763dd38969c13b10ab05105b",
+          "trial_sha256": "cd41171af95e9a4000275a73638ac4b0574908fc1552faaca16bae3da8f68010",
+          "stdout_sha256": "39b7292bf4ef28514d3d361855f042492942121e125576095fdd48c90a366b4d",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.835,
+          "author_accuracy": 0.835,
+          "heldout_samples": 1000,
+          "holdout_sha256": "42f31b7cd19cb885e5cf3543e35b170a57f53fadab43bef66a08813276adbf30"
+        },
+        {
+          "label": "baseline_2022",
+          "seed": 2022,
+          "learning_rate": 0.01,
+          "validation_accuracy": 0.8166666666666667,
+          "updates": 200,
+          "terminal_predictions_sha256": "1345857037759f1446f6367ac8169146e981e75523661b076c74438fe61df041",
+          "trial_sha256": "1f58fc38ff5b9e24c356e0e150ca1cfe57d6d61560ff0896abb85e11af73f457",
+          "stdout_sha256": "d41720a77881ac5cdb020214087799e60cb045dc6f29c1dc39329adad5bf4f49",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.831,
+          "author_accuracy": 0.831,
+          "heldout_samples": 1000,
+          "holdout_sha256": "b84d87cf176124ba4dea3f647173a93977efda24ea026ff8c97f09c8b8e8014b"
+        },
+        {
+          "label": "candidate_2022",
+          "seed": 2022,
+          "learning_rate": 0.02,
+          "validation_accuracy": 0.8066666666666666,
+          "updates": 200,
+          "terminal_predictions_sha256": "aec849e4333107dfc1e10d29b09fe5d97af5697825eefa3c9f1551d6fc30df6c",
+          "trial_sha256": "138fdb301e690d2e82a00a6e1bdd8a5222e8a6f53ac62b1462b970b4fd1af4e3",
+          "stdout_sha256": "bdf117e6a0acca2fd589c1ceb6103880a628bb3eb913d6c34c3b730a4717a475",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.842,
+          "author_accuracy": 0.842,
+          "heldout_samples": 1000,
+          "holdout_sha256": "f9d751148365051d45d95447d95fc2bb1a9f4720d07fff7949d707aef078ea6b"
+        }
+      ],
+      "confirmation": [
+        {
+          "seed": 2021,
+          "metric": "accuracy",
+          "status": "completed",
+          "baseline": 0.817,
+          "candidate": 0.835,
+          "pass": true
+        },
+        {
+          "seed": 2022,
+          "metric": "accuracy",
+          "status": "completed",
+          "baseline": 0.831,
+          "candidate": 0.842,
+          "pass": true
+        }
+      ],
+      "status": "validated_gain",
+      "artifacts_sha256": {
+        "experiment_spec.json": "6c528bab1b266bcbcf7eeeaf5d7294f8d683a0f772900d854ee6d6ac7b04bfa2",
+        "source_packet.json": "7e43584dccaa681563dac34b6d53718ef4dd1a4e9cefb0ae5176da5900fdc51e",
+        "execution.json": "b9f982a50a491b802a2a18309871896d64e1513e9c89afceaffe6079122d9b7b",
+        "dataset.json": "0a5eb8c5548ed9e3d2a5b98eabfe118ec8fc02fcdf8bce4f7f741623a616139c",
+        "optimization_spec.json": "c09cb8f0ef4e77925cf961cf7d2e6973c6ba08e2895a7c8c067ac82e5b9d8f2a",
+        "selection.json": "2d659367b0add363db04853f37422afe7b827e1a48f79cc468e5fdd167f3e7a0",
+        "optimization.json": "ffab265c859092ce85cbf8940cdf3cbaa30e2e7fe950e46cfc72082f4277e800"
+      },
+      "comparison_scope": "The untouched seed-42 baseline printed 0.8060 in the first run and 0.8410 here. The original command does not pin PYTHONHASHSEED and pygcn/utils.py enumerates a set of class labels. The study pins PYTHONHASHSEED=0 across all five copies, verifies identical labels and split hashes and compares only matched study seeds. The cause of the original run-to-run difference was not isolated."
     }
   },
   "synthetic_pdf_integration": {
     "scope": "Synthetic PDF and frozen repository with a scripted planner, real service, CPU subprocesses, saved report and report ZIP export.",
-    "run_id": "repository_e25ab965ba7c4e37b6d29527cd178ce9",
-    "report_sha256": "b4beb1bff14c6cf5b5b74b655967cf1aa5a45127881becac19dcf7d86b440a9a",
-    "optimization_sha256": "289f4bb5e601c64f66179e4516282dd8593a50ffd42cd7f3b0e6452030fdbbaa",
-    "zip_payload_sha256": "3698031bab5083a5438b29df5b4be0842fec466305100fc94a89c60932224a59",
+    "run_id": "repository_67903e895f934cd290f1bab06790f79e",
+    "report_sha256": "d6fc593383e8c8e93d7ed40fd0ee64aa0e614b5aa017add20d17ec25cd67cb94",
+    "optimization_sha256": "26aea3ce2ab3476f4cbe241732dffd14fa8007be0a0da6848f83cdb04ef137a4",
+    "zip_payload_sha256": "7e3ac673f8989c862c11023d1f8582a26837035dfc01efeaba4d1cc4e81b0a20",
     "manifest_members_verified": 5,
     "exported_trial_receipts": 5,
     "original_argv": [
@@ -256,5 +390,15 @@
       "train.py"
     ],
     "status": "validated_gain"
+  },
+  "synthetic_terminal_mismatch": {
+    "scope": "Synthetic PDF and native CPU training. The final training callback negates model weights after computing validation logits.",
+    "run_id": "repository_69b4b974efa54d788f552c34e5c2e01a",
+    "original_author_exit_code": 0,
+    "study_status": "failed",
+    "selection_created": false,
+    "trial_measurement_created": false,
+    "stderr_sha256": "81d2203a011bf7a013c0c3f9694a8707a2fdf9601e4634dd364ac74021952cda",
+    "optimization_sha256": "53ce6e1d76e836b2fb5499aa8932538b4ac98dc1f780ac68ec43490075b56326"
   }
 }

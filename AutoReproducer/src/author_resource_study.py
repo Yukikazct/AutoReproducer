@@ -156,8 +156,12 @@ class AuthorClassificationStudy:
         if not actual or len(actual) != len(predicted):
             raise ValueError('完整留出预测缺失')
         value = sum(a == p for a, p in zip(actual, predicted)) / len(actual)
+        author_accuracy = obs.get('author_accuracy')
+        if type(author_accuracy) not in (int, float) or not math.isclose(value, author_accuracy, rel_tol=1e-6, abs_tol=1e-7):
+            raise ValueError('冻结候选后的独立留出准确率与作者末次测试值不一致')
         write_json(path.parents[2] / 'holdout.json', {'study_sha256': self.contract_hash, 'accuracy': value,
-            'samples': len(actual), 'predictions_sha256': record['measurement']['heldout_sha256']})
+            'author_accuracy': author_accuracy, 'samples': len(actual),
+            'predictions_sha256': record['measurement']['heldout_sha256']})
         if self.remaining() <= 0:
             raise TimeoutError('留出评估预算已耗尽')
         return value
