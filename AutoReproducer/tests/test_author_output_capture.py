@@ -155,3 +155,80 @@ def test_output_metrics_join_the_production_metric_collection(tmp_path, monkeypa
     rows, errors = collect_author_metrics(execution, workspace=tmp_path, sources=sources)
     assert not errors and len(rows) == 1 and rows[0]['value'] == .81
     assert rows[0]['id'] == 'train:file:0'
+
+
+def observe_json(tmp_path, monkeypatch, script, *, inputs=(), terminal=True):
+    original = b'{"accuracy": 0.99}'
+    example = tmp_path / 'scores.json'
+    example.write_bytes(original)
+    source = tmp_path / 'train.py'
+    source.write_text(script, encoding='utf-8')
+    sources = {p.name: digest(p) for p in (example, source)}
+    monkeypatch.chdir(tmp_path)
+    capture = AppendOutputCapture(tmp_path, tmp_path / '_autorepro_capture', sources, 'train', inputs,
+                                  terminal_json=terminal)
+    try:
+        capture.install()
+        exec(compile(script, str(source), 'exec'), {'__name__': '__main__'})
+        outputs = capture.finish()
+    finally:
+        capture.close()
+    return outputs, sources, example
+
+
+JSON_WRITER = (
+    "import json, os\n"
+    "output_dir = '.'\n"
+    "with open(os.path.join(output_dir, 'scores.json'), 'w', encoding='utf-8') as stream:\n"
+    "    json.dump({'rows': [{'accuracy': .81}]}, stream)\n"
+)
+
+
+def test_tracked_json_dump_preserves_original_and_exposes_only_verified_new_artifact(tmp_path, monkeypatch):
+    code = JSON_WRITER + (
+        "from pathlib import Path\n"
+        "assert json.loads(Path('scores.json').read_bytes())['rows'][0]['accuracy'] == .81\n"
+        "with open('scores.json') as reader: assert json.load(reader)['rows'][0]['accuracy'] == .81\n"
+    )
+    outputs, sources, original = observe_json(tmp_path, monkeypatch, code)
+    assert digest(original) == sources[original.name]
+    assert len(outputs) == 1
+    evidence = outputs[0]
+    assert evidence['kind'] == 'json_replacement'
+    assert evidence['original_sha256'] == digest(original)
+    assert evidence['source_sha256'] == sources['train.py']
+    assert evidence['source_line'] == 3 and evidence['redirected'] is True
+    mirror = tmp_path / evidence['captured_path']
+    assert digest(mirror) == evidence['captured_sha256'] != digest(original)
+    receipt = {'step': {'id': 'train'}, 'natural_return': True, 'output_files': outputs}
+    assert read_output_metrics([receipt], tmp_path, sources) == ([], [])
+    mirror.write_text('{"accuracy": 1}', encoding='utf-8')
+    rows, errors = read_output_metrics([receipt], tmp_path, sources)
+    assert not rows and errors
+
+
+@pytest.mark.parametrize('prefix,inputs,terminal', [
+    ("from pathlib import Path\nold = Path('scores.json').read_bytes()\n", (), True),
+    ("with open('scores.json') as stream: old = stream.read()\n", (), True),
+    ("import os\nfd = os.open('scores.json', os.O_RDONLY)\nos.close(fd)\n", (), True),
+    ('', ('scores.json',), True),
+    ('', (), False),
+])
+def test_declared_or_read_json_inputs_and_multi_step_rewrites_reach_frozen_check(
+        tmp_path, monkeypatch, prefix, inputs, terminal):
+    from src.discovered_repository_reproduction import verify_snapshot
+    outputs, sources, example = observe_json(tmp_path, monkeypatch, prefix + JSON_WRITER,
+                                             inputs=inputs, terminal=terminal)
+    assert not outputs and digest(example) != sources[example.name]
+    with pytest.raises(ValueError, match='scores.json'):
+        verify_snapshot(tmp_path, {'files': sources}, {})
+
+
+@pytest.mark.parametrize('script', [
+    "with open('scores.json', 'w') as stream:\n    stream.write('{}')\n",
+    JSON_WRITER.replace("os.path.join(output_dir, 'scores.json')", "'scores.json'"),
+    JSON_WRITER.replace("output_dir", "config_dir"),
+])
+def test_arbitrary_json_edit_is_not_accepted_as_an_output_dump(tmp_path, monkeypatch, script):
+    outputs, sources, example = observe_json(tmp_path, monkeypatch, script)
+    assert not outputs and digest(example) != sources[example.name]

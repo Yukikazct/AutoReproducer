@@ -2357,15 +2357,22 @@
       ],
       "repository_url": "https://github.com/eyal-weiss/CSNA-public",
       "repository_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "experiment": "Table 3, CSNA lite, Texas first-layer edge concordance; 10 splits. The original run command writes Texas results before summarization.",
           "evidence": "https://arxiv.org/pdf/2603.24291"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "ten_splits_completed_tracked_json_replacement_failed_source_integrity",
+          "frozen_commit": "445b90934fc11d3e33d77661955ef74193d4c28a",
+          "evidence": "docs/evidence/csna_browser_20261204.json"
         }
-      ]
+      ],
+      "retirement_reason": "The original browser trial trained ten Texas splits with 830 optimizer updates. The author replaced a tracked result JSON and the frozen integrity check failed before report comparison."
     },
     {
       "id": "sgnn-ls",

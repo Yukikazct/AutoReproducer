@@ -1,0 +1,146 @@
+{
+  "paper_id": "csna",
+  "date": "2026-12-04",
+  "input": "real_browser_pdf_upload",
+  "trial": "csna01",
+  "product_commit": "445b90934fc11d3e33d77661955ef74193d4c28a",
+  "product_source_sha256": "a2e6a7d1509edf10986f73418785ce87c589b1cc76567b1dae1675bf0925c005",
+  "product_file_count": 220,
+  "pdf_sha256": "8795bd03da4e9db6b7bf9486b558a180015344f5c47dd9259b2f8f6cc009a158",
+  "author_repository": "https://github.com/eyal-weiss/CSNA-public",
+  "author_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
+  "request": {
+    "method": "CSNA lite first-layer edge concordance (Table 3)",
+    "dataset": "Texas",
+    "strict_validation": false
+  },
+  "run_id": "repository_dc031d2924df4680987bc04e14d17837",
+  "author_argv": [
+    "python",
+    "src/experiments/edge_separation.py",
+    "run",
+    "Texas"
+  ],
+  "author_natural_return": true,
+  "optimizer_steps": 830,
+  "terminal_state": "ERROR",
+  "terminal_error": "执行后固定源码或适配文件改变: results/edge_separation/Texas.json",
+  "original_author_result": {
+    "path": "results/edge_separation/Texas.json",
+    "sha256": "5c06147d5050b670d7856fcfabecb80bf589b74177b4822b27cf971aceb3bad7",
+    "bytes": 13344
+  },
+  "observed_author_result": {
+    "sha256": "7a49d64eb6cf3ec4058d2a531efac3f4e999245906e6205ec15d8fbc8b513e50",
+    "bytes": 13837,
+    "dataset": "Texas",
+    "regularizer": false,
+    "layer": "L0",
+    "per_split": [
+      {
+        "split": 0,
+        "auc_all": 0.8794342164346655,
+        "auc_with_selfloops": 0.9824067096943289
+      },
+      {
+        "split": 1,
+        "auc_all": 0.4746295464750786,
+        "auc_with_selfloops": 0.9233365003440028
+      },
+      {
+        "split": 2,
+        "auc_all": 0.8089357880556803,
+        "auc_with_selfloops": 0.9721193853815155
+      },
+      {
+        "split": 3,
+        "auc_all": 0.6093399191737764,
+        "auc_with_selfloops": 0.9429938079481047
+      },
+      {
+        "split": 4,
+        "auc_all": 0.48922317018410416,
+        "auc_with_selfloops": 0.9254660420011139
+      },
+      {
+        "split": 5,
+        "auc_all": 0.5678042209250113,
+        "auc_with_selfloops": 0.9369328047701733
+      },
+      {
+        "split": 6,
+        "auc_all": 0.6369555455770094,
+        "auc_with_selfloops": 0.9470235560069455
+      },
+      {
+        "split": 7,
+        "auc_all": 0.6041760215536597,
+        "auc_with_selfloops": 0.9422402778232808
+      },
+      {
+        "split": 8,
+        "auc_all": 0.7079030085316569,
+        "auc_with_selfloops": 0.9573764046784392
+      },
+      {
+        "split": 9,
+        "auc_all": 0.5478221823080377,
+        "auc_with_selfloops": 0.9340169708088982
+      }
+    ]
+  },
+  "external_result_check": {
+    "source": "Newly written author JSON copied during the ordinary browser execution. Same reduction as np.mean / np.std in the frozen author's summarize function. This calculation was outside the product report.",
+    "auc_all_mean": 0.6326223619218679,
+    "auc_all_population_sd": 0.1248828467832962,
+    "auc_with_selfloops_mean": 0.9463912459456802,
+    "paper": {
+      "page": 13,
+      "table": 3,
+      "row": "Texas",
+      "columns": {
+        "AUC": {
+          "mean": 0.63,
+          "std": 0.12
+        },
+        "AUC with Self-Loops": 0.95
+      },
+      "url": "https://arxiv.org/pdf/2603.24291"
+    }
+  },
+  "product_comparison": null,
+  "paper_metrics_verified": null,
+  "history_browser_download_verified": false,
+  "cleanup": {
+    "status": "released",
+    "passed": true,
+    "checks": {
+      "cleanup_released": true,
+      "cleanup_has_no_errors": true,
+      "cleanup_has_no_remaining": true,
+      "training_python_released": true,
+      "docker_released": true,
+      "runtime_downloads_released": true,
+      "dependency_files_removed": true,
+      "training_environments_removed": true,
+      "final_report_retained": true,
+      "report_result_archive_retained": true,
+      "run_report_retained": true,
+      "run_result_retained": true,
+      "cleanup_receipt_retained": true,
+      "source_workspace_retained": true,
+      "application_python_retained": true,
+      "cleanup_receipt_matches": true,
+      "run_result_cleanup_matches": true,
+      "report_result_archive_cleanup_matches": true
+    }
+  },
+  "receipt_sha256": {
+    "original_author_receipt": "90c4a2504462dee5309bd0737adc7b4f32f85e912f5d32a234d6f4d58dcdc139",
+    "product_freeze": "a3e231577a45f1e9a3477a342cc5f27a5b27ab58a46c835401fc9731dccca081",
+    "browser_request": "76946b2d74aab44523b01dc552878013ba0f355e55a931ac1a37752b66faedde",
+    "browser_failure": "118a10cdfd35ee340375084b858983b4a0237f12f38fcfab5de621c551468651",
+    "browser_full_result": "0a9ac81f4e637ced9a19a974f557b7ae3dd797e1df6d56a5a57316a52676a876",
+    "cleanup": "25531e907af9b850c342bd9a0b2324304a44a2b29b25f3c8653d0738eb522d3d"
+  }
+}

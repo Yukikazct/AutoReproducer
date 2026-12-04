@@ -101,7 +101,10 @@ for namespace in config.get('repository_namespaces', []):
     package.__spec__ = ModuleSpec(name, loader=None, is_package=True)
     package.__spec__.submodule_search_locations = package.__path__
     sys.modules[name] = package
-outputs = AppendOutputCapture(workspace, runtime, config['source_files'], identifier, config.get('data_files', {}))
+# This mirror lives in the observed process. A later command must never see an
+# old checked-in result in place of its predecessor's new output.
+outputs = AppendOutputCapture(workspace, runtime, config['source_files'], identifier, config.get('data_files', {}),
+                              terminal_json=len(config['steps']) == 1)
 outputs.install()
 try:
     try:
