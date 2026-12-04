@@ -384,6 +384,13 @@ def _selected_paper_metric(reference, refs, pages):
     header = local(reference.get('column_quote'))
     column = reference.get('column_evidence') or {}
     if header and column.get('status') == 'verified':
+        if column.get('dataset_definition'):
+            from src.author_annotated_table import reports_percent_accuracy
+            caption = column['caption_quote']
+            if reports_percent_accuracy(caption):
+                return result(caption, ['accuracy'])
+            return {'status': 'unknown', 'page': page, 'quote': caption, 'requires_metric_binding': True,
+                    'reason': 'The annotated cell lacks a caption identifying its reported quantity and unit'}
         labels = column.get('column_labels') or []
         alias = column.get('metric_alias')
         if alias:
@@ -725,9 +732,15 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 raise ValueError(evidence['reason'].replace('dataset/metric column',
                                                            'dataset column for the selected metric'))
             parameter_axis = evidence.get('parameter_axis')
+            definition = evidence.get('dataset_definition') if reference['column_verified'] else None
             if needs_dataset_group and not (evidence['status'] == 'verified'
-                                            and (evidence.get('dataset_group') or parameter_axis)):
+                                            and (evidence.get('dataset_group') or parameter_axis or definition)):
                 raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            if definition:
+                reference['dataset'] = definition['name']
+                condition = evidence['condition']
+                context_notes.append(f"论文所选单元格附有条件 {condition['quote']}（{condition['meaning']}），"
+                                     '实际运行是否满足该条件仍需独立核验')
             if parameter_axis:
                 if not allow_reference_only:
                     raise ValueError('Parameter-axis comparisons require separate confirmation of the actual settings')

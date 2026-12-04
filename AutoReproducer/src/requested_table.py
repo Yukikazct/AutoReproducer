@@ -2,6 +2,7 @@
 import hashlib
 import re
 
+from src.author_annotated_table import annotated_dataset_header, reports_percent_accuracy
 from src.author_table_evidence import locate_table_value
 from src.experiment_request import _NUMBER
 
@@ -41,7 +42,7 @@ def _table_cell(metric, method, dataset, page, caption, refs):
         raise ValueError('Requested paper table needs one original method or dataset row')
     index, row = rows[0]
     for position, last_header_line in enumerate(lines[:index]):
-        if not column_label.search(last_header_line):
+        if not column_label.search(last_header_line) and not annotated_dataset_header(last_header_line):
             continue
         for start in range(position, max(-1, position - 3), -1):
             header = '\n'.join(lines[start:position + 1])
@@ -61,9 +62,14 @@ def _table_cell(metric, method, dataset, page, caption, refs):
     cited = _cited_span(refs, page, *cell['row_span'])
     if cell['status'] != 'verified' or not cited:
         raise ValueError('Requested paper table cell differs from the reference or is absent from its PDF citations')
+    if cell.get('dataset_definition') and not (
+            reports_percent_accuracy(cell['caption_quote']) and metric['name'] == 'accuracy'
+            and metric.get('unit') == 'percent'):
+        raise ValueError('Requested paper table metric or unit lacks an explicit matching annotated score caption')
     return {'metric': metric['name'], 'reference': cell['value'], 'row_span': cell['row_span'],
             'header_span': cell['header_span'], 'column_index': cell['column_index'],
-            'cell_quote': cell['cell_quote'], 'citation': cited}
+            'cell_quote': cell['cell_quote'], 'citation': cited,
+            **{key: cell[key] for key in ('condition', 'dataset_definition') if key in cell}}
 
 
 def _selected_caption(number, pdf):
