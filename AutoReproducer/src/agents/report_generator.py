@@ -1593,7 +1593,8 @@ class ReportGeneratorAgent(BaseAgent):
                            "（论文证据不足，未获得实现）" if execution.get("evidence_status") == "insufficient_evidence" else
                           "（代码未通过执行前检查）"))
             lines.append(f"- **未运行原因**: {execution.get('reason', 'N/A')}")
-        elif execution.get("mode") == "repository" and execution.get("executed") is False:
+        elif ((execution.get("mode") == "repository" and execution.get("executed") is False)
+              or (not execution and validation.get("status") == "analysis_failed")):
             lines.append("- **执行状态**: ⏳ 未运行（训练尚未开始）")
         else:
             state = "⏹ 已中断" if final.get("cancelled") else "✅ 成功" if final.get("success") else "❌ 失败"
@@ -1715,7 +1716,11 @@ class ReportGeneratorAgent(BaseAgent):
         elif validation.get("status") == "reference_not_met":
             state_text = "⚠️ 选定论文实验已完成，数值参考未达到"
         elif validation.get("status") == "analysis_failed":
-            state_text = "⏳ 未进入训练（论文或实验协议分析未完成）"
+            gate = (data.get("repository_analysis") or {}).get("gate") or {}
+            if gate.get("pass") is False or data.get("analysis_status") == "public_readiness_rejected":
+                state_text = "⏳ 未进入训练（公开协议分析未通过）"
+            else:
+                state_text = "⏳ 未进入训练（论文或实验协议分析未完成）"
         elif validation.get("status") == "inconclusive":
             state_text = "⚠️ 参考实验已完成（实验协议仍待核验）"
         elif validation.get("is_reproduced"):

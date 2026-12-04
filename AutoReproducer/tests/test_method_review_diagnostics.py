@@ -91,6 +91,7 @@ def test_report_explains_failed_review_and_preserves_accepted_review():
     assert "**失败阶段**: 资源核对" in report
     assert "缺少入口映射" in report
     assert "训练尚未开始" in report
+    assert "未进入训练（公开协议分析未通过）" in report
     assert "**执行状态**: ⏳ 未运行" in report
     assert "❌ 失败" not in report
     assert "在线来源分析：reader" in report
