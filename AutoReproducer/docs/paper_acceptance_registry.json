@@ -2461,6 +2461,24 @@
           "evidence": "docs/evidence/pc_conv_static_20261204.json"
         }
       ]
+    },
+    {
+      "id": "akgnn",
+      "title": "Adaptive Kernel Graph Neural Network",
+      "aliases": ["AKGNN"],
+      "source_ids": ["arxiv:2112.04575"],
+      "pdf_sha256": ["1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2"],
+      "repository_url": "https://github.com/jumxglhf/AKGNN",
+      "repository_revision": "5082d24672d3e0627efe368834929b08f0060e0d",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1 AKGNN on the Cora public split, final selected test accuracy",
+          "evidence": "docs/evidence/akgnn_static_20261204.json"
+        }
+      ]
     }
   ]
 }
