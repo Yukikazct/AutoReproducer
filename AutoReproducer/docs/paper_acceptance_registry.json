@@ -2452,15 +2452,22 @@
       ],
       "repository_url": "https://github.com/uestclbh/PC-Conv",
       "repository_revision": "3307b4fcd54f3f6cac5c6cd22b7f2087deefb323",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-04",
           "outcome": "preflight_verified",
           "experiment": "Table 2 semi-supervised Cora node classification with PCNet across ten author-seeded splits.",
           "evidence": "docs/evidence/pc_conv_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_protocol_unavailable_author_data_download_connection_reset",
+          "frozen_commit": "b3b299c1d78f30d52b3f7e5d9a9f7d7ed618e142",
+          "evidence": "docs/evidence/pc_conv_browser_20261204.json"
         }
-      ]
+      ],
+      "retirement_reason": "The unused PDF trial could not bind a strict protocol. The fallback author program reached the Planetoid data loader and exited on a connection reset before training."
     },
     {
       "id": "akgnn",
