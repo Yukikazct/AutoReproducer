@@ -535,7 +535,7 @@ class DiscoveredRepositoryReproduction:
                                  "冻结所选实验协议，捕获作者权重并在独立进程中复算完整测试集指标。")}}
                 event('assess_resources', 'running')
                 assessment = assess_resources(resource_options, spec_sha256=data['spec_sha256'],
-                                              plan=candidate_plan, packet=candidate_packet)
+                                              plan=candidate_plan, packet=candidate_packet, workspace=workspace)
                 data['resource_assessment'] = assessment
                 write_json(run_dir / 'resource_assessment.json', assessment)
                 event('assess_resources', 'success', assessment['recommendation']['reason'])

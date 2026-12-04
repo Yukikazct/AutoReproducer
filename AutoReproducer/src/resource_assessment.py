@@ -56,11 +56,7 @@ def _cli_numbers(argv, names):
     return values
 
 
-def _literal_defaults(text, names):
-    try:
-        nodes = ast.walk(ast.parse(text))
-    except (SyntaxError, ValueError):
-        return []
+def _literal_defaults(nodes, names):
     values = []
     for node in nodes:
         if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute)
@@ -75,13 +71,45 @@ def _literal_defaults(text, names):
     return values
 
 
-def _plan_workload(plan, packet):
+def _check_reassigned_repetitions(facts, nodes, packet, step, workspace):
+    """A parser default or explicit option can be replaced before the author's training loop."""
+    namespaces = set()
+    for node in nodes:
+        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Attribute) and node.value.func.attr == 'parse_args'):
+            namespaces.update(target.id for target in node.targets if isinstance(target, ast.Name))
+    writes = {node.attr for node in nodes if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+              and node.value.id in namespaces and isinstance(node.ctx, (ast.Store, ast.Del))
+              and node.attr in _OPTIONS['repetitions']}
+    if not writes:
+        return
+    facts.pop('repetitions', None)
+    if len(writes) != 1 or workspace is None:
+        return
+    from src.discovered_repository_plan import _effective_author_parameters
+    try:
+        parameters = _effective_author_parameters(packet, step, workspace)
+    except (ValueError, KeyError, SyntaxError, OSError):
+        # The source or tensor may be missing, ambiguous or outside the supported static grammar.
+        return
+    declaration = parameters.get(next(iter(writes))) or {}
+    binding = declaration.get('tensor_shape_binding')
+    if binding and _positive(declaration['value']):
+        facts['repetitions'] = _fact(declaration['value'], {
+            **declaration['source'], 'kind': 'frozen_tensor_shape', 'tensor_shape_binding': binding})
+
+
+def _plan_workload(plan, packet, workspace):
     steps = [step for step in plan.get('steps', []) if step.get('kind') == 'train']
     if len(steps) != 1:
         return {}
     step = steps[0]
     path = (step.get('entrypoint') or {}).get('source_path')
     source = packet.get('repository', {}).get('files', {}).get(path) or {}
+    try:
+        nodes = list(ast.walk(ast.parse(source.get('text', ''))))
+    except (SyntaxError, ValueError):
+        nodes = []
     result = {}
     for key, names in _OPTIONS.items():
         values = _cli_numbers(step.get('argv', []), names)
@@ -90,7 +118,7 @@ def _plan_workload(plan, packet):
         elif not values and not any(isinstance(token, str) and token.startswith('--')
                                     and token[2:].partition('=')[0].replace('-', '_') in names
                                     for token in step.get('argv', [])):
-            defaults = _literal_defaults(source.get('text', ''), names)
+            defaults = _literal_defaults(nodes, names)
             if len(defaults) == 1:
                 value, line = defaults[0]
                 result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
@@ -110,6 +138,8 @@ def _plan_workload(plan, packet):
         if _positive(repetitions):
             result['repetitions'] = _fact(repetitions, {'kind': 'frozen_capture',
                 'field': 'expected_runs' if 'expected_runs' in capture else 'kind'})
+    else:
+        _check_reassigned_repetitions(result, nodes, packet, step, workspace)
     return result
 
 
@@ -160,9 +190,9 @@ def _static_model_minimum(profile, estimate):
         estimate['minimum_ram_bytes'] = 3 * 4 * profile['parameters']['data_size']
 
 
-def assess_resources(options, *, spec_sha256, plan=None, packet=None, profile=None, capacity=None):
+def assess_resources(options, *, spec_sha256, plan=None, packet=None, workspace=None, profile=None, capacity=None):
     capacity = probe_host_capacity() if capacity is None else capacity
-    facts = _profile_workload(profile) if profile else _plan_workload(plan, packet)
+    facts = _profile_workload(profile) if profile else _plan_workload(plan, packet, workspace)
     estimate = _estimate(facts)
     if profile:
         _static_model_minimum(profile, estimate)

@@ -81,9 +81,17 @@ def _resource_lines(assessment):
               'training_samples': '训练样本数'}
     for key, fact in assessment.get('workload', {}).items():
         source = fact.get('source') or {}
-        locator = (f"冻结捕获协议 {source['field']}" if source.get('kind') == 'frozen_capture' else
-                   f"{source['path']}:{source['line']}（声明默认值）" if source.get('path') else
-                   f"冻结命令 {source['step']}" if source.get('step') else '冻结预设')
+        if source.get('kind') == 'frozen_tensor_shape':
+            bound = source['tensor_shape_binding']
+            locator = f"{source['path']}，{bound['path']} 中 {bound['tensor_key']}.shape[{bound['axis']}]"
+        elif source.get('kind') == 'frozen_capture':
+            locator = f"冻结捕获协议 {source['field']}"
+        elif source.get('path'):
+            locator = f"{source['path']}:{source['line']}（声明默认值）"
+        elif source.get('step'):
+            locator = f"冻结命令 {source['step']}"
+        else:
+            locator = '冻结预设'
         lines.append(f"- {labels.get(key, key)} {fact['value']}，依据 {_text(locator)}")
     if estimate.get('steps_per_epoch') and estimate.get('steps_per_run'):
         lines.append(f"- 按冻结配置估算，每轮 {estimate['steps_per_epoch']} 步，单次运行 {estimate['steps_per_run']} 步。")

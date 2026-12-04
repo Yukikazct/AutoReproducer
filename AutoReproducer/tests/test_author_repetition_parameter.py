@@ -71,6 +71,42 @@ def bind(packet, params, tmp_path):
     return params['runs']
 
 
+@pytest.mark.parametrize('case, expected', [
+    ('frozen_mask', 2), ('explicit_runs_overwritten', 2), ('changed_archive', None),
+    ('dynamic_runs', None), ('no_workspace', None), ('plain_default', 5), ('plain_flag', 7),
+])
+def test_resource_only_author_run_count(tmp_path, case, expected):
+    from src.assessment_report import assessment_lines
+    from src.resource_assessment import assess_resources, normalize_resource_request
+
+    overwrite = "    args.runs = tensors['train_mask'].shape[1]\n"
+    script = SCRIPT
+    if case == 'dynamic_runs':
+        script = script.replace(overwrite, "    args.runs = get_run_count()\n")
+    elif case.startswith('plain_'):
+        script = script.replace(overwrite, '')
+    packet, _, archive = setup_inputs(tmp_path, script)
+    if case == 'changed_archive':
+        archive.write_bytes(b'changed')
+    argv = ['python', 'train.py']
+    if case in ('explicit_runs_overwritten', 'plain_flag'):
+        argv.extend(['--runs', '7'])
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': argv,
+                       'entrypoint': {'kind': 'script', 'source_path': 'train.py'}}],
+            'capture': {'kind': 'author_process', 'device': 'cpu'}}
+    report = assess_resources(normalize_resource_request({'resource_options': {'mode': 'assess'}}),
+                              spec_sha256='frozen', plan=plan, packet=packet, capacity={},
+                              workspace=None if case == 'no_workspace' else tmp_path)
+    assert report['estimate']['repeat_count'] == expected
+    if expected == 2:
+        source = report['workload']['repetitions']['source']
+        assert source['quote'] == overwrite.strip()
+        binding = source['tensor_shape_binding']
+        assert binding['path'] == archive.name and binding['sha256'] == packet['file_inventory'][archive.name]['sha256']
+        assert binding['shape'] == [3, 2] and binding['axis'] == 1
+        assert any(archive.name in line and '重复次数 2' in line for line in assessment_lines({'resource_assessment': report}))
+
+
 def test_effective_run_bound_and_complete_partition_from_only_the_selected_archive(tmp_path):
     packet, params, path = setup_inputs(tmp_path)
     result = bind(packet,params,tmp_path)
