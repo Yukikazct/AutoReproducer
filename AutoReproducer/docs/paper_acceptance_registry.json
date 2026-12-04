@@ -2370,6 +2370,12 @@
           "outcome": "ten_splits_completed_tracked_json_replacement_failed_source_integrity",
           "frozen_commit": "445b90934fc11d3e33d77661955ef74193d4c28a",
           "evidence": "docs/evidence/csna_browser_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "regression_author_completed_json_mirrored_comparison_unavailable_history_downloads_verified",
+          "frozen_commit": "c0b44e4a54bab71c5c4f6ed5d718af3f8c17e750",
+          "evidence": "docs/evidence/csna_browser_20261204.json"
         }
       ],
       "retirement_reason": "The original browser trial trained ten Texas splits with 830 optimizer updates. The author replaced a tracked result JSON and the frozen integrity check failed before report comparison."
