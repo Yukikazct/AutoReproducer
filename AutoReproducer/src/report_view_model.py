@@ -386,8 +386,9 @@ class ReportViewModel:
                    'remaining': pending or ['当前记录中没有待处理项。']}, _metric_rows(data), contributions,
                    recorded, deepcopy(_map(recovery.get('usage'))), collaboration, experiment,
                    deepcopy(_map(data.get('resource_assessment'))), build_analysis(data, conclusion),
-                   {'plan': deepcopy(study.get('study')), 'status': optimization.get('status'),
-                    'reason': optimization.get('reason')} if study else {})
+                   {'plan': deepcopy(study.get('study') or optimization.get('resource_plan')),
+                    'status': optimization.get('status'), 'reason': optimization.get('reason')}
+                   if study or _map(_map(data.get('resource_assessment')).get('options')).get('mode') == 'explore' else {})
 
     def to_dict(self):
         return asdict(self)

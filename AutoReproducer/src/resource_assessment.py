@@ -333,7 +333,11 @@ def study_recommendation(result, profile, *, elapsed=0):
         return outcome
     if not seconds or result['recommendation']['status'] != 'likely_runnable':
         return outcome
-    baseline = seconds[1]
+    return budget_candidates(result, profile, seconds[1], budget, outcome)
+
+
+def budget_candidates(result, profile, baseline, budget, outcome):
+    """Reserve paired second-seed training and held-out evaluations before admitting candidates."""
     evaluation = max(3, result['probe'].get('evaluation_s') or 0) * 2
     options = []
     for key, values in profile['search_space'].items():

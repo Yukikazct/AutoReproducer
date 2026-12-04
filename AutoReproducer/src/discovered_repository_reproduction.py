@@ -386,8 +386,6 @@ class DiscoveredRepositoryReproduction:
         from src.strict_validation import normalize_strict_validation_request
         request = normalize_strict_validation_request(request)
         resource_options = normalize_resource_request(request)
-        if resource_options['mode'] == 'explore':
-            raise ValueError('自动调优目前支持 Neural ODE 和 SIREN 预设')
         strict_requested = request['strict_validation']
         execution_only = not strict_requested
         phases = [("prepare_repository", "FIND_RESOURCES", "ResourceFinder", "获取代码仓库"),
@@ -400,6 +398,8 @@ class DiscoveredRepositoryReproduction:
                   ("compare_author_claims", "VALIDATE", "ResultValidator", "对比作者输出与论文指标"),
                   ("assess_reproduction", "VALIDATE", "ResultValidator", "AI 结合合理误差判断复现情况"),
                   ("generate_report", "GENERATE_REPORT", "ReportGenerator", "生成运行报告")]
+        if resource_options['mode'] == 'explore':
+            phases.insert(-1, ("adaptive_optimization", "OPTIMIZING", "Optimizer", "按预算验证作者参数候选"))
         emit({"type": "pipeline_plan", "pipeline": "repository", "stages": [
             {"id": identifier, "agent": agent, "title": title, "status": "waiting"}
             for identifier, _, agent, title in phases]})
@@ -422,6 +422,8 @@ class DiscoveredRepositoryReproduction:
                 "optimization": {"mode": "off", "available": False, "optimized": False,
                                  "status": "disabled", "reason": "运行已冻结作者实验协议"}}
         data['reproduction_scope'] = 'author_code_execution'
+        if resource_options['mode'] == 'explore':
+            data['optimization'].update(mode='validate', requested=True, status='not_run', reason='等待原作者基线完成。')
         collaboration = current_collaboration()
         if collaboration:
             collaboration.attach(data)
@@ -442,8 +444,13 @@ class DiscoveredRepositoryReproduction:
 
         def record_stopped_execution(exc, stopped_phase):
             if getattr(exc, 'process_cleanup_confirmed', True) is False:
-                data['environment_cleanup'] = deepcopy(exc.cleanup_receipt)
+                data['environment_cleanup'] = deepcopy(getattr(exc, 'cleanup_receipt', None) or {
+                    'status': 'error', 'process_cleanup_confirmed': False})
             execution = getattr(exc, 'execution', None)
+            if stopped_phase == 'adaptive_optimization':
+                if execution is not None:
+                    data['optimization_execution'] = execution
+                return
             if stopped_phase == 'assess_resources':
                 data['execution'] = {'mode': 'repository', 'executed': False, 'success': False,
                                      'repository_executed': False, 'reason': '完整作者命令尚未启动。'}
@@ -808,6 +815,33 @@ class DiscoveredRepositoryReproduction:
                         category=getattr(last_plan_error, 'category', 'missing_information'),
                         planning_evidence={**evidence, 'candidate_attempts': deepcopy(attempts)}) from last_plan_error
                 raise ValueError("无法获取候选仓库源码。" + "；".join(attempt.get("error", "") for attempt in attempts))
+            if (resource_options['mode'] == 'explore' and data.get('repository_executed')
+                    and data['grounded_repository_plan']['scope'] == 'author_code_execution'):
+                from src.author_resource_study import explore_author_repository
+                phase = 'adaptive_optimization'
+                event(phase, 'running')
+                try:
+                    # Outcome recovery can replace the completed baseline with a separately frozen attempt.
+                    active_dir = Path(data['active_attempt_dir']) if data.get('active_attempt_dir') else run_dir
+                    study_workspace = active_dir / 'repo' if active_dir != run_dir else workspace
+                    final_plan = data['grounded_repository_plan']
+                    final_packet = read_json(active_dir / 'source_packet.json')
+                    if spec_digest(final_packet) != final_plan['evidence_sha256']:
+                        raise ValueError('最终作者运行的来源包与冻结计划不一致')
+                    effective_env = (data['execution'].get('effective_env_config')
+                                     or (data.get('environment_preparation') or {}).get('effective_env_config')
+                                     or data['env_config'])
+                    result = explore_author_repository(self, data, final_plan, final_packet, study_workspace,
+                        data['repository'], effective_env, lambda item: emit({**item, 'phase_id': phase}))
+                except (ValueError, OSError, KeyError, RuntimeError) as exc:
+                    if getattr(exc, 'process_cleanup_confirmed', True) is False:
+                        raise
+                    result = {'mode': 'validate', 'requested': True, 'available': False, 'optimized': False,
+                              'status': 'failed', 'reason': str(exc)}
+                    data['optimization'] = result
+                    write_json(run_dir / 'optimization.json', result)
+                event(phase, 'success' if result['status'] in {'tested_no_gain', 'validated_gain'} else 'skipped',
+                      result['reason'])
         except (KeyboardInterrupt, SystemExit) as exc:
             phase = getattr(exc, "reproduction_phase", phase)
             if investigation:
@@ -815,7 +849,11 @@ class DiscoveredRepositoryReproduction:
             data["interrupted"] = True
             record_stopped_execution(exc, phase)
             validation = data.get('validation') or {}
-            if phase in {'compare_author_claims', 'assess_reproduction'} and (
+            if phase == 'adaptive_optimization':
+                reason = '作者基线已归档，参数探索已中断。'
+                data['optimization'].update(status='interrupted', optimized=False, reason=reason)
+                write_json(run_dir / 'optimization.json', data['optimization'])
+            elif phase in {'compare_author_claims', 'assess_reproduction'} and (
                     validation.get('execution_status') == 'author_code_completed'
                     or validation.get('status') == 'author_code_completed'):
                 # Cancellation stops optional analysis without undoing the
@@ -888,14 +926,19 @@ class DiscoveredRepositoryReproduction:
             if getattr(exc, "planning_evidence", None) is not None:
                 data["plan_rejection"] = deepcopy(exc.planning_evidence)
                 write_json(run_dir / "plan_rejection.json", data["plan_rejection"])
-            data["validation"] = {"status": "execution_failed" if phase in {"execute_repository", "finish_execution"}
-                                  else "insufficient_evidence", "failure_phase": phase, "is_reproduced": None,
-                                  "failure_kind": getattr(exc, 'category', 'execution_failure' if phase in {'execute_repository','finish_execution'}
-                                                          else 'runtime_error'),
-                                  "result_level": "failed", "reason": error}
+            if phase != 'adaptive_optimization':
+                data["validation"] = {"status": "execution_failed" if phase in {"execute_repository", "finish_execution"}
+                                      else "insufficient_evidence", "failure_phase": phase, "is_reproduced": None,
+                                      "failure_kind": getattr(exc, 'category', 'execution_failure' if phase in {'execute_repository','finish_execution'}
+                                                              else 'runtime_error'),
+                                      "result_level": "failed", "reason": error}
             data.setdefault("execution", {"mode": "repository", "executed": False, "success": False,
                                           "repository_executed": False})
             event(phase, "error", error)
+        if data['optimization'].get('status') == 'not_run':
+            data['optimization']['reason'] = '作者基线未完成，候选训练未启动。'
+            write_json(run_dir / 'optimization.json', data['optimization'])
+            event('adaptive_optimization', 'skipped', data['optimization']['reason'])
         data["total_llm_calls"] = (self.llm.get_call_count() if self.llm else 0) - before_calls
         self.logger.add_llm_calls(data["total_llm_calls"])
         data["audit_stats"] = self.logger.get_stats()
@@ -991,6 +1034,16 @@ class DiscoveredRepositoryReproduction:
                 if not execution_only:
                     from src.strict_validation import assert_strict_plan
                     assert_strict_plan(plan, packet, workspace)
+            assessment = data.get('resource_assessment') or {}
+            if (assessment.get('options', {}).get('mode') == 'explore'
+                    and assessment.get('spec_sha256') != data['spec_sha256']):
+                from src.resource_assessment import assess_resources
+                assessment = assess_resources(assessment['options'], spec_sha256=data['spec_sha256'],
+                                              plan=plan, packet=packet, workspace=workspace)
+                if assessment['probe']['status'] == 'pending' and assessment['recommendation']['status'] == 'unavailable':
+                    assessment['probe'].update(status='skipped', reason=assessment['recommendation']['reason'])
+                data['resource_assessment'] = assessment
+                write_json(run_dir / 'resource_assessment.json', assessment)
             from src.author_python import select_author_python
             selected_python = select_author_python(packet, self.root / 'training_python',
                 offline=bool(request.get('offline')),
@@ -1489,6 +1542,10 @@ class DiscoveredRepositoryReproduction:
                 event('assess_reproduction', 'skipped', '本次选择严格核验，使用独立复算结论')
                 _diagnose_outcome(self.llm, plan, packet, workspace, execution,
                                   validation, run_dir, data, emit)
+                if assessment.get('options', {}).get('mode') == 'explore':
+                    data['optimization'].update(status='unsupported', reason='独立严格协议未声明普通作者参数搜索。')
+                    write_json(run_dir / 'optimization.json', data['optimization'])
+                    event('adaptive_optimization', 'skipped', data['optimization']['reason'])
                 return
             from src.author_execution_plan import verify_author_execution
             repaired = data['source_repair']['status'] == 'succeeded'

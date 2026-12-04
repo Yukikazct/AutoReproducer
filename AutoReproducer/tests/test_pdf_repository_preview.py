@@ -94,8 +94,8 @@ def test_binary_upload_preview_displays_later_page_author_link_without_model(mon
     markdown.assert_not_called()
 
 
-@pytest.mark.parametrize('assess_only', [True, False])
-def test_uploaded_pdf_submits_opted_in_probe_budget(monkeypatch, tmp_path, assess_only):
+@pytest.mark.parametrize('mode', ['assess', 'run', 'explore'])
+def test_uploaded_pdf_submits_opted_in_probe_budget(monkeypatch, tmp_path, mode):
     from frontend import repository_entrypoint
 
     paper = write_repository_pdf(tmp_path / 'probe.pdf', [['Resource experiment', 'Our code: ' + URL]])
@@ -119,14 +119,21 @@ def test_uploaded_pdf_submits_opted_in_probe_budget(monkeypatch, tmp_path, asses
     app.session_state['docker_probe'] = (False, 'test')
     app.run()
     assert not app.sidebar.checkbox(key='pdf_resource_probe').value
-    app.sidebar.checkbox(key='pdf_resource_only').set_value(assess_only).run()
+    app.sidebar.checkbox(key='pdf_resource_only').set_value(mode == 'assess').run()
+    if mode == 'explore':
+        app.sidebar.checkbox(key='pdf_resource_explore').set_value(True).run()
+        app.sidebar.number_input(key='pdf_study_budget').set_value(180).run()
+        app.sidebar.number_input(key='pdf_study_candidates').set_value(1).run()
     app.sidebar.checkbox(key='pdf_resource_probe').set_value(True).run()
     app.sidebar.number_input(key='pdf_resource_vram_cap').set_value(1536).run()
     next(b for b in app.sidebar.button if '开始复现' in b.label).click().run()
     assert not app.exception
     assert start.call_count == 1, [item.value for item in app.error]
     options = start.call_args.kwargs['resource_options']
-    assert options == {'mode': 'assess' if assess_only else 'run', 'probe': True, 'vram_mib': 1536}
+    expected = {'mode': mode, 'probe': True, 'vram_mib': 1536}
+    if mode == 'explore':
+        expected.update(budget_seconds=180, max_candidates=1)
+    assert options == expected
     Path(start.call_args.kwargs['pdf_path']).unlink()
 
 

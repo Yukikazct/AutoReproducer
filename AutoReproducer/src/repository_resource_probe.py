@@ -37,6 +37,7 @@ def _copy_probe_inputs(source, target, snapshot, dataset):
         shutil.copyfile(original, copied)
         if digest(copied) != expected:
             raise ValueError('Resource probe input differs from its frozen digest: ' + name)
+    return files
 
 
 def repository_probe(runner, workspace, directory, plan, snapshot, dataset, environment, assessment, emit):
