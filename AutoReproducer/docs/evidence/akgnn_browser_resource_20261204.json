@@ -163,6 +163,15 @@
       "12": 0
     },
     "source_events": 12,
-    "additional_training_runs": 0
+    "additional_training_runs": 0,
+    "real_browser_replay": {
+      "product_commit": "fdcbd34d320a71a1c8be54ec8a42156992ff7d69",
+      "browser": "Microsoft Edge",
+      "entry": "history tab with a copy of the original resource ledger",
+      "pending_after_six_events": 1,
+      "pending_after_twelve_events": 0,
+      "new_tasks": 0,
+      "source_sha256": "c2580973682b056e5a371e7cce4fcad14f5b32bacbc46da32ed3bf10f2f806b7"
+    }
   }
 }
