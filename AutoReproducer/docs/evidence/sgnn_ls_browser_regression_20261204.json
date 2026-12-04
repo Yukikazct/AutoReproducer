@@ -59,5 +59,47 @@
     "status": "released",
     "remaining": [],
     "all_verifier_checks_passed": true
+  },
+  "browser_retest_after_summary_repair": {
+    "product_commit": "c5c52e65ae8675575c0b176ec61846ded8c8b50d",
+    "product_sha256": "9971a417194081c8872f8f776fe88e4cdcf38866b62904925d105a20d5f8e87c",
+    "progress_file": "progress_1796372056283.jsonl",
+    "pdf_sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+    "experiment_request": {
+      "method": "Table 1 GPR-LS",
+      "dataset": "Cora"
+    },
+    "author_revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
+    "state": "COMPLETED",
+    "strict_validation": {
+      "status": "unavailable",
+      "failure_kind": "model_structure_error",
+      "reason": "No evidence-bound experiment protocol: Planner response is not valid JSON"
+    },
+    "scope": "author_code_completed",
+    "training": {
+      "exit_code": 0,
+      "optimizer_updates_in_completed_command": 2075,
+      "splits": 10,
+      "test_mean_percent": 88.6207,
+      "bootstrap_95_ci_half_width_points": 1.0673,
+      "validation_mean_percent": 88.8561,
+      "compatibility_repair": "numpy_ragged_summary",
+      "stdout_sha256": "4320c5fa063caaa22df440188bb76649acf7d04f8677a061af723cf18a73a18f"
+    },
+    "history": {
+      "reconnected": true,
+      "additional_runs_created": 0,
+      "persisted_markdown_matched": true,
+      "exported_state_and_validation_matched": true,
+      "zip_manifest_members_verified": 6,
+      "markdown_sha256": "95af72434b29e293051469031fcd419b72aab587df24d45162b73293ac0cef0e",
+      "zip_sha256": "d4ccb4383559de3d8f20ec038c59fb2f09c0230d68684803b041b01a649d701f"
+    },
+    "cleanup": {
+      "status": "released",
+      "passed": true,
+      "remaining": []
+    }
   }
 }
