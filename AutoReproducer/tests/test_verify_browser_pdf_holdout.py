@@ -383,8 +383,9 @@ class Page:
             return SimpleNamespace(click=lambda **kwargs: self.toggle_panel(text))
         expected = ("连接成功 (" + self.fields["模型名称"].value + " @ "
                     + self.fields["API 地址（OpenAI 兼容）"].value + "): OK")
-        assert text.search(expected), "Success must use escaped page provider and model"
-        return SimpleNamespace(wait_for=self.wait_for_connection)
+        response = getattr(self, 'connection_error', None) or expected
+        assert text.search(response), "Feedback must match a failure or the exact configured provider and model"
+        return SimpleNamespace(wait_for=self.wait_for_connection, inner_text=lambda: response)
 
     def toggle_panel(self, panel):
         self.expanded.append(panel)
@@ -455,6 +456,14 @@ def test_configuration_reopens_llm_panel_after_provider_and_password_rerenders()
     assert page.expanded == ['LLM API 配置', 'LLM API 配置']
     assert config['base_url'] == 'https://other.example/api/'
     assert page.panel_open['LLM API 配置'] and page.waited
+
+
+def test_configuration_reports_upstream_balance_error_without_the_provider_body():
+    page = Page()
+    page.connection_error = '连接失败：[LLM API Error: HTTP 402 Insufficient Balance fixture-key-only]'
+    with pytest.raises(RuntimeError, match=r'HTTP 402 \(insufficient balance\)') as error:
+        audit.configure_page(page, SimpleNamespace(base_url=None, model=None), 'fixture-key-only')
+    assert 'fixture-key-only' not in str(error.value)
 
 
 def test_browser_is_portable_and_accepts_explicit_configuration():

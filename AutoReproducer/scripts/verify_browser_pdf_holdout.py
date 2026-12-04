@@ -101,7 +101,17 @@ def configure_page(page, args, credential):
     visible_panel_control(page, "LLM API 配置", "API Key")
     page.get_by_role("button", name="测试 AI 连接", exact=True).click()
     message = "连接成功 (" + config["model"] + " @ " + config["base_url"] + "):"
-    page.get_by_text(re.compile(re.escape(message))).wait_for(timeout=45000)
+    feedback = page.get_by_text(re.compile(r'^(?:' + re.escape(message) + r'|连接失败：)'))
+    feedback.wait_for(timeout=45000)
+    response = feedback.inner_text()
+    if response.startswith('连接失败：'):
+        # Provider bodies can echo credentials. Expose only the HTTP status and
+        # the known balance error when reporting this pre-submission failure.
+        code = re.search(r'\bHTTP\s+([1-5][0-9]{2})\b', response, re.I)
+        reason = 'HTTP ' + code[1] if code else 'see the connection result on the page'
+        if code and code[1] == '402' and 'insufficient balance' in response.casefold():
+            reason += ' (insufficient balance)'
+        raise RuntimeError('Browser API connection failed before PDF submission: ' + reason)
     assert password.input_value() == credential, "Credential changed after connection test"
     return config
 
