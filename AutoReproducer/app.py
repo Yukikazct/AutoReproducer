@@ -78,7 +78,6 @@ from frontend.history_manager import (
     delete_deps_cache,
     cleanup_deps_cache,
     dependency_maintenance_status,
-    list_resource_events,
     format_size,
     get_session_detail,
     delete_session,
@@ -87,6 +86,7 @@ from frontend.history_manager import (
     get_session_report_result,
     get_project_data_dir,
 )
+from src.resource_events import read_resource_activity
 from frontend.task_control import request_cancel, task_status as pipeline_task_status, recover_orphaned_task
 import frontend.task_control as task_controls
 
@@ -1298,11 +1298,10 @@ def render_history():
                 st.session_state._history_storage = collect_storage_snapshot()
         snapshot = st.session_state._history_storage
         st.caption("存储占用为上次统计结果；安装或训练后可点击刷新更新。")
-        events = list_resource_events(limit=100)
+        events, pending_operations = read_resource_activity(get_project_data_dir() / 'resource_events.jsonl')
         inventory = snapshot["inventory"]
-        running = [e for e in events if e.get("state") == "running"]
-        if running:
-            st.warning(f"当前有 {len(running)} 个资源操作进行中")
+        if pending_operations:
+            st.warning(f"资源日志中有 {pending_operations} 个操作尚无结束记录")
         else:
             st.caption("当前没有正在记录的下载或依赖安装操作")
         if inventory:
