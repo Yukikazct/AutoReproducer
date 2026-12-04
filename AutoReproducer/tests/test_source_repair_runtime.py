@@ -61,16 +61,19 @@ def test_duplicate_expressions_are_relocated_by_original_ast_position(tmp_path):
 
 def test_ragged_reductions_keep_each_recorded_call_and_schema(tmp_path):
     source = 'import numpy as np\nmean = np.mean(values, axis=0)\nvariance = np.var(values, axis=0)\n'
+    source += 'column = np.asarray(values)[:,0]\n'
     original, repaired, effective = pair(tmp_path, source)
-    calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call)]
+    calls = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Call) and node.func.attr != 'asarray']
     config = {'numeric_compatibility': [{'kind': 'numpy_ragged_summary', 'path': 'model.py',
         'source_sha256': digest(original / 'model.py'), 'schema': {'rows': 2, 'columns': [{'kind': 'scalar'}]},
         'calls': [{'line': node.lineno, 'column': node.col_offset,
                    'original_expression': ast.get_source_segment(source, node), 'operation': node.func.attr}
-                  for node in calls]}]}
+                  for node in calls],
+        'scalar_columns': [{'line': 4, 'column': 9, 'original_expression': 'np.asarray(values)[:,0]', 'scalar_index': 0}]}]}
     rebased = rebase_compatibility(config, original, repaired, effective)['numeric_compatibility'][0]
     assert [call['line'] for call in rebased['calls']] == [4, 5]
     assert rebased['schema'] == config['numeric_compatibility'][0]['schema']
+    assert rebased['scalar_columns'][0] == {**config['numeric_compatibility'][0]['scalar_columns'][0], 'line': 6}
 
 
 @pytest.mark.parametrize('tamper', ['original', 'candidate'])

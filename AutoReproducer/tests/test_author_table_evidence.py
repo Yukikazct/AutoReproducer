@@ -21,6 +21,130 @@ def locate(case):
     return locate_table_value(ref, row, header, page_text=page)
 
 
+LAYOUT = ('Model         Alpha      TwoWord\n'
+          'Base          65.0       OOM\n'
+          'Signal        81.5±0.6   79.4±1.9')
+
+
+def locate_positioned(layout, **overrides):
+    ref, row, header, page = table(overrides, header='Model Alpha Two Word',
+                                   between='Base 65.0 OOM\n', row='Signal 81.5±0.6 79.4±1.9')
+    return locate_table_value(ref, row, header, page_text=page, layout_reader=lambda _: layout, page_number=7)
+
+
+def test_pdf_layout_recovers_both_columns_and_preserves_original_spans():
+    first = locate_positioned(LAYOUT)
+    assert first['status'] == 'verified'
+    assert first['positioned_table']['labels'] == ['Alpha', 'Two Word']
+    assert first['positioned_table']['verified_body_rows'] == 2
+    second = locate_positioned(LAYOUT, dataset='Two Word', value=79.4, std=1.9)
+    assert second['column_index'] == 1
+    assert second['cell_quote'] == '79.4±1.9'
+    assert locate_positioned(LAYOUT, dataset='Two Word')['status'] == 'rejected'
+    assert locate_positioned(LAYOUT.replace('       OOM', '       OOM' + ' ' * 30 + '7'))['status'] == 'verified'
+    assert locate_positioned(LAYOUT + ' ' * 30 + '7')['status'] == 'verified'
+
+
+@pytest.mark.parametrize('layout', [
+    '', LAYOUT + '\n' + LAYOUT, LAYOUT.replace('65.0', '65.1'),
+    LAYOUT.replace('Base', 'Other'), LAYOUT.replace('OOM', 'OOM  8'),
+    LAYOUT.replace('Alpha      TwoWord', 'AlphaTwo      Word'),
+    LAYOUT.replace('Base          ', 'Base' + ' ' * 30),
+    LAYOUT.replace('Base          ', 'Other text\nBase          '),
+    LAYOUT.replace('81.5±0.6', '81.5±0.5'),
+    LAYOUT.replace('81.5±0.6   79.4±1.9', '81.5±0.67  9.4±1.9'),
+])
+def test_pdf_layout_cannot_override_changed_ambiguous_or_misaligned_originals(layout):
+    result = locate_positioned(layout)
+    assert result['status'] == 'unknown'
+
+
+def test_positioned_caption_must_match_both_extractors_and_the_unbroken_table():
+    import hashlib
+    from src.author_claim_comparison import _selected_paper_metric
+    from src.requested_table import check_comparison_table
+    caption = 'Table 2: Average accuracy across splits.'
+    ref, row, header, page = table(header='Model Alpha Two Word', between='Base 65.0 OOM\n',
+                                   row='Signal 81.5±0.6 79.4±1.9', suffix='\nNext 12 32\n' + caption)
+    layout = caption + '\n' + LAYOUT + '\nNext          12         32'
+    page = 'Table 1: Earlier results.\nDataset Accuracy\nOld 100\n' + page
+    page_hash = hashlib.sha256(page.encode()).hexdigest()
+    pdf = {'sha256': '1' * 64, 'pages': [{'page': 1, 'text': page, 'sha256': page_hash}]}
+    refs = [{'page': 1, 'quote': page, 'source': 'pdf', 'sha256': page_hash, 'id': 'paper'}]
+    for physical, expected in [(layout, 'verified'), (layout.replace('accuracy', 'loss'), 'unknown'),
+                               (layout.replace('12         32', '12         42'), 'unknown')]:
+        column = locate_table_value(ref, row, header, page_text=page, layout_reader=lambda _: physical, page_number=1)
+        assert column['status'] == 'verified'
+        reference = {**ref, 'value_quote': row, 'column_quote': header, 'column_evidence': column}
+        column.update(page=1, page_sha256=page_hash, pdf_sha256=pdf['sha256'])
+        metric = _selected_paper_metric(reference, [{'page': 1, 'quote': page}], {1: page})
+        assert metric['status'] == expected
+        if expected == 'unknown':
+            assert metric['requires_metric_binding'] is True
+        if expected == 'verified':
+            assert metric['value'] == 'accuracy' and metric['quote'] == caption
+            assert check_comparison_table('2', pdf, reference, refs)['table'] == '2'
+            with pytest.raises(ValueError, match='outside'):
+                check_comparison_table('1', pdf, reference, refs)
+
+
+def test_positioned_caption_mentioning_target_accuracy_does_not_label_training_time():
+    from src.author_claim_comparison import _selected_paper_metric
+    caption = 'Table 2: Training time in seconds to reach a target accuracy.'
+    ref, row, header, page = table(header='Model Alpha Two Word', between='Base 65.0 OOM\n',
+                                   row='Signal 81.5±0.6 79.4±1.9', suffix='\n' + caption)
+    column = locate_table_value(ref, row, header, page_text=page,
+                                layout_reader=lambda _: caption + '\n' + LAYOUT, page_number=1)
+    reference = {**ref, 'value_quote': row, 'column_quote': header, 'column_evidence': column}
+    assert column['positioned_table']['caption_quote'] == caption
+    metric = _selected_paper_metric(reference, [{'page': 1, 'quote': page}], {1: page})
+    assert metric['status'] == 'unknown' and metric['requires_metric_binding'] is True
+
+
+def test_positioned_value_cannot_absorb_a_numeric_method_suffix():
+    ref, row, header, page = table({'method': 'Signal 2'}, header='Model Alpha Two Word',
+                                   row='Signal 2 81.5±0.6 79.4±1.9')
+    layout = 'Model         Alpha       TwoWord\nSignal        281.5±0.6   79.4±1.9'
+    result = locate_table_value(ref, row, header, page_text=page, layout_reader=lambda _: layout, page_number=1)
+    assert result['status'] == 'unknown'
+
+
+def test_layout_reader_requires_matching_pdf_bytes_and_keeps_snapshot(tmp_path):
+    import hashlib
+    from discovered_fixtures import write_pdf
+    from src.author_pdf_layout import pdf_layout_reader
+
+    source = tmp_path / 'layout.pdf'
+    write_pdf(source, [['First page'], ['Second page']])
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    assert pdf_layout_reader(source, '0' * 64)(1) == ''
+    read_page = pdf_layout_reader(source, digest)
+    assert 'First page' in read_page(1)
+    source.write_bytes(b'changed')
+    assert 'Second page' in read_page(2)
+    assert read_page(3) == ''
+
+
+def test_dataset_leaf_under_shared_graph_heading_keeps_complete_source_path():
+    case = table({'column_labels': ['Beta'], 'dataset': 'Beta', 'value': 79.4, 'std': 1.9},
+                 header='Method\nGraph\nAlpha Beta', between='Other 55 62\n')
+    result = locate(case)
+    assert result['status'] == 'verified'
+    assert result['column_labels'] == ['Graph', 'Beta']
+    assert result['column_index'] == 1
+    assert result['cell_quote'] == '79.4 ± 1.9'
+    wrong = {**case[0], 'value': 81.5, 'std': 0.6}
+    assert locate((wrong, *case[1:]))['status'] == 'rejected'
+
+
+@pytest.mark.parametrize('header', [
+    'Method\nTest\nAlpha Beta', 'Method\nGraphs Benchmarks\nAlpha Beta',
+    'Method\nGraph\nAlpha Alpha', 'Method\nGraph\nAlpha Beta\nFixed Fixed',
+])
+def test_dataset_leaf_cannot_omit_conditions_or_select_ambiguous_column(header):
+    assert locate(table({'column_labels': ['Alpha']}, header=header))['status'] == 'unknown'
+
+
 def pyg_case():
     path = Path(__file__).resolve().parents[1] / 'docs/evidence/pyg_execution_20261019_regression_05.json'
     record = json.loads(path.read_text(encoding='utf-8'))

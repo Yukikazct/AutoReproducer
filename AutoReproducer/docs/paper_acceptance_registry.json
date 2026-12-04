@@ -2357,15 +2357,257 @@
       ],
       "repository_url": "https://github.com/eyal-weiss/CSNA-public",
       "repository_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
-      "status": "candidate",
+      "status": "regression",
       "history": [
         {
           "date": "2026-12-02",
           "outcome": "registered_unused_candidate",
           "experiment": "Table 3, CSNA lite, Texas first-layer edge concordance; 10 splits. The original run command writes Texas results before summarization.",
           "evidence": "https://arxiv.org/pdf/2603.24291"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "ten_splits_completed_tracked_json_replacement_failed_source_integrity",
+          "frozen_commit": "445b90934fc11d3e33d77661955ef74193d4c28a",
+          "evidence": "docs/evidence/csna_browser_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "regression_author_completed_json_mirrored_comparison_unavailable_history_downloads_verified",
+          "frozen_commit": "c0b44e4a54bab71c5c4f6ed5d718af3f8c17e750",
+          "evidence": "docs/evidence/csna_browser_20261204.json"
+        }
+      ],
+      "retirement_reason": "The original browser trial trained ten Texas splits with 830 optimizer updates. The author replaced a tracked result JSON and the frozen integrity check failed before report comparison."
+    },
+    {
+      "id": "sgnn-ls",
+      "title": "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification: Technical Report",
+      "aliases": [
+        "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification",
+        "SGNN-LS"
+      ],
+      "source_ids": [
+        "arxiv:2501.04570",
+        "doi:10.1145/3690624.3709241"
+      ],
+      "pdf_sha256": [
+        "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+        "ed10d1c0bcaeec29bd8753610d3f35737b881d24f99dae263bc15c049ae744fd"
+      ],
+      "repository_url": "https://github.com/Reynard1ng/SGNN-LS-release",
+      "repository_revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1 GPR-LS on Cora. Ten original fixed splits and validation-selected epoch per split.",
+          "evidence": "docs/evidence/sgnn_ls_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_browser_repository_not_found",
+          "evidence": "docs/evidence/sgnn_ls_browser_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "browser_repository_discovered_ten_training_splits_terminal_aggregation_failed",
+          "evidence": "docs/evidence/sgnn_ls_browser_regression_20261204.json"
+        }
+      ],
+      "retirement_reason": "The real strict browser run completed paper reading and failed to discover the author repository before training."
+    },
+    {
+      "id": "renode",
+      "title": "Topology-Imbalance Learning for Semi-Supervised Node Classification",
+      "aliases": [
+        "ReNode"
+      ],
+      "source_ids": [
+        "arxiv:2110.04099"
+      ],
+      "pdf_sha256": [
+        "bc84250fc7002205e1a8b846aea79c9d315e4fe3aced988d574bef7c7338c2f1"
+      ],
+      "repository_url": "https://github.com/victorchen96/ReNode",
+      "repository_revision": "feffff6f2b502e5eb8440c6b30410dc01903e3df",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1: SGC with ReNode on Cora, weighted and macro F1 over 5 splits and 3 training seeds per split.",
+          "evidence": "docs/evidence/renode_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "ordinary_browser_author_completed_comparison_unavailable",
+          "evidence": "docs/evidence/renode_browser_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "archived_actual_output_two_reference_only_comparisons",
+          "evidence": "docs/evidence/renode_browser_20261204.json"
+        }
+      ],
+      "retirement_reason": "The frozen PDF browser trial completed all 15 author evaluations and missed the required numerical comparison. Its observed output and original paper table informed the parser fix."
+    },
+    {
+      "id": "pc-conv",
+      "title": "PC-Conv: Unifying Homophily and Heterophily with Two-fold Filtering",
+      "aliases": [
+        "PC-Conv"
+      ],
+      "source_ids": [
+        "arxiv:2312.14438",
+        "doi:10.1609/aaai.v38i12.29246"
+      ],
+      "pdf_sha256": [
+        "2dce938fcb06487015c61670a4e16b7f4bcda8c997034eb553198d4e60bc128d"
+      ],
+      "repository_url": "https://github.com/uestclbh/PC-Conv",
+      "repository_revision": "3307b4fcd54f3f6cac5c6cd22b7f2087deefb323",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 2 semi-supervised Cora node classification with PCNet across ten author-seeded splits.",
+          "evidence": "docs/evidence/pc_conv_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_protocol_unavailable_author_data_download_connection_reset",
+          "frozen_commit": "b3b299c1d78f30d52b3f7e5d9a9f7d7ed618e142",
+          "evidence": "docs/evidence/pc_conv_browser_20261204.json"
+        }
+      ],
+      "retirement_reason": "The unused PDF trial could not bind a strict protocol. The fallback author program reached the Planetoid data loader and exited on a connection reset before training."
+    },
+    {
+      "id": "akgnn",
+      "title": "Adaptive Kernel Graph Neural Network",
+      "aliases": ["AKGNN"],
+      "source_ids": ["arxiv:2112.04575"],
+      "pdf_sha256": ["1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2"],
+      "repository_url": "https://github.com/jumxglhf/AKGNN",
+      "repository_revision": "5082d24672d3e0627efe368834929b08f0060e0d",
+      "status": "accepted",
+      "acceptance_scope": "Issue #27 ordinary author execution and automated paper comparison",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1 AKGNN on the Cora public split, final selected test accuracy",
+          "evidence": "docs/evidence/akgnn_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "ordinary_author_completed_new_pdf_comparison_reference_only",
+          "frozen_commit": "465bbf65599eecdf3a0b4c434b6445420f2f1e88",
+          "evidence": "docs/evidence/akgnn_browser_20261204.json"
         }
       ]
+    },
+    {
+      "id": "castor",
+      "title": "Self-Tuning Graph Filters via State-Dependent Operator Composition",
+      "aliases": [
+        "CASTOR"
+      ],
+      "source_ids": [
+        "openreview:LfgU9MTrxj",
+        "https://neurips.cc/virtual/2026/poster/153395"
+      ],
+      "pdf_sha256": [
+        "cb8181f447697b07162ae7f7f829b626ea7e2446a8ade2620e9b115fbfb5ba3f"
+      ],
+      "repository_url": "https://github.com/amir-ghz/CASTOR",
+      "repository_revision": "d29c5a9e93e8ee7f4a69856db931f0aac49647ef",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 1 Cornell full-graph node classification. Ten original 48/32/20 splits and validation-selected checkpoints.",
+          "evidence": "docs/evidence/castor_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_browser_reader_truncated_before_training",
+          "frozen_commit": "4650ecc4718b154d9fb00d5ffc9206c91dd71e00",
+          "evidence": "docs/evidence/castor_reader_cutoff_20261204.json"
+        }
+      ],
+      "retirement_reason": "The first strict browser trial stopped in paper reading. The recorded truncation and missing early failure report informed product repairs."
+    },
+    {
+      "id": "adagcn",
+      "title": "AdaGCN: Adaboosting Graph Convolutional Networks into Deep Models",
+      "aliases": [
+        "AdaGCN"
+      ],
+      "source_ids": [
+        "arxiv:1908.05081",
+        "openreview:QkRbdiiEjM",
+        "doi:10.48550/arXiv.1908.05081"
+      ],
+      "pdf_sha256": [
+        "810db9684e02fbf360e4ab7aad7ab307fb973c50d1e7ef9e14dc93c63e681c81"
+      ],
+      "repository_url": "https://github.com/datake/AdaGCN",
+      "repository_revision": "feae864a2cfa4c490f8da14f41dcef4ad9cd92a9",
+      "status": "regression",
+      "retirement_reason": "The original browser comparison exposed a PDF column-layout problem. The frozen PDF and its exact proposal were subsequently used to develop and verify the layout repair.",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 2 APPNP (ours) on Citeseer, 20 author training/stopping splits with five model initializations each.",
+          "evidence": "docs/evidence/adagcn_appnp_citeseer_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_protocol_conflict_author_completed",
+          "frozen_commit": "486721b5cd7d708011bf5bbe147b93a32752719f",
+          "experiment": "All 100 APPNP author repetitions completed. The published early-stopping parameters differ from the README. This run informed the PDF table layout repair.",
+          "evidence": "docs/evidence/adagcn_appnp_citeseer_browser_20261204.json"
+        }
+      ]
+    },
+    {
+      "id": "tdgnn",
+      "title": "Tree Decomposed Graph Neural Network",
+      "aliases": [
+        "TDGNN"
+      ],
+      "source_ids": [
+        "arxiv:2108.11022",
+        "doi:10.1145/3459637.3482487"
+      ],
+      "pdf_sha256": [
+        "3d9fd2d1d55ae7cad358e1b9b2e169c2abf6b228811ab6ed4033ca0524837f0f"
+      ],
+      "repository_url": "https://github.com/YuWVandy/TDGNN",
+      "repository_revision": "505b1af90255aace255744ec81a7033a5d682b90",
+      "status": "regression",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 3 TDGNN-s on Wisconsin, 10 original splits evaluated 10 times. Static identity and masks verified. WebKB staging, abbreviated table binding and original-model CPU capture remain unverified.",
+          "evidence": "docs/evidence/tdgnn_wisconsin_static_20261204.json"
+        },
+        {
+          "date": "2026-12-04",
+          "outcome": "strict_protocol_unavailable_author_fallback_completed",
+          "frozen_commit": "5a79b2bb9f6836161ada860a4765ef7230ef2485",
+          "evidence": "docs/evidence/tdgnn_wisconsin_browser_20261204.json",
+          "experiment": "Table 3 TDGNN-s on Wisconsin. The author command completed all 100 runs and 27,498 CPU optimizer updates. Strict planning stopped before any selected models or individual test predictions were exported."
+        }
+      ],
+      "retirement_reason": "The first strict browser attempt exposed an argv citation mismatch. The recorded trial is now used to investigate protocol grounding and table pairing."
     }
   ]
 }

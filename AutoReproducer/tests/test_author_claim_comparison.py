@@ -371,6 +371,89 @@ def test_flat_table_value_must_belong_to_the_correct_dataset_column(sources):
         validate_comparisons(payload, packet, fixture['workspace'], records)
 
 
+@pytest.mark.parametrize('previous_table,caption,matching_caption', [
+    pytest.param('', 'Table 2: Training time in seconds to reach a target accuracy.', True,
+                 id='accuracy-is-a-target'),
+    pytest.param('Table 1: Average accuracy across splits.\nDataset Accuracy\nOld 100\n',
+                 'Table 2: Training time in seconds.', False, id='accuracy-belongs-to-previous-table'),
+])
+def test_positioned_cell_without_reported_metric_keeps_values_without_difference(
+        sources, previous_table, caption, matching_caption):
+    fixture, packet, records, payload = sources
+    header = 'Method SignGrid Other Grid'
+    row = 'Signal Linear 81.5 79.4'
+    citation = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(p for p in packet['pdf']['pages'] if p['page'] == citation['page'])
+    page['text'] = previous_table + '\n'.join([header, row, caption])
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    citation['quote'] = page['text']
+    proposal = payload['comparisons'][0]['reference']
+    proposal.update(value=81.5, value_quote=row, column_quote=header, runs=None, aggregation='unknown')
+    physical_caption = caption if matching_caption else caption.removesuffix('.')
+    layout = previous_table + '\n'.join([physical_caption, 'Method           SignGrid       OtherGrid',
+                                         'Signal Linear    81.5           79.4'])
+
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records,
+                                   allow_reference_only=True, layout_reader=lambda _: layout)
+    compared, = rows
+    paper = compared['reference']
+    assert paper['column_verified'] is True
+    located = paper['column_evidence']
+    assert located['cell_quote'] == '81.5'
+    assert located['positioned_table'].get('caption_quote') == (caption if matching_caption else None)
+    assert paper['metric_evidence']['status'] == 'unknown'
+    assert paper['value'] == 81.5 and compared['actual']['value'] == 1.0
+    assert compared['status'] == 'reference_only'
+    assert compared['difference'] is None and compared['relative_difference'] is None
+
+
+@pytest.mark.parametrize('target', ['1', '2', 'different_method'])
+def test_ordinary_comparison_keeps_the_requested_table_selection(sources, target):
+    fixture, packet, records, payload = _flat_table(sources)
+    ref = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(page for page in packet['pdf']['pages'] if page['page'] == ref['page'])
+    page['text'] = page['text'].replace(ref['quote'], 'Table 1: Results.\n' + ref['quote'])
+    page['text'] += '\nTable 2: Alternative split.\nMethod OtherGrid SignGrid\nSignal Linear test 92 89\n'
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    packet['experiment_request'] = {'method': 'Signal Linear', 'dataset': 'SignGrid', 'table': target}
+    if target == 'different_method':
+        packet['experiment_request'].update(table='1', method='Signal Linear+')
+    if target != '1':
+        with pytest.raises(ValueError, match='requested'):
+            validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+        return
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    assert rows[0]['reference']['requested_table_evidence']['table'] == '1'
+
+
+def test_numbered_table_resolves_only_the_paper_dataset_label(sources):
+    fixture, packet, records, payload = sources
+    caption = 'Table 3: Mean test accuracy (%) over 2 datasets.'
+    header = 'Method Other. Sign. Avg. Rank'
+    row = 'Linear 89±2 (0) 95±3 (0, 3-4) 1.0'
+    page = next(p for p in packet['pdf']['pages'] if p['page'] == 3)
+    page['text'] = '\n'.join([caption, header, 'Baseline 76±2 (0) 84±3 (0) 2.0', row,
+        'We evaluate using 2 datasets: OtherGrid and SignGrid. We report the mean in Table 3. '
+        'The values in the parentheses denote neighborhood layers.'])
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')['quote'] = page['text']
+    packet['experiment_request'] = {'table': '3', 'method': 'Linear', 'dataset': 'SignGrid'}
+    proposal = payload['comparisons'][0]
+    proposal['actual_context'].update(method='Linear')
+    proposal['reference'].update(method='Linear', dataset='Sign.', value=95, std=3, value_quote=row,
+                                 column_quote=header, column_labels=['Sign.'], metric_quote=caption)
+    checked, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    result, = checked
+    reference = result['reference']
+    assert result['status'] == 'reference_only' and result['within_tolerance'] is None
+    assert result['difference'] == pytest.approx(5.0)
+    assert reference['dataset'] == 'SignGrid' and reference['requested_table_evidence']['table'] == '3'
+    assert reference['column_evidence']['dataset_definition']['label'] == 'Sign.'
+    proposal['actual_context']['dataset'] = 'OtherGrid'
+    with pytest.raises(ValueError, match='Actual experiment'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
 @pytest.mark.parametrize('separator', ['±', '+/-', '\x06'])
 def test_reference_deviation_cannot_come_from_another_dataset_column(sources, separator):
     import hashlib

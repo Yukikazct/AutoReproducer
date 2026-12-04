@@ -15,7 +15,7 @@ _MAX_COLUMNS = 64
 _MAX_LEVELS = 6
 _MAX_QUOTE = 12000
 _MAX_PAGE = 2 * 1024 * 1024
-_MISSING = re.compile(r'(?:N/A|NA|nan|[-—–])(?=$|\s|[,|)])', re.I)
+_MISSING = re.compile(r'(?:N/A|NA|nan|OOM|[-—–])(?=$|\s|[,|)])', re.I)
 _SCALAR = re.compile(r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
                      r'(?:\s*(?:±|\+/-|\x06)\s*(?P<std>' + NUMBER_PATTERN + r')\s*(?P<std_percent>%)?)?'
                      r'(?P<footnote>[†‡*]+)?'
@@ -472,7 +472,14 @@ def _select(reference, paths, row_prefix):
     if labels is not None:
         if (not isinstance(labels, list) or not labels or any(not isinstance(x, str) or not x.strip() for x in labels)):
             return None, 'column_labels must be a nonempty original header path'
-        selected_paths = [i for i in selected_paths if [_label(x) for x in paths[i]] == [_label(x) for x in labels]]
+        requested = [_label(x) for x in labels]
+        # A single shared dataset-axis title adds no choice of metric, split
+        # or variant. Retain that title in the verified original column path.
+        if (requested == [dataset] and all(len(path) == 2 for path in paths)
+                and len({_label(path[0]) for path in paths}) == 1
+                and _label(paths[0][0]) in {'graph', 'graphs', 'dataset', 'datasets', 'benchmark', 'benchmarks'}):
+            requested = [_label(paths[0][0]), dataset]
+        selected_paths = [i for i in selected_paths if [_label(x) for x in paths[i]] == requested]
     if subgroup is not None:
         if not isinstance(subgroup, str) or not subgroup.strip():
             return None, 'column_subgroup must name an original header label'
@@ -580,6 +587,11 @@ def _body_layout(text, expected, *, extraction_noise=False):
         if re.fullmatch(r'\s*#[A-Za-z][\w-]*\s+' + numbers
                         + (r'(?:\s+' + numbers + r')') * (expected - 1) + r'\s*', line):
             kind = 'count_metadata_row'
+        elif re.fullmatch(r'\s*[A-Za-z]\([^\W\d_]\)' +
+                          rf'(?:[ \t]+[+-]?\d+(?:\.\d+)?){{{expected}}}[ \t]*', line):
+            # A symbol such as H(𝒢) can label one graph statistic per dataset.
+            # Its aligned cells are never used as a method result.
+            kind = 'numeric_metadata_row'
         elif (len(line.split()) == expected
               and all(part in {'±', '+/-', '\x06'} for part in line.split())):
             kind = 'detached_uncertainty_separators'
@@ -739,11 +751,12 @@ def _tuple_metric(reference, cells, page_text, header_start):
     return orders[0].index(metric), None, None
 
 
-def locate_table_value(reference, quote, header, *, page_text=None):
+def locate_table_value(reference, quote, header, *, page_text=None, layout_reader=None, page_number=None):
     """Locate a requested column in unchanged, already hash-validated PDF text.
 
-    ``column_labels`` selects a complete original header path, e.g.
-    ``['dataset', 'Fixed']``; ``column_subgroup`` selects one explicit child.
+    ``column_labels`` selects an original header path, e.g. ``['dataset', 'Fixed']``.
+    A dataset leaf may omit a shared axis title such as "Graph".
+    ``column_subgroup`` selects one explicit child.
     Neither the proposed number nor ``column_verified`` selects a position.
     ``verified`` certifies text position only, never independent reproduction.
     Every offset is zero-based; ``cell_span`` is relative to ``quote``.
@@ -778,6 +791,14 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         return _result('unknown', 'A truncated physical row or header cannot establish column positions')
     if header_span[1] >= row_span[0]:
         return _result('unknown', 'The complete header must precede its method row')
+    from src.author_annotated_table import locate_annotated_value
+    annotated = locate_annotated_value(reference, quote, header, page_text, row_span, header_span)
+    if annotated is not None:
+        return annotated
+    from src.author_variant_table import locate_variant_value
+    variant = locate_variant_value(reference, quote, header, page_text, row_span, header_span)
+    if variant is not None:
+        return variant
     transposed = dataset_row_header(reference, quote, header)
     selected_reference = dict(reference)
     if transposed:
@@ -824,9 +845,18 @@ def locate_table_value(reference, quote, header, *, page_text=None):
     if dataset_group is not None:
         paths = [[dataset_group['quote'], label] for label in grouped_labels]
         rules = ['complete_named_metric_header', dataset_group['basis']]
+    positioned = None
+    if ((paths is None or len(cells) != len(paths)) and layout_reader is not None
+            and not (parameter_axis or marked_group or dataset_group or transposed)):
+        from src.author_pdf_layout import positioned_table_columns
+        positioned = positioned_table_columns(header, between, quote, cells,
+                                              layout_reader(page_number), page_number, page_text, _one_cell)
+        if positioned:
+            paths = [[label] for label in positioned['labels']]
+            rules = ['aligned_columns_in_frozen_pdf_layout']
     if paths is None or len(cells) != len(paths):
         return _result('unknown', 'Complete header/row widths do not establish a unique table layout')
-    intervening = [] if dataset_group is not None or parameter_axis else _body_layout(between, len(paths))
+    intervening = [] if dataset_group is not None or parameter_axis or positioned else _body_layout(between, len(paths))
     if marked_group:
         if not _marked_task_rows(between, marked_group):
             return _result('unknown', 'Selected task header is separated from its row by an incompatible panel')
@@ -857,6 +887,8 @@ def locate_table_value(reference, quote, header, *, page_text=None):
                 'orientation': 'datasets_in_rows' if transposed else 'methods_in_rows',
                 'row_span': row_span, 'header_span': header_span, 'basis': rules,
                 'cell_span': selected['span'], 'cell_quote': quote[slice(*selected['span'])]}
+    if positioned:
+        evidence['positioned_table'] = positioned
     if metadata_location is not None:
         evidence['leading_metadata'] = metadata_location
         evidence['basis'].append('explicit_leading_metadata_column')

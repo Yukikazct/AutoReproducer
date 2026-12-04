@@ -195,6 +195,15 @@ class LLMClient:
         """Measured provider metadata for this thread's latest comparison request."""
         return dict(getattr(self._planner_retry, "comparison_transport", {}))
 
+    @property
+    def last_protocol_transport(self):
+        """Provider metadata for this thread's latest experiment-protocol call."""
+        return dict(getattr(self._planner_retry, "protocol_transport", {}))
+
+    @property
+    def last_paper_batch_transport(self):
+        return dict(getattr(self._planner_retry, "paper_batch_transport", {}))
+
     def enable_partial_comparison_retry(self, error: json.JSONDecodeError) -> bool:
         """Apply a proven cutoff to the comparison caller's existing JSON correction."""
         identity = (self.base_url, self.model, "author_claim_comparison")
@@ -217,6 +226,9 @@ class LLMClient:
     def _real_chat(self, prompt: str, system_prompt: str,
                    temperature: float, task: str = "") -> str:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
+        transport = {}
+        self._planner_retry.protocol_transport = transport if task == "experiment_protocol" else {}
+        self._planner_retry.paper_batch_transport = transport if task == "paper_reader_batch" else {}
         self._planner_retry.comparison_transport = {}
         self._planner_retry.partial_comparison = None
         if not self.base_url:
@@ -248,6 +260,9 @@ class LLMClient:
         retry_identity = (self.base_url, self.model, task)
         if self.has_reasoning_cutoff_retry(task):
             payload["thinking"] = {"type": "disabled"}
+        if task in {"experiment_protocol", "paper_reader_batch"}:
+            transport.update(output_token_limit=payload["max_tokens"],
+                             thinking_disabled=payload.get("thinking") == {"type": "disabled"})
         self._planner_retry.identity = None
         try:
             req = urllib.request.Request(self._endpoint(),
@@ -264,7 +279,7 @@ class LLMClient:
             official_cutoff = ("thinking" not in payload and finish_reason == "length"
                                and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
                                and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"})
-            if task == "author_claim_comparison":
+            if task in {"author_claim_comparison", "experiment_protocol", "paper_reader_batch"}:
                 usage = result.get("usage")
                 usage = usage if isinstance(usage, dict) else {}
                 details = usage.get("completion_tokens_details")
@@ -276,8 +291,13 @@ class LLMClient:
                     measured["reasoning_tokens"] = reasoning
                 measured["finish_reason"] = finish_reason if finish_reason in {
                     "stop", "length", "tool_calls", "content_filter", "function_call"} else "unknown"
-                self._planner_retry.comparison_transport = measured
-                if (official_cutoff and isinstance(content, str) and content.lstrip().startswith("{")
+                if task != "author_claim_comparison":
+                    transport.update(measured)
+                    if isinstance(message.get("content"), str):
+                        transport["visible_content_chars"] = len(message["content"])
+                else:
+                    self._planner_retry.comparison_transport = measured
+                if (task == "author_claim_comparison" and official_cutoff and isinstance(content, str) and content.lstrip().startswith("{")
                         and type(reasoning) is int and type(completion) is int
                         and 0 < reasoning < completion <= self.max_tokens and 2 * reasoning > completion):
                     self._planner_retry.partial_comparison = (
@@ -285,12 +305,14 @@ class LLMClient:
             if (official_cutoff and not content.strip() and message.get("reasoning_content")
                     and task in {"experiment_protocol", "discovered_repository_plan",
                                  "discovered_repository_plan_review", "author_execution_plan", "repository_identity_review",
-                                 "author_claim_comparison"}):
+                                 "author_claim_comparison", "paper_reader_batch"}):
                 self._planner_retry.identity = retry_identity
             return content
         except (KeyError, IndexError, TypeError):
             return "[LLM API Error: 响应缺少 choices[0].message.content]"
         except urllib.error.HTTPError as e:
+            if task in {"experiment_protocol", "paper_reader_batch"}:
+                transport["http_status"] = e.code
             body = ""
             try:
                 body = e.read().decode("utf-8")[:300]

@@ -73,13 +73,17 @@ def test_device_visibility_and_memory_ceiling():
 
 def test_probe_reports_workload_throughput_without_extrapolating_unknown_run_length():
     measured, _ = measured_assessment()
-    result = assess_resources(normalize_resource_request({}), spec_sha256='plan',
-                              plan={'steps': [], 'capture': {'device': 'cuda'}}, packet={}, capacity=CUDA)
+    plan = {'steps': [{'id': 'train', 'kind': 'train',
+                       'argv': ['python', 'entry.py', '--batch-size', '4', '--train-size', '40']}],
+            'capture': {'device': 'cuda'}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet={}, capacity=CUDA)
     observation = {key: deepcopy(value) for key, value in measured['probe'].items() if key != 'update_throughput'}
     observation['measurement']['update_seconds'] = [.005, .125, .375]
     apply_probe(result, observation)
     assert 'update_throughput' not in observation
     assert result['estimate']['per_run_seconds'] is None
+    assert result['estimate']['steps_per_epoch'] == 10 and result['estimate']['per_epoch_seconds'][0] > 0
+    assert result['method'] == 'measured_prefix' and '前缀已测量' in result['recommendation']['reason']
     assert result['probe']['update_throughput'] == {
         'observed_updates': 2, 'average_updates_per_second': 4, 'fastest_updates_per_second': 8}
     lines = assessment_lines({'resource_assessment': result})

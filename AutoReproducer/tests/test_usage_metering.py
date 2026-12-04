@@ -71,6 +71,9 @@ class TestExtractTokenUsage:
 
 @pytest.mark.parametrize("url,task,reason,visible,reasoning,retry", [
     ("https://api.deepseek.com/v1", "experiment_protocol", "length", "", "yes", True),
+    ("https://api.deepseek.com", "paper_reader_batch", "length", "", "yes", True),
+    ("https://compatible.example", "paper_reader_batch", "length", "", "yes", False),
+    ("https://api.deepseek.com", "paper_reader_batch", "length", '{"notes":[', "yes", False),
     ("https://api.deepseek.com", "author_claim_comparison", "length", "", "yes", True),
     ("https://api.deepseek.com", "discovered_repository_plan", "length", "  ", "yes", True),
     ("https://api.deepseek.com", "discovered_repository_plan_review", "length", "", "yes", True),

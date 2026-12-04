@@ -940,12 +940,13 @@ def materialize_author_execution(workspace, plan, spec_sha256, snapshot, *, reta
     (runtime / 'author_numeric_compatibility.py').write_bytes((Path(__file__).parent / 'experiments/author_numeric_compatibility.py').read_bytes())
     (runtime / 'author_path_compatibility.py').write_bytes((Path(__file__).parent / 'experiments/author_path_compatibility.py').read_bytes())
     (runtime / 'author_pyg_compatibility.py').write_bytes((Path(__file__).parent / 'experiments/author_pyg_compatibility.py').read_bytes())
+    (runtime / 'author_planetoid_transport.py').write_bytes((Path(__file__).parent / 'experiments/author_planetoid_transport.py').read_bytes())
     (runtime / 'author_output_capture.py').write_bytes((Path(__file__).parent / 'experiments/author_output_capture.py').read_bytes())
     (runtime / 'author_notebook.py').write_bytes((Path(__file__).parent / 'experiments/author_notebook.py').read_bytes())
     (runtime / 'notebook_kernel_hook.py').write_bytes((Path(__file__).parent / 'experiments/notebook_kernel_hook.py').read_bytes())
     generated = {f'{CAPTURE_DIR}/{name}': digest(runtime / name) for name in
                  ('config.json', 'observe_author.py', 'observe_datasets.py', 'observe_dgl_datasets.py', 'author_numeric_compatibility.py',
-                  'author_path_compatibility.py', 'author_pyg_compatibility.py', 'author_output_capture.py',
+                  'author_path_compatibility.py', 'author_pyg_compatibility.py', 'author_planetoid_transport.py', 'author_output_capture.py',
                   'author_notebook.py', 'notebook_kernel_hook.py')}
     steps = []
     for original in plan['steps']:

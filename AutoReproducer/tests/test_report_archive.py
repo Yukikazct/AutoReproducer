@@ -13,6 +13,48 @@ from frontend import backend_pipeline as pipeline
 from frontend.history_manager import get_session_report_result
 
 
+@pytest.mark.parametrize('strict', [False, True])
+def test_real_pdf_reader_failure_is_published_without_training(tmp_path, monkeypatch, strict):
+    from test_pdf_input_routing import write_pdf
+    from src.agents.paper_reader import PaperReaderAgent
+    from frontend.report_renderer import build_report_bundle
+
+    pdf = write_pdf(tmp_path / 'paper.pdf', ['An experiment on graphs', 'Abstract', 'A full research paper.'])
+    reason = 'Paper batch response was truncated by the model'
+
+    def fail_reading(self, data):
+        raise ValueError(reason)
+
+    monkeypatch.setattr(PaperReaderAgent, 'run', fail_reading)
+    monkeypatch.setattr(pipeline, 'get_data_root', lambda: tmp_path)
+    progress = tmp_path / 'progress.jsonl'
+    result = pipeline.run_pipeline_core(str(progress), pdf_path=str(pdf), strict_validation=strict,
+                                        intelligent_recovery=False, _managed_runtime=True)
+    assert result['state'] == 'ERROR' and result['error'] == reason
+    data = result['data']
+    assert data['validation']['failure_phase'] == 'READ_PAPER'
+    assert not data['repository_executed'] and 'execution' not in data
+    assert data['reproduction_conclusion']['is_reproduced'] is None
+    assert data['reproduction_conclusion']['execution']['status'] == 'not_run'
+    assert data['reproduction_conclusion']['independent']['requested'] is strict
+    report = Path(result['report_path'])
+    text = report.read_text('utf-8')
+    assert '**运行状态**: 尚未执行实验' in text
+    assert reason in text and data['environment_cleanup']['status'] == 'released'
+    progress.unlink()
+    history = get_session_report_result({'state': 'ERROR', 'report_path': str(report)})
+    assert history['state'] == 'ERROR' and history['data']['report'] == text
+    with zipfile.ZipFile(io.BytesIO(build_report_bundle(text, report, result=history))) as archive:
+        assert archive.read(report.name).decode('utf-8') == text
+        details = archive.read(report.stem + '_details.md').decode('utf-8')
+        assert '**执行状态**: ⏳ 未运行（训练尚未开始）' in details
+        assert '未进入训练（论文或实验协议分析未完成）' in details
+        manifest = json.loads(archive.read(report.stem + '.manifest.json'))
+        evidence = json.loads(archive.read(manifest['evidence']))
+        assert evidence['state'] == 'ERROR' and evidence['error'] == reason
+        assert evidence['data']['validation'] == data['validation']
+
+
 def test_backend_archives_report_without_request_credentials(tmp_path, monkeypatch):
     secret = "private-request-fixture"
     data = {

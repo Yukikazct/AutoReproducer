@@ -18,6 +18,10 @@ def test_strict_prepare_builds_independent_plan_without_running(tmp_path, monkey
     assert result['state'] == 'COMPLETED', result['error']
     data = result['data']
     assert data['strict_validation']['status'] == 'eligible'
+    saved = read_json(Path(data['run_dir']) / data['strict_validation']['protocol_attempts_file'])
+    assert saved[-1]['status'] == 'accepted' and saved[-1]['response_chars'] > 0
+    assert data['strict_validation']['protocol_attempts'][-1]['response_sha256'] == saved[-1]['response_sha256']
+    assert 'attempts' not in data['grounded_repository_plan']['experiment_protocol']
     assert data['reproduction_scope'] == 'selected_paper_experiment'
     assert data['validation']['status'] == 'prepared'
     assert data['validation']['is_reproduced'] is None

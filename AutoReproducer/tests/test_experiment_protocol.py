@@ -1,7 +1,9 @@
 """A protocol binds experiment selection before execution; unsupported stays failed."""
 from copy import deepcopy
 import hashlib
+import io
 import json
+import urllib.error
 
 import numpy as np
 import pytest
@@ -18,6 +20,106 @@ def protocol_fixture(tmp_path):
     raw = fixture_protocol(fixture['proposal'], planner._planning_view(packet))
     protocol = validate_experiment_protocol(raw, packet, fixture['workspace'])
     return fixture, packet, raw, protocol
+
+
+def test_protocol_records_each_transport_without_reusing_usage_or_saving_credentials(tmp_path, monkeypatch):
+    from src.llm.llm_client import LLMClient
+    fixture, packet, _, _ = protocol_fixture(tmp_path)
+    credential = 'test-service-credential'
+    hidden = 'private-test-reasoning'
+    client = LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash',
+                       api_key=credential, max_tokens=48)
+    calls = []
+
+    def provider(req, timeout):
+        calls.append(json.loads(req.data))
+        if len(calls) == 3:
+            body = f'<think>{hidden}</think> account {credential}'
+            raise urllib.error.HTTPError(req.full_url, 402, 'Payment Required', {}, io.BytesIO(body.encode()))
+        first = len(calls) == 1
+        message = {'content': '' if first else '{}', 'reasoning_content': hidden}
+        usage = {'prompt_tokens': 123, 'completion_tokens': 48, 'total_tokens': 171,
+                 'completion_tokens_details': {'reasoning_tokens': 48}} if first else {}
+        return io.BytesIO(json.dumps({'choices': [{'finish_reason': 'length' if first else 'stop',
+                        'message': message}], 'usage': usage}).encode())
+
+    monkeypatch.setattr('urllib.request.urlopen', provider)
+    agent = ExperimentProtocolAgent(client)
+    with pytest.raises(planner.PlanEvidenceError) as failure:
+        agent.run(packet, fixture['workspace'])
+    evidence = failure.value.planning_evidence
+    one, two, three = evidence['attempts']
+    assert one['response_chars'] == 0 and one['response_excerpt'] == ''
+    assert one['transport'] == {'output_token_limit': 48, 'thinking_disabled': False, 'finish_reason': 'length',
+        'prompt_tokens': 123, 'completion_tokens': 48, 'reasoning_tokens': 48, 'total_tokens': 171,
+        'visible_content_chars': 0}
+    assert two['status'] == 'validation_failed' and two['response_excerpt'] == '{}'
+    assert two['transport'] == {'output_token_limit': 48, 'thinking_disabled': True,
+                                'finish_reason': 'stop', 'visible_content_chars': 2}
+    assert three['transport'] == {'output_token_limit': 48, 'thinking_disabled': False, 'http_status': 402}
+    assert three['status'] == 'parse_failed' and 'HTTP 402' in evidence['response_excerpt']
+    assert [a['prompt_chars'] for a in evidence['attempts']] == [len(c['messages'][1]['content']) for c in calls]
+    assert all(a['system_chars'] == len(agent.system_prompt) for a in evidence['attempts'])
+    assert len(evidence['schema_failures']) == 3 and evidence['attempts'] == agent.attempts
+    assert credential not in json.dumps(evidence) and hidden not in json.dumps(evidence)
+
+
+@pytest.mark.parametrize('case', [
+    'complete', 'second_entrypoint', 'unread_script', 'omitted_option', 'mixed_examples',
+    'uncited_entrypoint', 'unknown_option', 'changed_source', 'no_reachable_training',
+])
+def test_strict_argument_only_readme_binds_the_complete_line_and_unique_parser(tmp_path, case):
+    command = ['--dataset', 'Signal', '--mode', 'heldout', '--test']
+    script = ("import argparse\n"
+              "import torch\n"
+              "if __name__ == '__main__':\n"
+              "    p = argparse.ArgumentParser()\n"
+              "    p.add_argument('--dataset', default='Other')\n"
+              "    p.add_argument('--mode', default='public')\n"
+              "    p.add_argument('--test', action='store_true')\n"
+              "    args = p.parse_args()\n"
+              "    if args.test:\n"
+              "        weight = torch.nn.Parameter(torch.tensor(1.0))\n"
+              "        optimizer = torch.optim.SGD([weight], lr=0.1)\n"
+              "        weight.square().backward()\n"
+              "        optimizer.step()\n")
+    first = ' '.join(command)
+    readme = f"Author's example\n{first}\n--dataset Other --mode public --test\n"
+    if case == 'no_reachable_training':
+        script = script.replace('if args.test:', 'if not args.test:')
+    sources = {'README.md': readme, 'entry.py': script, 'model.py': 'class Net: pass\n'}
+    if case == 'second_entrypoint':
+        sources['other.py'] = script
+    if case == 'unknown_option':
+        sources['README.md'] += first + ' --extra\n'
+        command.append('--extra')
+    if case == 'omitted_option':
+        command.pop()
+    if case == 'mixed_examples':
+        command[3] = 'public'
+    inventory, files = {}, {}
+    for name, source in sources.items():
+        raw = source.encode()
+        (tmp_path / name).write_bytes(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        inventory[name] = {'sha256': digest, 'bytes': len(raw)}
+        files[name] = {'text': source, **inventory[name]}
+    if case == 'unread_script':
+        del files['model.py']
+    if case == 'changed_source':
+        (tmp_path / 'model.py').write_text(script, encoding='utf-8')
+    packet = {'repository': {'files': files, 'revision': 'b' * 40}, 'file_inventory': inventory}
+    refs = {'doc': {'source': 'repository', 'path': 'README.md', 'quote': sources['README.md']},
+            'cli': {'source': 'repository', 'path': 'entry.py', 'quote': script}}
+    argv = ['python', 'entry.py', *command]
+    step = {'id': 'train', 'kind': 'train', 'argv': argv, 'cwd': '.', 'timeout_s': 300,
+            'citations': ['doc'] if case == 'uncited_entrypoint' else ['doc', 'cli']}
+    if case == 'complete':
+        accepted = planner._steps([step], refs, packet, tmp_path)
+        assert accepted[0]['argv'] == argv and accepted[0]['citations'] == ['doc', 'cli']
+    else:
+        with pytest.raises(planner.PlanEvidenceError, match='no source quote|changed after snapshot'):
+            planner._steps([step], refs, packet, tmp_path)
 
 
 @pytest.mark.parametrize('alignment', [None, [], {'reason': 'All source requirements are resolved.'},

@@ -39,6 +39,8 @@ def confirmed_gain(method, baseline, candidate):
         return False
     if method == "siren":
         return candidate - baseline >= .1
+    if method == "author_classification":
+        return 0 <= baseline < candidate <= 1
     return baseline > 0 and (baseline - candidate) / baseline >= .01
 
 
@@ -184,12 +186,12 @@ class Study:
 
 
 @termination_signals()
-def validate_candidates(service, profile, data, request, started, emit, *, adaptive=None):
+def validate_candidates(service, profile, data, request, started, emit, *, adaptive=None, study=None):
     with FileLock(str(Path(data["run_dir"]) / ".optimization.lock"), timeout=0):
-        return _validate_candidates(service, profile, data, request, started, emit, adaptive=adaptive)
+        return _validate_candidates(service, profile, data, request, started, emit, adaptive=adaptive, study=study)
 
 
-def _validate_candidates(service, profile, data, request, started, emit, *, adaptive=None):
+def _validate_candidates(service, profile, data, request, started, emit, *, adaptive=None, study=None):
     max_candidates, budget = request.get("max_candidates",3), request.get("budget_seconds", MAX_OPTIMIZATION_SECONDS)
     if isinstance(max_candidates,bool) or not isinstance(max_candidates,int) or not 1 <= max_candidates <= 3:
         raise ValueError("候选数量必须为1至3")
@@ -197,7 +199,8 @@ def _validate_candidates(service, profile, data, request, started, emit, *, adap
     if budget_error:
         raise ValueError(budget_error)
     reserve = adaptive['reserve_s'] if adaptive else CONFIRMATION_RESERVE_SECONDS
-    study = Study(service, profile, data["run_dir"], started, budget, emit, **({'adaptive': adaptive} if adaptive else {}))
+    if study is None:
+        study = Study(service, profile, data["run_dir"], started, budget, emit, **({'adaptive': adaptive} if adaptive else {}))
     result = {"mode": "validate", "optimized": False, "available": True, "requested": True,
               "status": "running", "trials": [], "suggestions": [], "confirmation": [], "confirmation_training": [],
               "study_sha256": study.contract_hash, "baseline_run_id": Path(data["run_dir"]).name,

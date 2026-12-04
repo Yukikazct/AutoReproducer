@@ -102,6 +102,23 @@ def _captions(app) -> str:
     return " | ".join(c.value for c in app.caption)
 
 
+def test_history_resource_monitor_retains_open_install_until_its_own_completion(at, tmp_path):
+    from src.resource_events import ResourceEventLogger
+
+    log = ResourceEventLogger(tmp_path / 'resource_events.jsonl')
+    log.emit('dependency', 'env1', 'install', 'running')
+    log.emit('dependency', 'env1', 'health_check', 'running')
+    log.emit('dependency', 'env1', 'health_check', 'succeeded')
+    at.run()
+    assert not at.exception
+    assert any('1 个操作尚无结束记录' in item.value for item in at.warning)
+    log.emit('dependency', 'env1', 'install', 'succeeded')
+    at.run()
+    assert not at.exception
+    assert '当前没有正在记录的下载或依赖安装操作' in _captions(at)
+    assert not any('操作尚无结束记录' in item.value for item in at.warning)
+
+
 def test_history_tab_has_per_session_checkbox(at):
     """每个会话都要有一个展开区之外的勾选框（批量删除的前提）。"""
     assert not at.exception

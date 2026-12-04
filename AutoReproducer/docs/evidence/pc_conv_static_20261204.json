@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper": "PC-Conv: Unifying Homophily and Heterophily with Two-fold Filtering",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2312.14438",
+    "sha256": "2dce938fcb06487015c61670a4e16b7f4bcda8c997034eb553198d4e60bc128d",
+    "bytes": 2088843,
+    "pages": 11,
+    "repository_link": {
+      "page": 1,
+      "classification": "author_code_statement",
+      "url": "https://github.com/uestclbh/PC-Conv"
+    }
+  },
+  "repository": {
+    "url": "https://github.com/uestclbh/PC-Conv",
+    "revision": "3307b4fcd54f3f6cac5c6cd22b7f2087deefb323"
+  },
+  "experiment": {
+    "page": 6,
+    "table": 2,
+    "row": "Cora",
+    "column": "PCNet",
+    "metric": "mean accuracy (%)",
+    "value": 82.81,
+    "confidence_interval": {
+      "level_percent": 95,
+      "half_width_percentage_points": 0.5
+    },
+    "protocol_page": 5,
+    "readme_evidence": "Experimental setup 5.1 and the straightforward example for Cora supply the arguments. The README calls this experiment Table 1. The uploaded PDF numbers its semi-supervised comparison Table 2.",
+    "command": "python training.py --dataset Cora --gnn_type 2 --split 2 --net PCNet --test --reproduce 1",
+    "cwd": ".",
+    "parameters": "training.py selects bestHyperparams.realworld_params1['Cora'] under --test --reproduce 1.",
+    "model": "models.PCNet1",
+    "evaluation": "model.eval() and model(data) return full-graph class log probabilities from data.x and data.edge_index. The test accuracy uses data.y and data.test_mask.",
+    "loader": "dataset_loader.DataLoader('cora') uses PyG Planetoid with NormalizeFeatures and attaches num_classes to the graph.",
+    "split": "utils.random_planetoid_splits2 draws 20 labeled train nodes per class, 500 validation and 1000 test nodes without replacement. Each of the ten seeds determines a separate split.",
+    "seeds": [
+      1941488137,
+      4198936517,
+      983997847,
+      4023022221,
+      4019585660,
+      2108550661,
+      1648766618,
+      629014539,
+      3212139042,
+      2424918363
+    ],
+    "maximum_epochs": 1000,
+    "optimizer": "One Adam step per epoch. A strictly lower validation loss selects the associated test accuracy. After epoch 200, training stops if the validation loss exceeds its preceding 200-epoch mean.",
+    "stdout": "test acc mean, with the maximum absolute distance from the sample mean to the endpoints of the 95% bootstrap interval (1000 resamples)."
+  },
+  "author_files": {
+    "readme.md": {
+      "git_blob": "ae55a23fde9cb3787534923bfc964be8ee5176be",
+      "sha256": "e00df4372c87242f7276a356113388b38f90fc665fdf1c90db3e1d7716c2ca24"
+    },
+    "training.py": {
+      "git_blob": "a7199293b5a558956c51144ec7b682319d49e141",
+      "sha256": "902ba2eed5d72217360f1295f37f625a257744feff406d45ca0eca61a5704961"
+    },
+    "bestHyperparams.py": {
+      "git_blob": "75bafab5143ee7ee80d6f43a37df411324b3073f",
+      "sha256": "2b945d87bd6ee02303e2d33cf38e874a380eab311431b8ca7645c713c1e9c55d"
+    },
+    "utils.py": {
+      "git_blob": "7ca0e4c91c21a1f7b476c13c91a82ba21d746617",
+      "sha256": "718fceb11096f7f93d0c7a93c328a8190f4944b99752bd3490982a2095f9a52d"
+    },
+    "dataset_loader.py": {
+      "git_blob": "041bda6e2be98d7a5c554066ba63bce8f1a6915c",
+      "sha256": "ff218b9fe913d7d903d24ef69e0dacb64cd29e93cb4b01e12b5f6ac3297fa07f"
+    },
+    "models.py": {
+      "git_blob": "4ce94da36f68997189369cc406dce8664d006512",
+      "sha256": "0af3677a36d3a61b98dd3622a23b430abd651ea7e15eec128f260d94d14f71b4"
+    },
+    "PCpro.py": {
+      "git_blob": "0888b4169f2bd8570e0041ec864262aa25baef0b",
+      "sha256": "6328ea753e294523bd4af4a78c7cbf36ffc8806191b12707729ae225351e4b08"
+    }
+  },
+  "upstream_data_reference": {
+    "repository": "https://github.com/kimiyoung/planetoid",
+    "tree": "af6abf468a772cc055bec88c52e4d6f51b7c37e3",
+    "files": {
+      "data/ind.cora.allx": {
+        "git_blob": "44d53b1fece343538e45592caac521d73c6f98d6",
+        "sha256": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543"
+      },
+      "data/ind.cora.ally": {
+        "git_blob": "04fbd0b083d09341fcf16b395c642329637f0542",
+        "sha256": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71"
+      },
+      "data/ind.cora.graph": {
+        "git_blob": "4d3bf85dfc8b1c105a2c995597a1b3eed6947925",
+        "sha256": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d"
+      },
+      "data/ind.cora.test.index": {
+        "git_blob": "ded8092db4cd767a367eebe09003b954a5316f24",
+        "sha256": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875"
+      },
+      "data/ind.cora.tx": {
+        "git_blob": "6e856d777401ee15dc8619db76c97d0a40ba2d60",
+        "sha256": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a"
+      },
+      "data/ind.cora.ty": {
+        "git_blob": "da1734ab670b5c8ecee78a9c30b35566df916f4b",
+        "sha256": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad"
+      },
+      "data/ind.cora.x": {
+        "git_blob": "c4a91d008245403e7f26aa616b437191509793c0",
+        "sha256": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab"
+      },
+      "data/ind.cora.y": {
+        "git_blob": "58e30ef120d3553cfaac33ff28c6b5436dbef661",
+        "sha256": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1"
+      }
+    },
+    "purpose": "Static identities of the eight upstream Planetoid Cora inputs. Runtime data provenance must be verified from the actual browser run."
+  }
+}

@@ -78,7 +78,6 @@ from frontend.history_manager import (
     delete_deps_cache,
     cleanup_deps_cache,
     dependency_maintenance_status,
-    list_resource_events,
     format_size,
     get_session_detail,
     delete_session,
@@ -87,6 +86,7 @@ from frontend.history_manager import (
     get_session_report_result,
     get_project_data_dir,
 )
+from src.resource_events import read_resource_activity
 from frontend.task_control import request_cancel, task_status as pipeline_task_status, recover_orphaned_task
 import frontend.task_control as task_controls
 
@@ -258,26 +258,12 @@ def _preview_pdf_input(payload: bytes, mock_mode: bool):
 def _cached_preview_pdf_input(payload: bytes, mock_mode: bool, source_fingerprint: str, _pdf_module):
     """Inspect bytes once per source generation without hashing module objects."""
     pdf_module = _pdf_module
-    temporary = ""
     try:
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as handle:
-            handle.write(payload)
-            temporary = handle.name
-        document = pdf_module.extract_pdf_input(temporary)
-        request = pdf_module.resolve_pdf_request({"pdf_path": temporary, "mock_mode": mock_mode})
-        return {"resolution": request.get("pdf_resolution", {}),
-                "repository_links": list(document.repository_links),
-                "pdf_input": {"sha256": document.sha256, "pages": document.page_count}}
+        return pdf_module.preview_pdf_input(payload, mock_mode)
     except pdf_module.PDFParserUnavailable:
         return {"parser_pending": True}
     except pdf_module.PDFInputError as exc:
         return {"error": str(exc)}
-    finally:
-        if temporary:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
 
 
 def render_paper_input():
@@ -510,8 +496,23 @@ with st.sidebar:
             and not experiment_profile and not corpus_paper):
         resource_only = st.checkbox('仅评估资源', key='pdf_resource_only', disabled=st.session_state.running,
                                     help='冻结作者源码和命令，给出资源估算与本机可行性。')
-        if resource_only:
-            resource_options = {'mode': 'assess'}
+        explore = st.checkbox('按预算验证作者参数候选', key='pdf_resource_explore',
+                              disabled=st.session_state.running or resource_only,
+                              help='每个作者子进程按原命令读取数据并执行末次测试。系统只用验证集选参，冻结候选后核对两个种子的留出准确率。')
+        probe = st.checkbox('运行短程资源探针', key='pdf_resource_probe', disabled=st.session_state.running,
+                            help='在独立工作区测量单个作者训练命令的前 8 次优化器更新。选择「仅评估资源」后将在评估结束时停止。')
+        if resource_only or probe or explore:
+            resource_options = {'mode': 'assess' if resource_only else 'explore' if explore else 'run', 'probe': probe}
+        if explore and not resource_only:
+            resource_options['budget_seconds'] = st.number_input('探索时间预算（秒）', 15, 7200, 900, step=15,
+                                                                  key='pdf_study_budget',
+                                                                  help='从探索阶段开始计时，涵盖独立对照、候选和留出确认。作者原始运行及前置探针单独计时。')
+            resource_options['max_candidates'] = st.number_input('最多候选数', 1, 3, 2, key='pdf_study_candidates')
+        if probe or explore and not resource_only:
+            cap = st.number_input(('探索显存上限' if explore and not resource_only else '探针显存上限') +
+                                  '（MiB，0 使用当前可用显存）', 0, 262144, 0,
+                                  step=128, key='pdf_resource_vram_cap')
+            resource_options['vram_mib'] = cap or None
     if (not st.session_state.mock_mode and not corpus_paper and
             (experiment_profile or input_mode == "上传PDF" and uploaded_file) and
             (resource_options or {}).get('mode') != 'assess'):
@@ -529,8 +530,11 @@ with st.sidebar:
         requested_dataset = st.text_input(
             "实验数据集（可选）", key="pdf_requested_dataset", max_chars=128,
             disabled=st.session_state.running)
+        requested_table = st.text_input(
+            "论文表号（可选）", key="pdf_requested_table", max_chars=32, placeholder="例如 1 或 2a",
+            disabled=st.session_state.running)
         experiment_request = {name: text.strip() for name, text in
-            (("method", requested_method), ("dataset", requested_dataset)) if text.strip()}
+            (("method", requested_method), ("dataset", requested_dataset), ("table", requested_table)) if text.strip()}
         intelligent_recovery = st.checkbox(
             "智能调查与排障", key="pdf_intelligent_recovery", value=True,
             disabled=st.session_state.running,
@@ -1303,11 +1307,10 @@ def render_history():
                 st.session_state._history_storage = collect_storage_snapshot()
         snapshot = st.session_state._history_storage
         st.caption("存储占用为上次统计结果；安装或训练后可点击刷新更新。")
-        events = list_resource_events(limit=100)
+        events, pending_operations = read_resource_activity(get_project_data_dir() / 'resource_events.jsonl')
         inventory = snapshot["inventory"]
-        running = [e for e in events if e.get("state") == "running"]
-        if running:
-            st.warning(f"当前有 {len(running)} 个资源操作进行中")
+        if pending_operations:
+            st.warning(f"资源日志中有 {pending_operations} 个操作尚无结束记录")
         else:
             st.caption("当前没有正在记录的下载或依赖安装操作")
         if inventory:

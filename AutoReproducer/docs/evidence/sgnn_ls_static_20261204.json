@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper": "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification: Technical Report",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2501.04570",
+    "sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+    "bytes": 5032609,
+    "pages": 20,
+    "repository_url_in_pdf": false
+  },
+  "repository": {
+    "url": "https://github.com/Reynard1ng/SGNN-LS-release",
+    "revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
+    "identity_evidence": [
+      "README.md identifies the paper and specifically names the Table 1 Cora commands.",
+      "The pinned repository includes the same author-titled technical report."
+    ],
+    "author_pdf_sha256": "ed10d1c0bcaeec29bd8753610d3f35737b881d24f99dae263bc15c049ae744fd"
+  },
+  "experiment": {
+    "paper_page": 7,
+    "table": 1,
+    "row": "GPR-LS",
+    "column": "Cora",
+    "accuracy_percent": 89.31,
+    "plus_minus_percentage_points": 1.07,
+    "hyperparameters_page": 19,
+    "hyperparameters_table": 13,
+    "author_command": "python training.py --dataset Cora --net LSGPR   --device 0 --lr 0.05 --prop_lr 0.05 --weight_decay 0.0005 --prop_wd 0.0005 --dropout 0.8 --alpha 0.9 --hidden 64 --K 10 --ec 3",
+    "cwd": ".",
+    "seed": 42,
+    "maximum_epochs_per_run": 1000,
+    "early_stopping": {
+      "patience": 200,
+      "criterion": "current validation loss exceeds the mean over the preceding 200 epochs after epoch 200"
+    },
+    "model_selection": "strict increase in validation accuracy inside training.py:RunExp; evaluate that epoch on the complete original test mask",
+    "model": "LSGPR",
+    "forward_args": [
+      "data"
+    ],
+    "input_labels": "data.y",
+    "input_test_indices": "data.test_mask",
+    "evaluation": "model.eval() uses the full normalized graph in self.adj and input data.x; argmax over the seven class outputs",
+    "author_stdout": "test acc mean",
+    "reported_spread": "bootstrap 95% interval half-width, as calculated by training.py",
+    "data_and_split_observations": [
+      "Appendix E.3 describes ten random 60%/20%/20% splits. The original preprocessor limits the per-class training quota by class population and assigns all remaining nodes after validation to test.",
+      "The fixed data_saved/Cora.pt has 2708 rows and ten columns per mask. Direct nonscripting ZIP storage inspection confirmed ten disjoint complete partitions, each with 1557 train, 542 validation and 609 test nodes.",
+      "Table 13 lists dropout=dprate=0.8. README sets dropout=0.8 and leaves dprate at the training parser default of 0.5. LSGPR.forward uses self.dropout only and does not read self.dprate."
+    ]
+  },
+  "input_hashes": {
+    "data/cora/raw/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+    "data/cora/raw/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+    "data/cora/raw/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+    "data/cora/raw/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+    "data/cora/raw/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+    "data/cora/raw/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+    "data/cora/raw/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+    "data/cora/raw/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+    "data_saved/Cora.pt": "fbc4707e8e7e4e39809dbf77ddc07515ab437095ac1d85b675f365bbca691f5f"
+  },
+  "source_hashes": {
+    "README.md": "309c248e4ff68ff2da097f34038e3ccbdfc535e589365720fdad75b84e94a77f",
+    "training.py": "59a023194e3f107cb01c80ede4445954ec2c208d50706650f55623057eeda288",
+    "LSGPR.py": "59f30bc8ac058e9a71a99409bfceddd9f9f1d2e4472d6a1e4b6bd86ab416b631",
+    "dataset_loader.py": "fadbb2ec428c2b2ef4ac222394399e0675eabc7e22cb977c8752a2d653c0a821",
+    "preprocessor.py": "0736be9022d6ef23b5ea1d48a1bb8f3f3fc0aae031af854cde96843f5fb9bb98",
+    "utils.py": "e667ce4c2ed4c34e17208450d682cd35fc4dc6f15392075249b83869e26b45a0"
+  },
+  "run_observation": "No author import, training, planning API call or product repair was used to screen this candidate."
+}

@@ -56,11 +56,7 @@ def _cli_numbers(argv, names):
     return values
 
 
-def _literal_defaults(text, names):
-    try:
-        nodes = ast.walk(ast.parse(text))
-    except (SyntaxError, ValueError):
-        return []
+def _literal_defaults(nodes, names):
     values = []
     for node in nodes:
         if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute)
@@ -75,13 +71,45 @@ def _literal_defaults(text, names):
     return values
 
 
-def _plan_workload(plan, packet):
+def _check_reassigned_repetitions(facts, nodes, packet, step, workspace):
+    """A parser default or explicit option can be replaced before the author's training loop."""
+    namespaces = set()
+    for node in nodes:
+        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Attribute) and node.value.func.attr == 'parse_args'):
+            namespaces.update(target.id for target in node.targets if isinstance(target, ast.Name))
+    writes = {node.attr for node in nodes if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+              and node.value.id in namespaces and isinstance(node.ctx, (ast.Store, ast.Del))
+              and node.attr in _OPTIONS['repetitions']}
+    if not writes:
+        return
+    facts.pop('repetitions', None)
+    if len(writes) != 1 or workspace is None:
+        return
+    from src.discovered_repository_plan import _effective_author_parameters
+    try:
+        parameters = _effective_author_parameters(packet, step, workspace)
+    except (ValueError, KeyError, SyntaxError, OSError):
+        # The source or tensor may be missing, ambiguous or outside the supported static grammar.
+        return
+    declaration = parameters.get(next(iter(writes))) or {}
+    binding = declaration.get('tensor_shape_binding')
+    if binding and _positive(declaration['value']):
+        facts['repetitions'] = _fact(declaration['value'], {
+            **declaration['source'], 'kind': 'frozen_tensor_shape', 'tensor_shape_binding': binding})
+
+
+def _plan_workload(plan, packet, workspace):
     steps = [step for step in plan.get('steps', []) if step.get('kind') == 'train']
     if len(steps) != 1:
         return {}
     step = steps[0]
     path = (step.get('entrypoint') or {}).get('source_path')
     source = packet.get('repository', {}).get('files', {}).get(path) or {}
+    try:
+        nodes = list(ast.walk(ast.parse(source.get('text', ''))))
+    except (SyntaxError, ValueError):
+        nodes = []
     result = {}
     for key, names in _OPTIONS.items():
         values = _cli_numbers(step.get('argv', []), names)
@@ -90,12 +118,14 @@ def _plan_workload(plan, packet):
         elif not values and not any(isinstance(token, str) and token.startswith('--')
                                     and token[2:].partition('=')[0].replace('-', '_') in names
                                     for token in step.get('argv', [])):
-            defaults = _literal_defaults(source.get('text', ''), names)
+            defaults = _literal_defaults(nodes, names)
             if len(defaults) == 1:
                 value, line = defaults[0]
                 result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
                                             'sha256': source.get('sha256')})
     capture = plan.get('capture') or {}
+    revision = (plan.get('repository') or {}).get('revision')
+    same_revision = not revision or revision == (packet.get('repository') or {}).get('revision')
     if capture.get('kind') in ('torch_classification', 'torch_classification_series'):
         count = capture.get('expected_optimizer_steps')
         completion = capture.get('completion') or {}
@@ -106,10 +136,26 @@ def _plan_workload(plan, packet):
             result['max_steps' if early_stop else 'steps'] = _fact(count, source)
             if early_stop:
                 result.pop('steps', None)
+                per_epoch = completion.get('updates_per_epoch')
+                if same_revision and _positive(per_epoch) and per_epoch <= count:
+                    from src.author_epoch_workload import capture_epoch_source
+                    binding = capture_epoch_source(plan, packet, workspace)
+                    if binding:
+                        result['updates_per_epoch'] = _fact(per_epoch, binding)
         repetitions = capture.get('expected_runs', 1)
         if _positive(repetitions):
             result['repetitions'] = _fact(repetitions, {'kind': 'frozen_capture',
                 'field': 'expected_runs' if 'expected_runs' in capture else 'kind'})
+    else:
+        _check_reassigned_repetitions(result, nodes, packet, step, workspace)
+        if same_revision and capture.get('kind') == 'author_process' and len(plan['steps']) == 1:
+            from src.author_epoch_workload import author_epoch_workload
+            bound = author_epoch_workload(step, packet, workspace)
+            if bound:
+                max_updates, source = bound
+                result['updates_per_epoch'] = _fact(1, source)
+                result['max_steps'] = _fact(max_updates, source)
+                result.pop('steps', None)
     return result
 
 
@@ -134,10 +180,11 @@ def _profile_workload(profile):
     return facts
 
 
-def _estimate(facts):
+def _estimate(facts, *, infer_batch_updates=True):
     values = {key: item['value'] for key, item in facts.items()}
-    per_epoch = math.ceil(values['training_samples'] / values['batch_size']) if {
-        'training_samples', 'batch_size'} <= values.keys() else None
+    per_epoch = values.get('updates_per_epoch')
+    if infer_batch_updates and per_epoch is None and {'training_samples', 'batch_size'} <= values.keys():
+        per_epoch = math.ceil(values['training_samples'] / values['batch_size'])
     iterations = values.get('steps')
     if not iterations and not values.get('max_steps') and per_epoch and values.get('epochs'):
         iterations = per_epoch * values['epochs']
@@ -160,10 +207,14 @@ def _static_model_minimum(profile, estimate):
         estimate['minimum_ram_bytes'] = 3 * 4 * profile['parameters']['data_size']
 
 
-def assess_resources(options, *, spec_sha256, plan=None, packet=None, profile=None, capacity=None):
+def assess_resources(options, *, spec_sha256, plan=None, packet=None, workspace=None, profile=None, capacity=None):
     capacity = probe_host_capacity() if capacity is None else capacity
-    facts = _profile_workload(profile) if profile else _plan_workload(plan, packet)
-    estimate = _estimate(facts)
+    facts = _profile_workload(profile) if profile else _plan_workload(plan, packet, workspace)
+    capture = (plan or {}).get('capture') or {}
+    # Sample counts describe batches. A plain author process can skip, accumulate or repeat optimizer updates.
+    infer_batch_updates = capture.get('kind') != 'author_process' and (
+        capture.get('completion') or {}).get('kind') != 'author_epoch_counter'
+    estimate = _estimate(facts, infer_batch_updates=infer_batch_updates)
     if profile:
         _static_model_minimum(profile, estimate)
     device = profile['parameters']['device'] if profile else (plan.get('capture') or {}).get('device')
@@ -172,7 +223,11 @@ def assess_resources(options, *, spec_sha256, plan=None, packet=None, profile=No
               'workload': facts, 'estimate': estimate, 'method': 'static', 'options': deepcopy(options),
               'probe': {'status': 'not_requested'}, 'recommendation': {}}
     if options['probe'] and (not profile or profile.get('adapter_id') not in _METHODS):
-        result['probe'] = {'status': 'unsupported', 'reason': '未配置可复用的有界训练探针；已提供冻结计划的静态评估。'}
+        from src.repository_resource_probe import supports_repository_probe
+        if plan and supports_repository_probe(plan):
+            result['probe'] = {'status': 'pending', 'reason': '等待准备数据和环境后测量作者训练的前几个优化器更新。'}
+        else:
+            result['probe'] = {'status': 'unsupported', 'reason': '当前训练入口缺少可独立运行的有界探针，已保留静态评估。'}
     _recommend(result)
     return result
 
@@ -237,24 +292,28 @@ def apply_probe(result, observation):
     mean = sum(stable) / len(stable)  # retains recurring inline evaluation
     result['probe'] = {**observation, 'update_throughput': {'observed_updates': len(stable),
                        'average_updates_per_second': 1 / mean, 'fastest_updates_per_second': 1 / stable[0]}}
-    if not count:
-        return
-    remaining = estimate['repeat_count']
-    cost = observation['elapsed_s'] - sum(measurement['update_seconds'])
-    cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
     middle = stable[len(stable) // 2]
     tail = stable[math.floor((len(stable) - 1) * .85)]
-    cost += max(0, update[0] - middle)
     # Adaptive integration can use more function evaluations later in training.
     # Its early-step sample needs more headroom than fixed-shape tensor updates.
     upper = max(tail, mean) * (2.25 if result.get('profile_id') == 'neural_ode_spiral' else 1.5)
+    if estimate['steps_per_epoch']:
+        estimate['per_epoch_seconds'] = [round(rate * estimate['steps_per_epoch'], 3)
+                                         for rate in (middle * .75, upper)]
+    if not count:
+        result['method'] = 'measured_prefix'
+        if result['recommendation'].get('status') == 'unknown':
+            result['recommendation'].update(reason='短训练前缀已测量，完整运行的更新次数或后续峰值仍待核对。',
+                strategy='按实测更新速率估算候选成本前，先确认每次运行的完整更新次数和重复次数。')
+        return
+    remaining = estimate['repeat_count']
+    cost = observation['elapsed_s'] - sum(update)
+    cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
+    cost += max(0, update[0] - middle)
     per_run = [round(cost + middle * count * .75, 3), round(cost * 1.5 + upper * count, 3)]
     estimate['per_run_seconds'] = per_run
     if remaining:
         estimate['total_seconds'] = [round(value * remaining, 3) for value in per_run]
-    if estimate['steps_per_epoch']:
-        estimate['per_epoch_seconds'] = [round(rate * estimate['steps_per_epoch'], 3)
-                                         for rate in (middle * .75, upper)]
     for source, target in (('peak_vram_bytes', 'peak_vram_bytes'), ('peak_ram_bytes', 'peak_ram_bytes')):
         value = measurement.get(source)
         if _positive(value):
@@ -274,7 +333,11 @@ def study_recommendation(result, profile, *, elapsed=0):
         return outcome
     if not seconds or result['recommendation']['status'] != 'likely_runnable':
         return outcome
-    baseline = seconds[1]
+    return budget_candidates(result, profile, seconds[1], budget, outcome)
+
+
+def budget_candidates(result, profile, baseline, budget, outcome):
+    """Reserve paired second-seed training and held-out evaluations before admitting candidates."""
     evaluation = max(3, result['probe'].get('evaluation_s') or 0) * 2
     options = []
     for key, values in profile['search_space'].items():

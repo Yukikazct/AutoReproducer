@@ -44,6 +44,20 @@ def read_output_metrics(receipts, workspace, sources):
                 if path.stat().st_size > 2 * 1024 * 1024:
                     raise ValueError('Author text output is too large to compare')
                 raw = path.read_bytes()
+                if output.get('kind') == 'json_replacement':
+                    original = workspace_path(workspace, output['path'], 'original JSON result',
+                                              must_exist=True, forbid_git=True)
+                    if (output.get('redirected') is not True or original.suffix.lower() != '.json'
+                            or original.stat().st_size != output['original_bytes']
+                            or original.stat().st_size > 2 * 1024 * 1024
+                            or sources.get(output['path']) != output['original_sha256']
+                            or hashlib.sha256(original.read_bytes()).hexdigest() != output['original_sha256']
+                            or len(raw) != output['captured_bytes']
+                            or hashlib.sha256(raw).hexdigest() != output['captured_sha256']):
+                        raise ValueError('JSON output differs from the new result or its frozen original')
+                    # Arbitrary JSON numbers and historical fixtures are not labelled author metrics.
+                    seen.add(relative)
+                    continue
                 offset = output['original_bytes']
                 if type(offset) is not int or not 0 <= offset <= len(raw):
                     raise ValueError('Invalid original output byte count')

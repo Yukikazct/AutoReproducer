@@ -9,7 +9,7 @@ from src.author_dependencies import declared_requirements, import_distribution
 from src.discovered_repository_plan import GRAPH_WHEEL_LINKS, _RUNTIME_DEPENDENCIES
 from src.dependency_versions import compatibility_pins
 from src.method_adapters import write_json
-from src.author_self_repair import (failure_diagnostic, record_repair, repair_local_import,
+from src.author_self_repair import (cublas_workspace_repair, failure_diagnostic, record_repair, repair_local_import,
                                     save_repair_state, terminal_missing_import, verify_repair_result)
 from src.intelligent_recovery import serialized_recovery
 
@@ -95,6 +95,7 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
     pyg_repairs = data.setdefault('pyg_repair_attempts', [])
     import_repairs = data.setdefault('import_repair_attempts', [])
     data_repairs = data.setdefault('data_repair_attempts', [])
+    cublas_repairs = data.get('cublas_workspace_repairs', [])
     seen = {repair['package'] for repair in repairs}
     for attempt in range(MAX_DEPENDENCY_REPAIRS + 1):
         verify_inputs()
@@ -108,6 +109,8 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
             raise
         effective = deepcopy(result.get('effective_env_config') or effective)
         result.setdefault('effective_env_config', effective)
+        if cublas_repairs:
+            result['cublas_workspace_repairs'] = deepcopy(cublas_repairs)
         def stop(status, reason):
             save_repair_state(run_dir, data, on_event, status=status, reason=reason, current=result)
             return result
@@ -126,7 +129,7 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
             return result
         stderr = failure_diagnostic(result)
         used = sum(len(items) for items in (repairs, numeric_repairs, path_repairs,
-                                            model_repairs, pyg_repairs, import_repairs, data_repairs))
+                                            model_repairs, pyg_repairs, import_repairs, data_repairs, cublas_repairs))
         attempts = (data.get('self_repair') or {}).get('attempts') or []
         if attempts and attempts[-1].get('status') == 'no_progress':
             return stop('no_progress', '修复后原命令仍出现相同错误；停止重复尝试，保留诊断与失败日志。')
@@ -138,6 +141,20 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
             investigation.ensure_running()
             if investigation.state['usage'].get('repair_actions', 0) >= investigation.budget['max_repair_actions']:
                 return stop('budget_exhausted', '共享修复动作已达上限，未启动新的修复。')
+        workspace_fix = cublas_workspace_repair(result, workspace, plan, steps, packet)
+        if workspace_fix and not any(item['step'] == workspace_fix['step'] for item in cublas_repairs):
+            # The frozen plan stays intact. Only this child's next launch gets
+            # the documented workspace setting, before any CUDA initialization.
+            steps = deepcopy(steps)
+            selected = steps['steps'] if isinstance(steps, dict) else steps
+            step = next(item for item in selected if item['id'] == workspace_fix['step'])
+            step.setdefault('env', {})[workspace_fix['variable']] = workspace_fix['value']
+            cublas_repairs.append({**workspace_fix, 'attempt': used + 1, 'failed_execution_dir': result.get('run_dir')})
+            data['cublas_workspace_repairs'] = cublas_repairs
+            write_json(run_dir / 'cublas_workspace_repairs.json', cublas_repairs)
+            record_repair(run_dir, data, on_event, result, 'configure_deterministic_cublas',
+                          'PyTorch 要求确定性 cuBLAS 工作区；仅为报错步骤设置 CUBLAS_WORKSPACE_CONFIG=:4096:8，重跑原命令。')
+            continue
         local = repair_local_import(result, workspace, packet, plan['requirements'])
         if local and local['root'] not in effective.get('repository_pythonpath', []):
             effective.setdefault('repository_pythonpath', []).append(local['root'])

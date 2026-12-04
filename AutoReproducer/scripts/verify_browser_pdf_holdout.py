@@ -101,7 +101,17 @@ def configure_page(page, args, credential):
     visible_panel_control(page, "LLM API 配置", "API Key")
     page.get_by_role("button", name="测试 AI 连接", exact=True).click()
     message = "连接成功 (" + config["model"] + " @ " + config["base_url"] + "):"
-    page.get_by_text(re.compile(re.escape(message))).wait_for(timeout=45000)
+    feedback = page.get_by_text(re.compile(r'^(?:' + re.escape(message) + r'|连接失败：)'))
+    feedback.wait_for(timeout=45000)
+    response = feedback.inner_text()
+    if response.startswith('连接失败：'):
+        # Provider bodies can echo credentials. Expose only the HTTP status and
+        # the known balance error when reporting this pre-submission failure.
+        code = re.search(r'\bHTTP\s+([1-5][0-9]{2})\b', response, re.I)
+        reason = 'HTTP ' + code[1] if code else 'see the connection result on the page'
+        if code and code[1] == '402' and 'insufficient balance' in response.casefold():
+            reason += ' (insufficient balance)'
+        raise RuntimeError('Browser API connection failed before PDF submission: ' + reason)
     assert password.input_value() == credential, "Credential changed after connection test"
     return config
 
@@ -191,8 +201,9 @@ def configure_experiment_request(page, args):
     from src.experiment_request import normalize_experiment_request
     requested = normalize_experiment_request({
         'method': getattr(args, 'experiment_method', None) or '',
-        'dataset': getattr(args, 'experiment_dataset', None) or ''})
-    for name, label in [('method', '实验方法 / 模型（可选）'), ('dataset', '实验数据集（可选）')]:
+        'dataset': getattr(args, 'experiment_dataset', None) or '',
+        'table': getattr(args, 'experiment_table', None) or ''})
+    for name, label in [('method', '实验方法 / 模型（可选）'), ('dataset', '实验数据集（可选）'), ('table', '论文表号（可选）')]:
         field = page.get_by_label(label, exact=True)
         field.fill(requested.get(name, ''))
         field.press('Enter')
@@ -205,13 +216,27 @@ def verify_experiment_request(result, requested, strict_validation):
     assert data.get('experiment_request', {}) == requested, 'The backend received a different experiment request'
     if strict_validation and requested:
         from src.experiment_request import bind_experiment_request
-        bind_experiment_request(data['grounded_repository_plan']['experiment_protocol'], requested)
+        protocol = dict(data['grounded_repository_plan']['experiment_protocol'])
+        saved = protocol.pop('requested_table_evidence', None)
+        pdf = None
+        if requested.get('table'):
+            packet = json.loads((Path(data['run_dir']) / 'source_packet.json').read_bytes())
+            pdf = packet['pdf']
+            assert pdf['sha256'] == protocol['pdf_sha256'], 'Requested table belongs to another PDF'
+        bind_experiment_request(protocol, requested, pdf=pdf)
+        assert saved == protocol.get('requested_table_evidence'), 'Saved table selection differs from its PDF evidence'
+
+
+def strict_receipt(result):
+    # Before repository planning, older results retained only the request flag.
+    record = (result.get('data') or {}).get('strict_validation')
+    return record if isinstance(record, dict) else {'requested': record if type(record) is bool else None}
 
 
 def terminal_outcome(result):
     """Describe the service's reported outcome; evidence is audited separately."""
     data = result.get('data') or {}
-    strict = data.get('strict_validation') or {}
+    strict = strict_receipt(result)
     validation = data.get('validation') or {}
     if result.get('state') != 'COMPLETED':
         return 'execution_failed'
@@ -380,9 +405,9 @@ def verify_strict_completion(result, pdf_hash, expected_repo):
     from src.strict_validation import verify_strict_execution
 
     data = result.get('data') or {}
-    strict = data.get('strict_validation') or {}
-    assert strict.get('requested') is True, 'The backend did not receive strict_validation=true'
+    strict = strict_receipt(result)
     assert result.get('state') == 'COMPLETED', result.get('error') or terminal_outcome(result)
+    assert strict.get('requested') is True, 'The backend did not receive strict_validation=true'
     assert strict.get('status') == 'verified', (
         'Strict acceptance did not complete: ' + terminal_outcome(result) + ': ' + str(strict.get('reason', '')))
     assert (data.get('source_repair') or {}).get('requested') is False, 'Strict acceptance cannot include source repair'
@@ -492,12 +517,12 @@ def verify_saved_report(result, downloaded):
                     'source_repair', 'reproduction_scope',
                     'report', 'report_length', 'runtime_preparation'):
             assert saved.get('data', {}).get(key) == result['data'].get(key), 'Saved result differs: ' + key
-    if (result['data'].get('strict_validation') or {}).get('requested') is True:
+    if strict_receipt(result).get('requested') is True:
         verify_strict_report(text, result['data']['validation'])
     elif (result['data'].get('validation', {}).get('author_claim_comparison') or {}).get('comparisons'):
         verify_comparison_report(text, result['data']['validation'])
     if ((result['data'].get('validation', {}).get('author_claim_comparison') or {}).get('comparisons')
-            or (result['data'].get('strict_validation') or {}).get('requested') is True):
+            or strict_receipt(result).get('requested') is True):
         verify_report_conclusion(text, result['data'])
     return {'saved_reports_identical': True, 'structured_records_identical': True}
 
@@ -899,6 +924,23 @@ def verify_terminal_page(page, validation, strict_validation=False, *, result_da
     page.get_by_text('任务完成', exact=True).wait_for(timeout=30000)
 
 
+def wait_for_submitted_progress(page, runtime, before, deadline):
+    """Keep the submitted page open while the application initializes its worker."""
+    launch_error = page.get_by_text(re.compile(r"^任务未启动："))
+    while True:
+        created = set(runtime.glob("progress_*.jsonl")) - before
+        if len(created) > 1:
+            raise AssertionError("More than one new task in --data-root; cannot identify the submitted run")
+        if created:
+            return created.pop()
+        if launch_error.is_visible():
+            raise RuntimeError(launch_error.inner_text())
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("No new progress file observed before the deadline; check --data-root before resubmitting")
+        page.wait_for_timeout(min(500, remaining * 1000))
+
+
 def main(args):
     # Browser/runtime imports stay optional for CLI help and local audit tests.
     from playwright.sync_api import sync_playwright
@@ -961,14 +1003,9 @@ def main(args):
             assert page.get_by_label("API Key", exact=True).input_value() == credential, "Credential changed during PDF upload"
             before = set(runtime.glob("progress_*.jsonl"))
             page.get_by_role("button", name="开始复现", exact=True).click()
-            deadline, created = time.monotonic() + 30, set()
-            while time.monotonic() < deadline:
-                created = set(runtime.glob("progress_*.jsonl")) - before
-                if created:
-                    break
-                page.wait_for_timeout(250)
-            assert len(created) == 1, "Exactly one browser-submitted task must be created; check --data-root"
-            progress = created.pop()
+            submitted_at = datetime.now(timezone.utc).isoformat()
+            deadline = time.monotonic() + args.observation_timeout
+            progress = wait_for_submitted_progress(page, runtime, before, deadline)
             save("request", {"progress_file": str(progress), "input": "real_browser_pdf_upload",
                              "author_execution_only": not strict_requested,
                              "strict_validation": strict_requested, "source_repair": settings['source_repair'], "llm": config,
@@ -977,12 +1014,11 @@ def main(args):
                              "repository_preview_required": not args.allow_no_preview_link,
                              "data_root": str(data_root), "deps_root": str(deps_root),
                              "pdf_sha256": pdf_hash, "freeze": freeze, "eligibility": eligibility,
-                             "submitted_at": datetime.now(timezone.utc).isoformat()})
+                             "submitted_at": submitted_at})
             emit({"progress_file": str(progress), "input": "real_browser_pdf_upload"})
             previous, observations = None, []
             installation_checks = {'heartbeat_seen': False, 'measured_download_seen': False,
                                    'live_panel_seen': False}
-            deadline = time.monotonic() + args.observation_timeout
             while time.monotonic() < deadline:
                 snapshot = ProgressStore.read_snapshot(str(progress))
                 installations = snapshot.get('dependency_installations') or []
@@ -1009,7 +1045,7 @@ def main(args):
                     result = snapshot["result"] or {}
                     save("full_result", result)
                     save("terminal_observation", {"reported_outcome": terminal_outcome(result),
-                        "backend_strict_request": (result.get('data', {}).get('strict_validation') or {}).get('requested'),
+                        "backend_strict_request": strict_receipt(result).get('requested'),
                         "strict_validation_required": strict_requested, "evidence_audited": False})
                     cleanup = cleanup_evidence(result, data_root, deps_root)
                     save("cleanup", cleanup)
@@ -1054,7 +1090,7 @@ def main(args):
                               "cleanup": cleanup, "live_page_completed": True,
                               "claim_comparison_required": args.require_comparison, "report_checks": report_check,
                               "strict_validation_required": strict_requested,
-                              "backend_strict_request": (result['data'].get('strict_validation') or {}).get('requested'),
+                              "backend_strict_request": strict_receipt(result).get('requested'),
                               "audited_outcome": terminal_outcome(result),
                               "installation_checks": installation_checks,
                               "live_page_paper_accepted": strict_requested and validation.get('is_reproduced') is True,
@@ -1105,6 +1141,7 @@ def build_parser():
     parser.add_argument("--model", help="Override the model shown on the page")
     parser.add_argument("--experiment-method", help="Select an original method/model through the real PDF page")
     parser.add_argument("--experiment-dataset", help="Select an original dataset through the real PDF page")
+    parser.add_argument("--experiment-table", help="Select the numbered PDF table for the original experiment")
     browser = parser.add_mutually_exclusive_group()
     browser.add_argument("--browser-executable", help="Browser executable; defaults to Playwright Chromium")
     browser.add_argument("--browser-channel", help="Installed Playwright browser channel, e.g. chrome or msedge")

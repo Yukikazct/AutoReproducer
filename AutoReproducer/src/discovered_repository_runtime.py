@@ -234,7 +234,7 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             if not selected_steps or not selected_citations:
                 raise ValueError('Derived test counts need the validated author command and original citations')
             train = next(step for step in selected_steps if step['kind'] == 'train')
-            mode = _effective_author_parameters(packet, train).get('split', {}).get('value')
+            mode = _effective_author_parameters(packet, train, workspace).get('split', {}).get('value')
             citations = {item['id']: item for item in selected_citations}
             refs = [citations[key] for key in capture['citations']]
             original = {key: value for key, value in samples.items() if key not in {'train_fraction', 'validation_fraction'}}
@@ -341,6 +341,8 @@ def materialize_capture(workspace, plan, spec_hash, *, snapshot=None):
         # an estimated planner budget. Independent inference has its own limit.
         step['timeout_s'] = None
         step["env"] = {"PYTHONUNBUFFERED": "1"}
+        if 'CUBLAS_WORKSPACE_CONFIG' in plan.get('author_environment', {}):
+            step['env']['CUBLAS_WORKSPACE_CONFIG'] = plan['author_environment']['CUBLAS_WORKSPACE_CONFIG']['value']
         if any(pin.startswith('dgl==') for pin in plan['requirements']['compatibility']):
             step['env']['DGLBACKEND'] = 'pytorch'
         if plan["capture"].get("device", "cpu") == "cpu":

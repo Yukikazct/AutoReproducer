@@ -384,7 +384,17 @@ def _selected_paper_metric(reference, refs, pages):
     header = local(reference.get('column_quote'))
     column = reference.get('column_evidence') or {}
     if header and column.get('status') == 'verified':
+        if column.get('dataset_definition'):
+            from src.author_annotated_table import reports_percent_accuracy
+            caption = column['caption_quote']
+            if reports_percent_accuracy(caption):
+                return result(caption, ['accuracy'])
+            return {'status': 'unknown', 'page': page, 'quote': caption, 'requires_metric_binding': True,
+                    'reason': 'The annotated cell lacks a caption identifying its reported quantity and unit'}
         labels = column.get('column_labels') or []
+        alias = column.get('metric_alias')
+        if alias:
+            return result(alias['quote'], [alias['name']])
         name, split = metric_header_identity(labels[-1] if labels else None)
         if name is not None:
             selected = result(labels[-1], [name])
@@ -398,6 +408,21 @@ def _selected_paper_metric(reference, refs, pages):
         if column.get('dataset_group') or _metric_order(header):
             return {'status': 'unknown', 'reason': 'Selected column has no explicit recognized metric label',
                     'page': page, 'quote': labels[-1] if labels else header}
+        positioned_caption = (column.get('positioned_table') or {}).get('caption_quote')
+        if positioned_caption and positioned_caption in text:
+            # A metric mentioned as a threshold or a target is not the
+            # reported quantity. Only accept an explicit aggregate caption.
+            label = re.match(r'^Table\s+\d+[a-z]?[.:]\s+(?:average|mean)\s+(?:test\s+)?',
+                             positioned_caption, re.I)
+            metric = _METRIC_NAMES.match(positioned_caption, label.end()) if label else None
+            if metric and re.match(r'\s+(?:over|under|across)\s+(?:\d+\s+)?(?:runs|splits|seeds)'
+                                   r'(?:\s*\.|\s+with uncertainties\b)', positioned_caption[metric.end():], re.I):
+                selected = result(positioned_caption, _metric_order(positioned_caption))
+                if selected:
+                    return selected
+        if column.get('positioned_table'):
+            return {'status': 'unknown', 'requires_metric_binding': True,
+                    'reason': 'The positioned table lacks a verified caption identifying its reported quantity'}
     if header:
         selected = result(header, _metric_order(header))
         if selected:
@@ -555,7 +580,8 @@ def _recover_pdf_quotation(node, field, refs):
         node[field + '_correction'] = 'Recovered exact original PDF span from whitespace or escaped text'
 
 
-def validate_comparisons(payload, packet, workspace, records, *, plan=None, allow_reference_only=False):
+def validate_comparisons(payload, packet, workspace, records, *, plan=None, allow_reference_only=False,
+                         layout_reader=None):
     items = payload.get('comparisons') if isinstance(payload, dict) else None
     if not isinstance(items, list) or len(items) > 12:
         raise ValueError('Expected at most twelve claim comparisons')
@@ -572,6 +598,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         elif ref['source'] == 'repository':
             source_texts[key] = _read_source(workspace, ref['path'], ref['sha256'])['text']
     runtime = {record['id']: record for record in records}
+    from src.experiment_request import normalize_experiment_request
+    requested = normalize_experiment_request(packet.get('experiment_request'))
     comparisons, seen = [], set()
     for item in items:
         if not isinstance(item, dict):
@@ -588,6 +616,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             raise ValueError('Comparison needs paper, runtime context and settings')
         reference.pop('column_verified', None)
         reference.pop('column_evidence', None)
+        reference.pop('requested_table_evidence', None)
         reference.pop('field_evidence', None)
         actual.pop('field_evidence', None)
         # Labels and confidence levels are derived from original text. They
@@ -606,6 +635,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             raise ValueError('Reference number must appear in an exact short PDF quotation')
         name = norm_metric_key(reference.get('name'))
         proposed_name = reference.get('name')
+        # A short label has no global meaning. Require a cited definition and
+        # subsequently bind it to the selected column of that very table.
+        from src.author_variant_table import caption_metric_aliases
+        alias = caption_metric_aliases(reference.get('metric_quote')).get(proposed_name) if isinstance(proposed_name, str) else None
+        if alias:
+            name = alias['name']
         qualified = re.fullmatch(r'(test|validation|val|train)_(.+)', name)
         if qualified:
             name = norm_metric_key(qualified[2])
@@ -683,31 +718,43 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 # statistical meaning is derived separately below.
                 column_reference['std'] = reference['reported_uncertainty']
             evidence = locate_table_value(column_reference, quote, header,
-                                          page_text=page['text'] if page else None)
+                                          page_text=page['text'] if page else None,
+                                          layout_reader=layout_reader if page else None,
+                                          page_number=page['page'] if page else None)
             if page:
                 evidence.update(page=page['page'], page_sha256=page['sha256'],
                                 pdf_sha256=packet['pdf']['sha256'])
             reference['column_evidence'] = evidence
             reference['column_verified'] = evidence['status'] == 'verified'
+            if alias and (not reference['column_verified'] or evidence.get('metric_alias') != alias):
+                raise ValueError('Metric abbreviation needs its exact caption definition and selected original column')
             if evidence['status'] == 'rejected':
                 raise ValueError(evidence['reason'].replace('dataset/metric column',
                                                            'dataset column for the selected metric'))
             parameter_axis = evidence.get('parameter_axis')
+            definition = evidence.get('dataset_definition') if reference['column_verified'] else None
             if needs_dataset_group and not (evidence['status'] == 'verified'
-                                            and (evidence.get('dataset_group') or parameter_axis)):
+                                            and (evidence.get('dataset_group') or parameter_axis or definition)):
                 raise ValueError('A multi-dataset reference row needs an exact same-page column_quote identifying the dataset')
+            if definition:
+                reference['dataset'] = definition['name']
+                condition = evidence['condition']
+                context_notes.append(f"论文所选单元格附有条件 {condition['quote']}（{condition['meaning']}），"
+                                     '实际运行是否满足该条件仍需独立核验')
             if parameter_axis:
                 if not allow_reference_only:
                     raise ValueError('Parameter-axis comparisons require separate confirmation of the actual settings')
                 context_notes.append('论文数据集由表题确认；参数列和数值行已定位，实际运行条件仍须单独核对')
             if needs_grouped_method and not (evidence['status'] == 'verified' and evidence.get('dataset_group')):
                 raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
+        elif alias:
+            raise ValueError('Metric abbreviation needs its original table column')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
         if reference['metric_evidence'].get('requires_metric_binding'):
             if not allow_reference_only:
-                raise ValueError('Different task metrics require an explicit binding to the selected table cell')
+                raise ValueError('The metric requires an explicit binding to the selected table cell')
             metric_compatible = False
-            context_notes.append('论文表中的不同任务使用不同指标，所选单元格尚未绑定到其中一项')
+            context_notes.append('论文表中的所选单元格尚未绑定到明确的指标，保留双方原始数值')
         if reference['metric_evidence']['status'] == 'contradicted':
             if not allow_reference_only:
                 raise ValueError('Reference metric evidence contradicts the selected paper table metric')
@@ -876,6 +923,16 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 and _method_context(reference['method']) != _method_context(actual['method'])):
             from src.author_method_alignment import align_method_components
             alignment = align_method_components(reference, actual, packet, plan, workspace, record)
+        if requested.get('table'):
+            from src.requested_table import check_comparison_table
+            if any(requested.get(field) and normalize(reference.get(field)) != normalize(requested[field])
+                   for field, normalize in (('method', _method_context), ('dataset', _context))):
+                raise ValueError('Comparison method or dataset differs from the requested paper table selection')
+            if (not actual.get('dataset') or _context(actual['dataset']) != _context(reference.get('dataset'))
+                    or not actual.get('method') or (_method_context(actual['method']) != _method_context(reference.get('method'))
+                    and (alignment or {}).get('status') != 'source_bound_static')):
+                raise ValueError('Actual experiment does not establish the requested paper table method and dataset')
+            reference['requested_table_evidence'] = check_comparison_table(requested['table'], packet['pdf'], reference, pdf_refs)
         for side, node in (('论文', reference), ('实际', actual)):
             for field, label in (('unit', '单位'), ('split', '划分'), ('aggregation', '统计方式'), ('runs', '重复次数')):
                 check = node['field_evidence'][field]
@@ -965,7 +1022,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
 
 
 def _validated_rows(payload, packet, workspace, records, accepted, known_citations, citation_repairs=None,
-                    *, allowed_actual_ids=None, plan=None, allow_reference_only=False):
+                    *, allowed_actual_ids=None, plan=None, allow_reference_only=False, layout_reader=None):
     """One bad row/citation cannot discard another verified comparison."""
     if not isinstance(payload, dict) or not isinstance(payload.get('comparisons'), list):
         raise ValueError('Expected a JSON object with comparisons')
@@ -1028,7 +1085,7 @@ def _validated_rows(payload, packet, workspace, records, accepted, known_citatio
                 continue
             rows, verified = validate_comparisons({'comparisons': [item], 'citations': selected},
                                                    packet, workspace, records, plan=plan,
-                                                   allow_reference_only=allow_reference_only)
+                                                   allow_reference_only=allow_reference_only, layout_reader=layout_reader)
             for ref in verified:
                 identity = lambda node: {key: value for key, value in node.items() if key != 'proposed_quote'}
                 if ref['id'] in known_citations and identity(known_citations[ref['id']]) != identity(ref):
@@ -1049,7 +1106,7 @@ def _validated_rows(payload, packet, workspace, records, accepted, known_citatio
     return errors
 
 
-def compare_author_claims(llm, packet, plan, workspace, execution, *, sources=None, metric_workspace=None):
+def compare_author_claims(llm, packet, plan, workspace, execution, *, sources=None, metric_workspace=None, pdf_path=None):
     credential = getattr(llm, 'api_key', '')
     credential = credential if isinstance(credential, str) else ''
     records, errors = collect_author_metrics(execution,
@@ -1093,6 +1150,8 @@ def compare_author_claims(llm, packet, plan, workspace, execution, *, sources=No
         result['reason'] = '未配置可用于论文指标对比的真实模型；保留实际指标，代码运行结果不受影响。'
         return _redact_evidence(result, credential)
     packet = prepared_packet or prepare_comparison_packet(packet, plan, workspace)
+    from src.author_pdf_layout import pdf_layout_reader
+    layout_reader = pdf_layout_reader(pdf_path, packet['pdf']['sha256']) if pdf_path is not None else None
     result['comparison_source_discovery'] = deepcopy(packet['comparison_source_discovery'])
     schema = """{citations:[{id,evidence_id}],comparisons:[{actual_id,
 reference:{name,value,std:number_or_null,unit:'percent|fraction|scalar|',dataset,method,split:'test|validation|train|',
@@ -1136,7 +1195,9 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
         'do not choose the base model when original sources identify a named variant. Use original literal labels '
         'from each side separately when available. Requested or planned names may be synthetic combinations '
         'absent from the originals. Ordinary numerical reference does not require identical literal method or '
-        'dataset labels: retain honest labels and explain their mapping/differences in settings. Such rows remain '
+        'dataset labels: retain honest labels and explain their mapping/differences in settings. If the request '
+        'selects a numbered paper table, quote only its original matching method, dataset and cell, '
+        'including the numbered caption where identical rows or headers recur. Such ordinary comparisons remain '
         'reference-only and cannot establish reproduction success. Do not force labels to match. '
         'When an original implementation uses a wrapper class plus a selected backbone, retain the original '
         'class label and cite the original constructor, selector and backbone branch. Any static component '
@@ -1223,7 +1284,7 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
                                    proposal_truncated=True)
                 invalid = _validated_rows(payload, packet, workspace, records, accepted, citations,
                                           current['citation_repairs'], allowed_actual_ids=final_correction_ids,
-                                          plan=plan, allow_reference_only=True)
+                                          plan=plan, allow_reference_only=True, layout_reader=layout_reader)
                 current.update(status='validation_failed' if invalid else 'validated', validation_errors=invalid)
                 if any(error.get('rejected_evidence_id') for error in invalid):
                     current['citation_id_catalog'] = [

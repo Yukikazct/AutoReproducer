@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "sgnn-ls",
+  "product_commit": "09f8415fd40b8e67115a86cad88c39751833cfd4",
+  "product_sha256": "ad906fd003b476a2f560d0f0b8e88c570ffdef9771610325952f9505349ce620",
+  "pdf": {
+    "sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+    "pages": 20,
+    "bytes": 5032609,
+    "readable": true
+  },
+  "submitted_from": "real browser PDF upload",
+  "progress_file": "progress_1796367365124.jsonl",
+  "experiment_request": {
+    "method": "GPR-LS",
+    "dataset": "Cora"
+  },
+  "strict_validation": {
+    "requested": true,
+    "status": "pending"
+  },
+  "discovery": {
+    "query": "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification: Technical Report",
+    "discovery_chain": [
+      "papers_with_code",
+      "github_search",
+      "curated_fallback"
+    ],
+    "candidates": [],
+    "selected_repo": "",
+    "fallback_used": false,
+    "error": "URLError: <urlopen error timed out> | Exact-title README search: HTTPError: HTTP Error 403: rate limit exceeded",
+    "repository_identity": {
+      "status": "not_found",
+      "source": "llm_guess",
+      "is_official": null,
+      "repository_executed": false,
+      "reason": "未定位到可用仓库。"
+    }
+  },
+  "status": "ERROR",
+  "reason": "没有有效的作者 GitHub 仓库",
+  "author_executed": false,
+  "validation": {
+    "status": "insufficient_evidence",
+    "failure_phase": "prepare_repository",
+    "is_reproduced": null,
+    "failure_kind": "runtime_error",
+    "result_level": "failed",
+    "reason": "没有有效的作者 GitHub 仓库"
+  },
+  "report": {
+    "browser_history_reconnect": true,
+    "browser_markdown_matches_zip": true,
+    "browser_markdown_matches_persisted_text": true,
+    "zip_manifest_files_validated": 4,
+    "zip_evidence_retains_failure": true,
+    "downloaded_markdown_sha256": "3f34f3f77628a89557c73b2b0ddd7384d9c5d09dcdbd5f3e7013c0cc0fd1ae88",
+    "downloaded_zip_sha256": "e97711d12d059bef20e67f4e6f503d3491100f02caddcef803fb6256a74e3af1"
+  },
+  "cleanup": {
+    "status": "released",
+    "remaining": [],
+    "active_workers": 0,
+    "active_runs": 0,
+    "active_executions": 0
+  },
+  "browser_observer": {
+    "first_upload": "preview timeout before submission",
+    "second_upload": "a single strict task was started; verification harness timed out waiting 30 seconds for initial progress creation; independently reconnected to its actual persisted progress and downloaded the terminal report in a fresh browser"
+  }
+}

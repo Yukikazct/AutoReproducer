@@ -85,16 +85,25 @@ class PaperReaderAgent(BaseAgent):
         purpose = input_data.get("reading_purpose", "experiment")
         context, coverage = (repository_reading_context(pdf_text, repository_links)
                              if purpose == "repository_discovery" else reading_context(pdf_text))
+        scope = {'scope': 'pdf_extracted_text' if pdf_input is not None else 'provided_title'}
+        input_evidence = {}
+        if pdf_input is not None:
+            extraction = getattr(pdf_input, 'extraction', {})
+            input_evidence['pdf_input'] = {'sha256': pdf_input.sha256, 'pages': pdf_input.page_count,
+                'bytes': pdf_input.byte_size, 'readable': True, 'extraction': extraction}
+            scope.update(text_format='markdown', extraction_status=extraction.get('status', 'fallback'))
         batches, originals = [], {}
         if len(pdf_text) > READING_TEXT_LIMIT:
-            context, coverage, batches, originals = read_full_paper(self.llm, pdf_text,
-                on_batch=lambda done, total: self.log('read_batch', 'RUNNING',
-                    f'论文全文阅读 {done}/{total} 批完成'))
-            coverage['purpose'] = purpose
-        coverage['scope'] = 'pdf_extracted_text' if pdf_input is not None else 'provided_title'
-        if pdf_input is not None:
-            coverage['text_format'] = 'markdown'
-            coverage['extraction_status'] = getattr(pdf_input, 'extraction', {}).get('status', 'fallback')
+            scope['purpose'] = purpose
+            try:
+                context, coverage, batches, originals = read_full_paper(self.llm, pdf_text,
+                    on_batch=lambda done, total: self.log('read_batch', 'RUNNING',
+                        f'论文全文阅读 {done}/{total} 批完成'))
+            except PaperReadingError as exc:
+                exc.reading_coverage.update(scope)
+                exc.result.update(input_evidence)
+                raise
+        coverage.update(scope)
 
         prompt = f"""请从以下论文内容中提取结构化信息，返回JSON格式：
 {{
@@ -145,7 +154,9 @@ MSE/MAE 等保留原始单位。单位未知时留空，不按数值大小猜百
         parsed = self._parse_json(llm_result)
         if batches and (not parsed or not parsed.get('title')
                         or getattr(self.llm, 'last_finish_reason', '') == 'length'):
-            raise PaperReadingError('论文分批阅读完成，但结构化汇总未完成', coverage)
+            error = PaperReadingError('论文分批阅读完成，但结构化汇总未完成', coverage, batches, originals, text=pdf_text)
+            error.result.update(input_evidence)
+            raise error
         if not parsed or not parsed.get("title"):
             coverage.update(complete=False, read_characters=0, spans=[],
                             failure='Model did not return valid structured paper reading')
@@ -207,10 +218,7 @@ MSE/MAE 等保留原始单位。单位未知时留空，不按数值大小猜百
             "extracted_repository_links": repository_links,
             "llm_calls": self._delta_llm_calls(),
         }
-        if pdf_input is not None:
-            result["pdf_input"] = {"sha256": pdf_input.sha256,
-                                   "pages": pdf_input.page_count, "bytes": pdf_input.byte_size,
-                                   "readable": True, "extraction": getattr(pdf_input, 'extraction', {})}
+        result.update(input_evidence)
         return result
 
     # ---------------- 内部工具 ----------------

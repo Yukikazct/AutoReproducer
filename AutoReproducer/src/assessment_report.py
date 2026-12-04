@@ -13,9 +13,9 @@ def _text(value):
     return re.sub(r'([\\*_|<>#\[\]\x60])', r'\\\1', line)[:600]
 
 
-def _range(values, divisor=1, unit=''):
+def _range(values, divisor=1, unit='', digits=2):
     if isinstance(values, list) and len(values) == 2:
-        return f'{values[0] / divisor:.2f}–{values[1] / divisor:.2f}{unit}'
+        return f'{values[0] / divisor:.{digits}f}–{values[1] / divisor:.{digits}f}{unit}'
     return '待估'
 
 
@@ -23,10 +23,10 @@ def _requested_line(assessment):
     """Echo only the options this request actually asked for, never the defaults."""
     options = assessment.get('options') or {}
     mode = options.get('mode')
-    if mode not in ('assess', 'explore'):
-        return ''  # A plain run never asked for an assessment; defaults stay out.
+    if mode not in ('run', 'assess', 'explore'):
+        return ''
     explore = mode == 'explore'
-    requested = ['按预算验证候选' if explore else '仅评估资源']
+    requested = {'run': [], 'assess': ['仅评估资源'], 'explore': ['按预算验证候选']}[mode]
     if explore and options.get('budget_seconds'):
         requested.append(f"时间预算 {_text(options['budget_seconds'])} 秒")
     if explore and options.get('max_candidates'):
@@ -35,7 +35,7 @@ def _requested_line(assessment):
         requested.append('运行短程资源探针')
     if options.get('vram_mib'):
         requested.append(f"显存上限 {_text(options['vram_mib'])} MiB")
-    return '- 本次请求 ' + '，'.join(requested)
+    return '- 本次请求 ' + '，'.join(requested) if requested else ''
 
 
 def _resource_lines(assessment):
@@ -59,8 +59,9 @@ def _resource_lines(assessment):
              '- 本机 CPU 逻辑核数 ' + _text(host.get('logical_cpus')) +
              (f"，可用内存 {host['available_ram_bytes'] / 1024**3:.1f} GiB" if host.get('available_ram_bytes') else ''),
              '- NVIDIA GPU ' + ('、'.join(gpus) or ('当前无可见设备' if host.get('gpu_status') == 'none' else '状态待核对')),
-             '- 估算方式 ' + ('静态配置与实测训练步校准' if assessment['method'] == 'calibrated' else '冻结配置静态估算'),
-             '- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒') +
+             '- 估算方式 ' + {'calibrated': '静态配置与实测训练步校准',
+                            'measured_prefix': '已测训练前缀，完整步数待核对'}.get(assessment['method'], '冻结配置静态估算'),
+             '- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒', digits=3) +
              '，单次 ' + _range(estimate.get('per_run_seconds'), unit=' 秒') + '，总耗时 ' +
              _range(estimate.get('total_seconds'), unit=' 秒'),
              '- 峰值显存 ' + _range(estimate.get('peak_vram_bytes'), 1024**2, ' MiB') +
@@ -71,19 +72,45 @@ def _resource_lines(assessment):
         lines.append(f"- 本次短探针跳过首步后共 {throughput['observed_updates']} 步，平均 "
                      f"{throughput['average_updates_per_second']:.3g} 步/秒，最快单步折合 "
                      f"{throughput['fastest_updates_per_second']:.3g} 步/秒。")
+        measurement = probe.get('measurement') or {}
+        if measurement.get('steps') and probe.get('elapsed_s') is not None:
+            lines.append(f"- 短探针执行耗时 {probe['elapsed_s']:.2f} 秒，包含 {measurement['steps']} 次实际更新。")
+        for field, label in (('peak_ram_bytes', '训练进程内存'), ('peak_vram_bytes', 'PyTorch 保留显存'),
+                             ('peak_vram_allocated_bytes', 'PyTorch 已分配显存')):
+            value = measurement.get(field)
+            if type(value) is int and value > 0:
+                lines.append(f"- 短探针实测{label}峰值 {value / 1024**2:.2f} MiB")
     if assessment['method'] == 'calibrated':
         lines.append('- 耗时区间包含训练进程启动及收尾。显存按 PyTorch 分配器保留量计，内存按训练进程峰值计。')
     for field, label in (('minimum_vram_bytes', '显存'), ('minimum_ram_bytes', '内存')):
         if estimate.get(field):
             lines.append(f'- {label}静态下界 {estimate[field] / 1024**2:.3f} MiB（只计已知对象）')
     labels = {'batch_size': '批量', 'steps': '训练步数', 'max_steps': '每次训练步数上限',
+              'updates_per_epoch': '每个已执行轮次的优化器更新数',
               'epochs': '轮数', 'repetitions': '重复次数',
               'training_samples': '训练样本数'}
+    loop_source = (assessment.get('workload', {}).get('updates_per_epoch') or {}).get('source') or {}
+    if loop_source.get('stop_guard_lines'):
+        labels['epochs'] = '声明的轮数上限'
+        lines.append('- 作者循环在每次训练前检查停止条件，实际轮数与整次耗时待定。')
     for key, fact in assessment.get('workload', {}).items():
         source = fact.get('source') or {}
-        locator = (f"冻结捕获协议 {source['field']}" if source.get('kind') == 'frozen_capture' else
-                   f"{source['path']}:{source['line']}（声明默认值）" if source.get('path') else
-                   f"冻结命令 {source['step']}" if source.get('step') else '冻结预设')
+        if source.get('kind') == 'frozen_tensor_shape':
+            bound = source['tensor_shape_binding']
+            locator = f"{source['path']}，{bound['path']} 中 {bound['tensor_key']}.shape[{bound['axis']}]"
+        elif source.get('kind') == 'frozen_epoch_loop':
+            locator = (f"{source['path']}:{source['line']}，轮数上限见第 {source['epoch_limit_line']} 行，"
+                       f"训练调用见第 {source['train_call_line']} 行，更新见第 {source['optimizer_step_line']} 行")
+        elif source.get('kind') == 'frozen_capture':
+            locator = f"冻结捕获协议 {source['field']}"
+            if source.get('sources'):
+                locator += '，' + '、'.join(f"{item['path']}:{item['line']}" for item in source['sources'])
+        elif source.get('path'):
+            locator = f"{source['path']}:{source['line']}（声明默认值）"
+        elif source.get('step'):
+            locator = f"冻结命令 {source['step']}"
+        else:
+            locator = '冻结预设'
         lines.append(f"- {labels.get(key, key)} {fact['value']}，依据 {_text(locator)}")
     if estimate.get('steps_per_epoch') and estimate.get('steps_per_run'):
         lines.append(f"- 按冻结配置估算，每轮 {estimate['steps_per_epoch']} 步，单次运行 {estimate['steps_per_run']} 步。")
@@ -97,13 +124,17 @@ def _resource_lines(assessment):
     return [*lines, '']
 
 
+def _location(source, refs):
+    if not isinstance(source, str) or not source:
+        return ''
+    ref = refs.get(source, {})
+    return '论文第 ' + str(ref['page']) + ' 页' if ref.get('page') else ref.get('path') or source
+
+
 def _value(node, refs):
     if not node:
         return '待核对'
-    source = node.get('source')
-    ref = refs.get(source, {}) if isinstance(source, str) else {}
-    location = ('论文第 ' + str(ref['page']) + ' 页' if ref.get('page') else
-                ref.get('path') or source)
+    location = _location(node.get('source'), refs)
     value = _text(node.get('value'))
     return value + ('（' + _text(location) + '）' if location else '')
 
@@ -118,19 +149,24 @@ def _analysis_lines(analysis):
             continue  # 没有任何证据时不生成指标行，避免占位文字被读成论文指标。
         scope = f"（{_text(row['scope'])}）" if row.get('scope') else ''
         lines.append(f"- **{_text(row['metric'])}**{scope}　论文 {_text(row['paper_value'])} / 本次 {_text(row['actual_value'])}")
+        evidence = row.get('evidence') or {}
+        locations = dict.fromkeys(_location(source, analysis['citations']) for source in evidence.get('paper', []))
+        if paper_sources := '、'.join(_text(location) for location in locations if location):
+            lines.append('  - 论文依据 ' + paper_sources)
+        if actual_source := evidence.get('actual'):
+            lines.append('  - 实测依据 ' + _text(actual_source))
         delta = row['difference']
         unit = ' 个百分点' if row['difference_unit'] == 'percentage_points' else ''
         if delta is not None:
             relative = (f"，相对偏差 {row['relative_difference']:+.2%}" if row['relative_difference'] is not None else '')
             qualifier = '（参考差值）' if row['comparability'] == 'reference_only' else ''
             lines.append(f'  - 实测减论文 {delta:+.6g}{unit}{relative}{qualifier}')
-            overstate = -delta if row['direction'] == 'higher' else delta if row['direction'] == 'lower' else None
-            if overstate is not None and overstate > 0:
-                basis = ('设置或统计尚未核对，仅作参考' if row['comparability'] == 'reference_only'
-                         else '按指标方向判定')
-                lines.append(f'  - 论文相对高估 {overstate:.6g}{unit}（{basis}）')
-        if row['shortfall']:
-            lines.append(f"  - 按指标方向，本次低于论文表现 {row['shortfall']:.6g}{unit}")
+            if row['comparability'] == 'reference_only':
+                overstate = -delta if row['direction'] == 'higher' else delta if row['direction'] == 'lower' else 0
+                if overstate > 0:
+                    lines.append(f'  - 论文相对高估 {overstate:.6g}{unit}（设置或统计尚未核对，仅作参考）')
+            elif row['shortfall']:
+                lines.append(f"  - 论文相对高估 {row['shortfall']:.6g}{unit}（按指标方向判定）")
         for factor in row['factors']:
             lines.append(f"  - {FACTORS[factor['field']]} · {status_labels[factor['status']]}。"
                          f"论文 {_value(factor['paper'], analysis['citations'])} / "

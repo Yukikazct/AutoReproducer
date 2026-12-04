@@ -16,7 +16,8 @@ _project_root = Path(__file__).resolve().parents[1]
 def _compatible(module):
     return (vars(module).get("PDF_INPUT_API_VERSION") == PDF_INPUT_API_VERSION
             and callable(vars(module).get("extract_pdf_input"))
-            and callable(vars(module).get("resolve_pdf_request")))
+            and callable(vars(module).get("resolve_pdf_request"))
+            and callable(vars(module).get("preview_pdf_input")))
 
 
 def _source_fingerprint():

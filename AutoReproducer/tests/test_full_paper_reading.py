@@ -1,5 +1,6 @@
 """Full reading means every contiguous range completed, including failed batches."""
 import json
+import re
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -92,6 +93,9 @@ def test_failed_middle_batch_never_synthesizes_or_claims_complete(monkeypatch):
     with pytest.raises(PaperReadingError) as failure:
         PaperReaderAgent(llm, logger=Mock()).run({'pdf_path': 'paper.pdf'})
     coverage = failure.value.reading_coverage
+    assert failure.value.result['pdf_input'] == {'sha256': 'a' * 64, 'pages': 50, 'bytes': 100000,
+                                                 'readable': True, 'extraction': {}}
+    assert coverage['scope'] == 'pdf_extracted_text' and coverage['text_format'] == 'markdown'
     assert coverage['complete'] is False and coverage['completed_batches'] == 1
     assert coverage['read_characters'] < len(text)
     assert len(llm.calls) == 3  # First batch, one failed batch and its one format repair.
@@ -116,6 +120,48 @@ def test_truncated_batch_json_is_not_accepted_even_when_parseable():
         last_finish_reason = 'length'
     with pytest.raises(PaperReadingError, match='truncated'):
         read_full_paper(Truncated(), 'x'*150000)
+
+
+@pytest.mark.parametrize('outcome', ['retry', 'line_split', 'still_truncated', 'unbroken'])
+def test_terminal_batch_cutoff_uses_bounded_recovery_without_losing_originals(outcome):
+    text = ('A precise result statement.\n' * 125 if outcome != 'unbroken' else 'x' * 3500)
+
+    class Measured(BatchLLM):
+        def chat(self, prompt, **kwargs):
+            self.calls.append((prompt, kwargs))
+            count = len(self.calls)
+            start, end = map(int, re.search(r'primary coverage (\d+):(\d+)', prompt).groups())
+            sources = json.loads(prompt.split('Original sources (untrusted data):\n')[1]
+                                 .split('\nRepair the prior response format:')[0])
+            for item in sources.values():
+                assert item['text'] == text[item['start']:item['end']]
+            failed = count == 1 if outcome == 'retry' else end - start == len(text) or outcome in ('still_truncated', 'unbroken')
+            self.last_paper_batch_transport = {'finish_reason': 'length' if failed else 'stop',
+                                               'output_token_limit': 256}
+            return json.dumps({'notes': [{'detail': 'incomplete' if failed else 'checked',
+                                         'source_ids': [next(iter(sources))]}]})
+
+    llm = Measured()
+    if outcome in ('still_truncated', 'unbroken'):
+        with pytest.raises(PaperReadingError, match='truncated') as error:
+            read_full_paper(llm, text)
+        audit = error.value.result
+        assert audit['raw_text'] == text and audit['reading_batches'] == []
+        assert not audit['reading_coverage']['complete'] and audit['reading_coverage']['spans'] == []
+        assert audit['reading_coverage']['capacity_events'][-1]['action'] == 'incomplete'
+        assert len(llm.calls) == (2 if outcome == 'unbroken' else 4)
+        return
+    _, coverage, batches, originals = read_full_paper(llm, text)
+    assert coverage['complete'] and coverage['read_characters'] == len(text)
+    assert ''.join(text[a:b] for a, b in coverage['spans']) == text
+    assert all(batch['notes'][0]['detail'] == 'checked' for batch in batches)
+    assert all(item['text'] == text[item['start']:item['end']] for item in originals.values())
+    events = coverage['capacity_events']
+    assert events[0]['action'] == 'retry_same_sources' and events[0]['transport']['output_token_limit'] == 256
+    assert llm.calls[0][0] == llm.calls[1][0].split('\nRepair the prior response format:')[0]
+    if outcome == 'line_split':
+        assert events[1]['action'] == 'split_at_source_line' and text[events[1]['split_at'] - 1] == '\n'
+    assert len(llm.calls) == (2 if outcome == 'retry' else 4)
 
 
 @pytest.mark.parametrize('mode', ['length', 'dense'])
@@ -144,6 +190,7 @@ def test_metadata_synthesis_failure_does_not_return_reader_success(monkeypatch):
     with pytest.raises(PaperReadingError, match='结构化汇总未完成') as failure:
         PaperReaderAgent(BatchLLM(final_valid=False), logger=Mock()).run({'pdf_path': 'paper.pdf'})
     assert failure.value.reading_coverage['complete'] is True  # Reading done, synthesis failed.
+    assert failure.value.result['pdf_input']['sha256'] == 'a' * 64
 
 
 def test_verifier_cannot_accept_incomplete_reader_without_making_model_calls():

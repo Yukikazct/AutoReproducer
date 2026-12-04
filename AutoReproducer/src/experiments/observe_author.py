@@ -101,7 +101,10 @@ for namespace in config.get('repository_namespaces', []):
     package.__spec__ = ModuleSpec(name, loader=None, is_package=True)
     package.__spec__.submodule_search_locations = package.__path__
     sys.modules[name] = package
-outputs = AppendOutputCapture(workspace, runtime, config['source_files'], identifier, config.get('data_files', {}))
+# This mirror lives in the observed process. A later command must never see an
+# old checked-in result in place of its predecessor's new output.
+outputs = AppendOutputCapture(workspace, runtime, config['source_files'], identifier, config.get('data_files', {}),
+                              terminal_json=len(config['steps']) == 1)
 outputs.install()
 try:
     try:
@@ -143,6 +146,8 @@ finally:
     handle.remove()
     datasets.close()
     legacy_pyg.close()
+    if legacy_pyg.planetoid_probe.record is not None:
+        print(json.dumps({'dataset_transport_retry': legacy_pyg.planetoid_probe.record}), file=sys.stderr, flush=True)
 # Failed exits, exceptions and interrupted processes never create a receipt.
 devices = sorted({device for device, _ in parameter_context})
 # Parameter dtype is not evidence of the operation precision under AMP/TF32.
@@ -156,5 +161,7 @@ receipt = {'spec_sha256': config['spec_sha256'], 'step': step,
            'path_compatibility': config.get('path_compatibility', []),
            'pyg_compatibility': config.get('pyg_compatibility', []),
            'pyg_conversions': legacy_pyg.applied}
+if legacy_pyg.planetoid_probe.record is not None:
+    receipt['dataset_transport_retry'] = legacy_pyg.planetoid_probe.record
 (runtime / ('author_' + identifier + '.json')).write_text(json.dumps(receipt, indent=2), encoding='utf-8')
 print(json.dumps({'author_command_finished': identifier, 'optimizer_steps': updates}), flush=True)

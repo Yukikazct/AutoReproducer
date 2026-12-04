@@ -52,13 +52,39 @@ def test_reference_only_rows_state_how_far_the_paper_overstates():
                 'difference': difference, 'difference_unit': 'fraction',
                 'reference': {'value': .85}, 'actual': {'id': 'm1', 'value': .83}}
     text = '\n'.join(assessment_lines({'reproducibility_analysis': _analysis(
-        [row('accuracy', 'higher', -.02), row('error', 'lower', -.01)],
-        [_record('m1', 'cora', .83)])}))
+        [row('accuracy', 'higher', -.02),
+         {**row('error', 'lower', -.01), 'actual': {'id': 'm2', 'value': .84}}],
+        [_record('m1', 'cora', .83), _record('m2', 'cora', .84)])}))
     assert '实测减论文 -2 个百分点（参考差值）' in text
     # accuracy: the paper claims 2 points more than this run reached.
     assert '论文相对高估 2 个百分点（设置或统计尚未核对，仅作参考）' in text
     # error: the run is lower than the paper, so the paper does not overstate it.
     assert text.count('论文相对高估') == 1
+
+
+def test_comparable_metric_needs_corroborated_shortfall_to_claim_overstatement():
+    row = {'metric': 'accuracy', 'status': 'comparable', 'direction': 'higher',
+           'difference': -.02, 'difference_unit': 'fraction',
+           'reference': {'value': .85}, 'actual': {'id': 'm1', 'value': .83}}
+    for status in ('completed', 'interrupted'):
+        analysis = _analysis([row], [_record('m1', 'cora', .83)], status=status)
+        text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+        assert '实测减论文 -2 个百分点' in text
+        assert ('论文相对高估 2 个百分点' in text) == (status == 'completed')
+
+
+def test_strict_report_resolves_the_selected_plan_citations_and_independent_output():
+    data = {'reproducibility_analysis_config': analysis_config(),
+            'grounded_repository_plan': {'citations': [{'id': 'table', 'page': 7}]},
+            'validation': {'paper_metrics_verified': True, 'protocol_pass': True,
+                           'independent_metrics_pass': True,
+                           'author_claim_comparison': {'citations': [{'id': 'table', 'page': 2}]},
+                           'comparisons': [{'name': 'accuracy', 'reference': .85, 'actual': .83,
+                                            'citations': ['table'], 'unit': 'fraction', 'direction': 'maximize'}]}}
+    analysis = build_analysis(data, {'execution': {'status': 'completed'}})
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '论文依据 论文第 7 页' in text and '论文第 2 页' not in text
+    assert '实测依据 validation.comparisons:0' in text
 
 
 def test_resource_section_states_the_requested_option():
@@ -93,6 +119,20 @@ def test_metric_scope_names_the_dataset_split_or_step():
     # A record without dataset or split still names the step it came from.
     assert metric_scope({'step': 'train'}) == 'train'
     assert metric_scope({}) == ''
+
+
+def test_full_run_reports_explicit_probe_and_vram_but_omits_unused_study_defaults():
+    from src.resource_assessment import normalize_resource_request
+
+    options = normalize_resource_request({})
+    resources = {'estimate': {}, 'host': {}, 'probe': {}, 'recommendation': {},
+                 'method': 'static', 'options': options}
+    assert '本次请求' not in '\n'.join(assessment_lines({'resource_assessment': resources}))
+    for probe, vram, expected in ((True, None, '运行短程资源探针'), (False, 512, '显存上限 512 MiB'),
+                                  (True, 512, '运行短程资源探针，显存上限 512 MiB')):
+        options.update(probe=probe, vram_mib=vram)
+        lines = assessment_lines({'resource_assessment': resources})
+        assert [line for line in lines if '本次请求' in line] == ['- 本次请求 ' + expected]
 
 
 def test_web_preview_hides_block_markers_that_downloads_retain():
