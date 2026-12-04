@@ -2567,6 +2567,31 @@
           "evidence": "docs/evidence/adagcn_appnp_citeseer_static_20261204.json"
         }
       ]
+    },
+    {
+      "id": "tdgnn",
+      "title": "Tree Decomposed Graph Neural Network",
+      "aliases": [
+        "TDGNN"
+      ],
+      "source_ids": [
+        "arxiv:2108.11022",
+        "doi:10.1145/3459637.3482487"
+      ],
+      "pdf_sha256": [
+        "3d9fd2d1d55ae7cad358e1b9b2e169c2abf6b228811ab6ed4033ca0524837f0f"
+      ],
+      "repository_url": "https://github.com/YuWVandy/TDGNN",
+      "repository_revision": "505b1af90255aace255744ec81a7033a5d682b90",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-04",
+          "outcome": "preflight_verified",
+          "experiment": "Table 3 TDGNN-s on Wisconsin, 10 original splits evaluated 10 times. Static identity and masks verified. WebKB staging, abbreviated table binding and original-model CPU capture remain unverified.",
+          "evidence": "docs/evidence/tdgnn_wisconsin_static_20261204.json"
+        }
+      ]
     }
   ]
 }
