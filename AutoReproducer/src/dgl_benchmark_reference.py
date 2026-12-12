@@ -3,12 +3,18 @@
 Raw SHA-256 values cover each original gcn/data/ind.<dataset>.<part> blob.
 The three mask digests cover the boolean arrays produced by gcn/utils.py in
 the benchmark node order (one byte per node). No framework cache is used.
+Processed fingerprints are derived by scripts/derive_dgl_benchmark.py for
+the native defaults (bidirectional edges, original node order).
 """
 
 REVISION = '39a4089fe72ad9f055ed6fdb9746abdcfebc4d81'
 REFERENCE = {
     'cora': {
         'num_nodes': 2708,
+        'num_features': 1433, 'num_classes': 7, 'num_edges': 10556,
+        'feat_sha256': '1a213087243ca1ee26967d0809d04997d276f0911fe5f8d994f49b3aa873b675',
+        'label_sha256': 'd0018d7ffd314eb25a4904973f2c7eb1b7be135d668de42d453714724f8e9d03',
+        'edge_index_sha256': '16f877fb5e5a260a88205571a58ba3391484f48daddd61df7627b2316132e4bb',
         'mask_counts': {'train': 140, 'validation': 500, 'test': 1000},
         'raw_sha256': {
             'allx': '9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543',
@@ -28,6 +34,10 @@ REFERENCE = {
     },
     'citeseer': {
         'num_nodes': 3327,
+        'num_features': 3703, 'num_classes': 6, 'num_edges': 9228,
+        'feat_sha256': 'd00c6fd7410af29646fb4678926e72ece1ef8a9a910b09d100ca0db4abfcb849',
+        'label_sha256': '448f8c04e02516b2784cfd3c5d82049f84ea77d6ef94c65ee19f8ea8b792b0fa',
+        'edge_index_sha256': 'b196548076b6b03029db7ead198e2254794d65d3bb7274681e47ebe2aa060d14',
         'mask_counts': {'train': 120, 'validation': 500, 'test': 1000},
         'raw_sha256': {
             'allx': '2ac30345d95c9ec933a817ee0bdd6a5f077f8c184a20e696910192d534414668',
@@ -47,6 +57,10 @@ REFERENCE = {
     },
     'pubmed': {
         'num_nodes': 19717,
+        'num_features': 500, 'num_classes': 3, 'num_edges': 88651,
+        'feat_sha256': 'c98b821f5ca37216940c9127411bc60eea9c95379a41d7c9b24bcc8a7347d623',
+        'label_sha256': '973a30d7c0567fe67fb9026058f1105859f87d44981b7b88992d648877d174c7',
+        'edge_index_sha256': 'e6c1d0cdb6742fff2fe53d912b33fef6d3680fab451c2943e10d203563e36971',
         'mask_counts': {'train': 60, 'validation': 500, 'test': 1000},
         'raw_sha256': {
             'allx': '508e538e2abdccdd54c4d3e9f49d638b4af7107d85845f66ddea5a5152658b7e',
