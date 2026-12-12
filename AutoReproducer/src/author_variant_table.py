@@ -73,7 +73,81 @@ def _row(line, width, caption):
     return prefix, cells
 
 
+def _model_method_value(reference, quote, header, page, row_span, header_span):
+    """Resolve a separate model line and the numbered baseline directly below it."""
+    # Only the dataset line contains individual scores. The last column is a
+    # signed improvement or a dash, never another dataset or an accuracy.
+    lines = header.strip().splitlines()
+    if lines and lines[0].split() == ['Model', 'Method']:
+        lines = lines[1:]
+        heading = header_span[0]
+    else:
+        title = re.search(r'(?m)^Model[ \t]+Method[ \t]*\r?\n\Z', page[:header_span[0]])
+        if not title:
+            return None
+        heading = title.start()
+    if (len(lines) != 4 or not re.fullmatch(r'[\w-]+ graphs(?:\s+[\w-]+ graphs)+', lines[0].strip(), re.I)
+            or lines[1].strip().lower() != 'overall' or lines[3].strip().lower() != 'improve'):
+        return None
+    def failed(message, status='unknown'):
+        return {'status': status, 'reason': message}
+
+    boundaries = list(_TABLE.finditer(page[:row_span[0]]))
+    if not boundaries or boundaries[-1][1].lower() != 'table' or boundaries[-1].start() >= heading:
+        return failed('Model and method rows require a single preceding table caption')
+    caption = page[boundaries[-1].start():heading]
+    if not re.search(r'\baccuracy\s*\(\s*%\s*\)', caption, re.I) or re.search(
+            r'\b(?:F1|AUC|precision|recall|error)\b', caption, re.I):
+        return failed('Model and method table needs an unambiguous accuracy caption')
+    labels = lines[2].split()
+    if (len(labels) < 2 or len({s.casefold() for s in labels}) != len(labels)
+            or any(not re.fullmatch(r'[A-Za-z][\w.-]*', s) for s in labels)):
+        return failed('Dataset headings are incomplete or repeated')
+    dataset = reference.get('dataset')
+    if dataset not in labels or reference.get('column_labels', [dataset]) != [dataset]:
+        return failed('The exact dataset column is required')
+    rows = quote.strip().splitlines()
+    if len(rows) not in (1, 2):
+        return failed('Expected one numbered result row with its adjacent model')
+    preceding = page[header_span[1]:row_span[0]].splitlines()
+    parent = rows[0].strip() if len(rows) == 2 else (preceding[-1].strip() if preceding else '')
+    if not re.fullmatch(r'[A-Za-z][\w.+-]*', parent):
+        return failed('No standalone model immediately above the method row')
+    variant = re.match(r'^\s*(\(\d+\))\s+', rows[-1])
+    if not variant:
+        return failed('Only the initial numbered method under a model is supported')
+    if ' '.join(str(reference.get('method') or '').split()).casefold() != (parent + ' ' + variant[1]).casefold():
+        return failed('Selected model or numbered method differs from the physical row', 'rejected')
+    if sum(line.strip().casefold() == parent.casefold() for line in page[header_span[1]:].splitlines()) != 1:
+        return failed('Repeated parent names cannot identify a unique numbered method')
+    index = labels.index(dataset)
+    line = rows[-1]
+    offset = quote.rfind(line)
+    cells = list(_CELL.finditer(line, variant.end()))
+    previous = variant.end()
+    for cell in cells:
+        if cell['marks'] or line[previous:cell.start()].strip() or (previous != variant.end() and previous == cell.start()):
+            return failed('Unexpected annotations or missing separators in the method row')
+        previous = cell.end()
+    if len(cells) != len(labels) or not re.fullmatch(r'\s+(?:[—–-]|[+-]\d+(?:\.\d+)?)\s*', line[previous:]):
+        return failed('Dataset columns and trailing improvement do not match the full row')
+    cell = cells[index]
+    value, std = metric_number(cell['value']), metric_number(cell['std'])
+    if (value is None or std is None or value != metric_number(reference.get('value'))
+            or reference.get('std') is not None and std != metric_number(reference['std'])):
+        return failed('Selected dataset accuracy or uncertainty contradicts the original cell', 'rejected')
+    return {'status': 'verified', 'reason': 'Adjacent model and numbered method with separate improvement column',
+            'column_index': index, 'column_count': len(labels), 'column_labels': [dataset],
+            'orientation': 'methods_in_rows', 'row_span': row_span, 'header_span': header_span,
+            'basis': ['adjacent_model_numbered_method', 'explicit_dataset_columns'],
+            'parent_model': parent, 'training_variant': variant[1], 'value': value, 'std': std,
+            'cell_quote': cell[0], 'cell_span': [offset + n for n in cell.span()]}
+
+
 def locate_variant_value(reference, quote, header, page, row_span, header_span):
+    grouped = _model_method_value(reference, quote, header, page, row_span, header_span)
+    if grouped is not None:
+        return grouped
     if not _HEADER.fullmatch(header) or not _VARIANT.match(quote):
         return None
     # A header in this format declares two row axes. The generic one-axis

@@ -195,6 +195,58 @@ def _comparison_conflicts(row, record, factors):
     return list(dict.fromkeys(conflicts))
 
 
+def _printed_accuracy_series(data, record):
+    """Keep the spread of rounded author logs distinct from reloaded predictions."""
+    from src.runtime_metrics import metric_number, parse_runtime_metrics
+
+    source = _map(record.get('unit_source'))
+    observations = source.get('observations')
+    if (source.get('kind') != 'scaled_mean_of_printed_runs' or source.get('scale') != 100
+            or source.get('run_unit') != 'fraction' or record.get('unit') != 'percent'
+            or record.get('name') != 'accuracy' or record.get('aggregation') != 'mean'
+            or not isinstance(observations, list) or not 2 <= len(observations) <= 10000
+            or type(record.get('runs')) is not int or len(observations) != record['runs']
+            or not source.get('source_sha256') or not isinstance(source.get('path'), str)
+            or _map(_map(data.get('repository')).get('files')).get(source.get('path')) != source['source_sha256']):
+        return None
+    steps = [step for step in _rows(_map(data.get('execution')).get('steps'))
+             if step.get('id') == record.get('step_id')]
+    if len(steps) != 1 or steps[0].get('success') is not True or not isinstance(steps[0].get('stdout'), str):
+        return None
+    lines = steps[0]['stdout'].splitlines()
+    values, previous, literals = [], 0, []
+    single_line = source.get('layout') == 'explicit_list'
+    for index, item in enumerate(observations, 1):
+        line, value = _map(item).get('line'), _map(item).get('value')
+        if (type(line) is not int or not 1 <= line <= len(lines) or not _finite(value) or not 0 <= value <= 1
+                or (line != previous if single_line and previous else line <= previous)
+                or item.get('run') != index or lines[line - 1] != item.get('source_quote')):
+            return None
+        if single_line:
+            if index == 1:
+                match = re.fullmatch(r'[^\[\]]+?\s+list\s*[:=]\s*\[([^\[\]]+)\]', lines[line - 1], re.I)
+                literals = match[1].split(',') if match else []
+                if len(literals) != len(observations):
+                    return None
+            if metric_number(literals[index - 1].strip()) != value:
+                return None
+        else:
+            parsed, errors = parse_runtime_metrics(lines[line - 1], preserve_contexts=True)
+            if (errors or len(parsed) != 1 or parsed[0]['value'] != value or parsed[0]['name'] != 'accuracy'
+                    or record.get('split') and parsed[0].get('split') != record['split']):
+                return None
+        values.append(100 * value)
+        previous = line
+    mean, tolerance = source.get('scaled_printed_mean'), source.get('rounding_tolerance')
+    if (not _finite(mean) or not _finite(record.get('value')) or not _finite(tolerance)
+            or not math.isclose(statistics.fmean(values), mean, rel_tol=1e-12, abs_tol=1e-12)
+            or abs(mean - record['value']) > tolerance + 2 * math.ulp(mean)):
+        return None
+    return {'count': len(values), 'range_percent': [min(values), max(values)],
+            'sample_std_pp': statistics.stdev(values), 'source': record.get('source'),
+            'observation_lines': sorted({obs['line'] for obs in observations})}
+
+
 def _reported_variation(row, record, difference, difference_unit, comparable_run):
     """Keep author summary statistics and paper uncertainties on their observed scales."""
     details = {}
@@ -302,6 +354,7 @@ def _metric(row, record, data, tolerance, eligible):
             'runtime_context': {key: observed[key] for key in ('torch_cpu_seed', 'parameter_dtypes') if key in observed},
             'difference': delta, 'relative_difference': relative, 'difference_unit': unit,
             'reported_variation': _reported_variation(row, record, delta, unit, comparable_run),
+            'printed_accuracy_series': _printed_accuracy_series(data, record) if eligible else None,
             'direction': direction, 'shortfall': shortfall if status == 'comparable' else None,
             'reference_shortfall': shortfall if status == 'reference_only' else None,
             'comparability': status, 'score': score, 'evidence_issue': row.get('evidence_issue'),

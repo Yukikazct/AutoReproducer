@@ -670,6 +670,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         # Ground the table row and dataset header separately, so a baseline
         # number elsewhere on the same page cannot serve as the method row.
         transposed = dataset_row_header(reference, quote, reference.get('column_quote'))
+        unresolved_row_label = False
         if transposed and not any(quote in ref['quote'] and reference['column_quote'] in ref['quote'] for ref in pdf_refs):
             raise ValueError('Dataset row and method header must be exact same-page evidence')
         needs_grouped_method = (not transposed
@@ -682,7 +683,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             if label is None:
                 if not allow_reference_only:
                     raise ValueError('Reference quotation must identify the method row')
-                context_notes.append('论文方法名未与原始数值行逐字对应；保留原行和名称解释，数值仅供参考')
+                unresolved_row_label = True
             else:
                 reference['proposed_method_label'] = reference['method']
                 reference['method'] = label
@@ -721,6 +722,9 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                                           page_text=page['text'] if page else None,
                                           layout_reader=layout_reader if page else None,
                                           page_number=page['page'] if page else None)
+            if evidence.get('status') == 'verified' and 'adjacent_model_numbered_method' in evidence.get('basis', []):
+                unresolved_row_label = False
+                context_notes.append('模型名与编号方法由原表中的相邻两行确定，比较仅供参考')
             if page:
                 evidence.update(page=page['page'], page_sha256=page['sha256'],
                                 pdf_sha256=packet['pdf']['sha256'])
@@ -749,6 +753,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 raise ValueError('Grouped dataset/method labels need a verified complete same-page row group')
         elif alias:
             raise ValueError('Metric abbreviation needs its original table column')
+        if unresolved_row_label:
+            context_notes.append('论文方法名未与原始数值行逐字对应；保留原行和名称解释，数值仅供参考')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
         if reference['metric_evidence'].get('requires_metric_binding'):
             if not allow_reference_only:
@@ -779,6 +785,20 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         if actual.get('name') is not None and norm_metric_key(actual['name']) != record['name']:
             raise ValueError('Model cannot override the observed metric name')
         actual['name'] = record['name']
+        if allow_reference_only:
+            # Some proposals copy a printed ± into std even when the original
+            # reduction is a confidence interval. Retain the observed statistic.
+            if (record.get('std') is None and record.get('uncertainty_source')
+                    and record.get('uncertainty_kind') in {'bootstrap_confidence_interval', 'confidence_interval',
+                                                          'standard_error'}
+                    and record.get('reported_uncertainty') is not None
+                    and metric_number(actual.get('std')) == record['reported_uncertainty']):
+                actual.pop('std')
+                context_notes.append('模型提议的标准差对应作者输出的另一种统计量，已按原始计算保留其口径')
+            if (record.get('unit') == 'percent' and actual.get('unit') == 'fraction'
+                    and (record.get('unit_source') or {}).get('kind') == 'scaled_mean_of_printed_runs'):
+                actual['unit'] = 'percent'
+                context_notes.append('单次准确率使用小数，作者汇总时将均值乘以 100，已按打印单位比较')
         for field in ('aggregation', 'runs', 'std'):
             observed = record.get(field)
             proposed = actual.get(field)
@@ -921,11 +941,18 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         alignment = None
         if (isinstance(plan, dict) and reference.get('method') and actual.get('method')
                 and _method_context(reference['method']) != _method_context(actual['method'])):
-            from src.author_method_alignment import align_method_components
-            alignment = align_method_components(reference, actual, packet, plan, workspace, record)
+            from src.author_method_alignment import (align_method_components, align_numbered_baseline,
+                                                     align_requested_implementation)
+            if allow_reference_only:
+                alignment = align_numbered_baseline(reference, actual, packet, plan, workspace, record, requested)
+                if not alignment and requested.get('table'):
+                    alignment = align_requested_implementation(reference, actual, packet, plan, workspace, record, requested)
+            if not alignment:
+                alignment = align_method_components(reference, actual, packet, plan, workspace, record)
         if requested.get('table'):
             from src.requested_table import check_comparison_table
             if any(requested.get(field) and normalize(reference.get(field)) != normalize(requested[field])
+                   and not (field == 'method' and (alignment or {}).get('requested_label') == requested[field])
                    for field, normalize in (('method', _method_context), ('dataset', _context))):
                 raise ValueError('Comparison method or dataset differs from the requested paper table selection')
             if (not actual.get('dataset') or _context(actual['dataset']) != _context(reference.get('dataset'))
@@ -959,8 +986,9 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                         and alignment.get('status') == 'source_bound_static'
                         and alignment.get('max_comparison_status') == 'reference_only'
                         and alignment.get('independently_verified') is False):
-                    notes.append('双方方法原名不同；原文、冻结命令与源码分支支持静态组件对应，'
-                                 '仅供参考，未证明运行期配置或完整论文协议一致')
+                    notes.append('原表与命令中的两个名称均符合所选目标，仅作数值对照，未证明方法和预处理等价'
+                                 if alignment.get('requested_label') else
+                                 '双方方法原名不同；原文、冻结命令与源码分支支持静态组件对应，仅供参考，未证明运行期配置或完整论文协议一致')
                 else:
                     (notes if allow_reference_only else problems).append(
                         f'{field} 不一致：{left} / {right}；差值仅作数值对照' if allow_reference_only
@@ -1211,8 +1239,11 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
         'and column_labels must name the selected dataset and literal subgroup in source order. Do not omit repeated '
         'Fixed/Random or other subgroup labels. A matching numerical value alone never identifies a column. '
         'For tuple cells such as (AUC, Macro-F1), also quote the exact caption specifying their order in metric_quote. '
-        'Infer unlabelled output units only from the cited original metric implementation (e.g. correct / '
-        'sample_count means fraction), never from numeric magnitude. Preserve explicit output units/splits. '
+        'Follow the entire expression printed by the author. A correct / sample_count fraction becomes a '
+        'percentage when the author prints its mean times 100. Never infer units from magnitude. '
+        'Preserve observed units and splits. Omit std for confidence intervals and standard errors. '
+        'If the parent model appears on its own line above a numbered method, include both in the '
+        'method name, and quote the full numbered result row and complete original column header. '
         'Include full experiment settings in the assessment: split, model variant, hyperparameters, '
         'preprocessing, model selection. Mark unknown when original evidence is insufficient. '
         'A single printed summary line does not mean a single run. Read the actual argv, effective '

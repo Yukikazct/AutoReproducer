@@ -166,6 +166,42 @@ def _variation_data():
     return data
 
 
+@pytest.mark.parametrize('layout', ['numbered', 'explicit_list'])
+def test_printed_run_spread_and_confidence_width_are_separate_and_log_bound(layout):
+    from src.assessment_report import assessment_lines
+    data = _data(actual=80, reference=81, status='reference_only')
+    comparison = data['validation']['author_claim_comparison']
+    record = comparison['metric_records'][0]
+    values = [.77, .80, .83]
+    rows = [f'run_{i} test_acc: {v:.4f}' for i, v in enumerate(values, 1)]
+    evidence = [{'run': i, 'line': i, 'value': v, 'source_quote': rows[i - 1]} for i, v in enumerate(values, 1)]
+    if layout == 'explicit_list':
+        rows = ['test acc list:[0.7700, 0.8000, 0.8300]']
+        for obs in evidence:
+            obs.update(line=1, source_quote=rows[0])
+    record.update(unit='percent', split='test', value=80, runs=3, aggregation='mean', source=f'train:stdout:{len(rows)+1}',
+                  uncertainty_kind='bootstrap_confidence_interval', reported_uncertainty=2.1,
+                  unit_source={'kind': 'scaled_mean_of_printed_runs', 'scale': 100, 'run_unit': 'fraction',
+                               'layout': layout, 'path': 'train.py', 'source_sha256': 'sha', 'observations': evidence,
+                               'scaled_printed_mean': 80., 'rounding_tolerance': .00505})
+    step = {'id': 'train', 'success': True, 'stdout': '\n'.join([*rows, 'test acc mean = 80.0000 ± 2.1000'])}
+    data['execution'] = {'steps': [step]}
+    analysis = build_analysis(data, COMPLETED)
+    metric = analysis['metrics'][0]
+    assert metric['printed_accuracy_series']['sample_std_pp'] == pytest.approx(3)
+    assert metric['reported_variation']['actual']['value'] == 2.1
+    assert metric['score'] is None and 'repetitions' not in metric
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '77%–83%' in text and '样本标准差约为 3 个百分点' in text
+    assert metric['printed_accuracy_series']['observation_lines'] == list(range(1, len(rows)+1))
+    # Preserve the mean but falsify the spread, keeping the original source quotes.
+    evidence[0]['value'], evidence[2]['value'] = .75, .85
+    assert build_analysis(data, COMPLETED)['metrics'][0]['printed_accuracy_series'] is None
+    evidence[0]['value'], evidence[2]['value'] = .77, .83
+    step['stdout'] = step['stdout'].replace('0.8000', '0.9000')
+    assert build_analysis(data, COMPLETED)['metrics'][0]['printed_accuracy_series'] is None
+
+
 def test_reported_variation_preserves_scales_and_does_not_promote_a_reference_comparison():
     from src.assessment_report import assessment_lines
 

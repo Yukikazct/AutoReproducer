@@ -203,6 +203,12 @@ def _analysis_lines(analysis):
         series = row.get('repetitions')
         if series:
             lines += _series_lines(series)
+        printed = row.get('printed_accuracy_series')
+        if printed:
+            low, high = printed['range_percent']
+            lines.append(f"  - 作者逐次打印的 {printed['count']} 个准确率为 {low:.6g}%–{high:.6g}%，"
+                         f"按这些舍入值计算的样本标准差约为 {printed['sample_std_pp']:.4g} 个百分点。"
+                         "该统计来自训练日志，未独立重载模型。")
         variation = row.get('reported_variation') or {}
         for key, label in (('reference', '论文'), ('actual', '本次作者输出')):
             item = variation.get(key)

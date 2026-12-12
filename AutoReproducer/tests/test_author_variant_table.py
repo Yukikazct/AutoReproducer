@@ -34,6 +34,36 @@ def test_bound_parent_column_and_local_significance_legend():
     assert other['metric_alias']['name'] == 'f1_macro' and other['legend'] is None
 
 
+HEADER_GROUP = 'Homophilic graphs Heterophilic graphs\nOverall\nHill City Coast\nImprove'
+BASE_ROW = '(3) 51.27±1.04 54.12±2.01 62.19±1.01 —'
+
+
+def numbered(*, method='Linear (3)', dataset='City', parent='Linear', header=HEADER_GROUP,
+             quote=BASE_ROW, value=54.12, extra=''):
+    page = '\n'.join(['Table 7: Node classification accuracy (%).', 'Model Method', header,
+                      '#Nodes 13 14 15', parent, quote, extra])
+    return locate_table_value({'dataset': dataset, 'method': method, 'value': value, 'std': 2.01,
+                               'column_labels': [dataset]}, quote, header, page_text=page)
+
+
+def test_numbered_method_is_bound_to_parent_dataset_and_not_improvement_column():
+    cell = numbered()
+    assert cell['status'] == 'verified' and cell['column_index'] == 1 and cell['column_count'] == 3
+    assert BASE_ROW[slice(*cell['cell_span'])] == '54.12±2.01'
+    assert (cell['parent_model'], cell['training_variant']) == ('Linear', '(3)')
+
+
+@pytest.mark.parametrize('changes', [
+    {'parent': 'Different'}, {'method': 'Linear'}, {'method': 'Linear (4)'}, {'method': '(3)'},
+    {'parent': 'Linear\nOther row'}, {'extra': 'Linear\n(4) 51.27±1.04 54.12±2.01 62.19±1.01 —'},
+    {'header': HEADER_GROUP.replace('Coast', 'City')}, {'dataset': 'Hill'}, {'dataset': 'Improve'},
+    {'quote': BASE_ROW.replace('—', '12.44±0.9')}, {'quote': BASE_ROW.replace('62.19±1.01 ', '')},
+    {'quote': BASE_ROW.replace('(3)', '(3)+Other')}, {'value': 62.19},
+])
+def test_numbered_methods_reject_incomplete_or_mismatched_evidence(changes):
+    assert numbered(**changes)['status'] != 'verified'
+
+
 @pytest.mark.parametrize('kwargs', [
     {'method': 'One w/ Gain'}, {'method': 'Two w/o Gain'}, {'method': 'Two'}, {'method': 'w/ Gain'},
     {'column_labels': ['City', 'M-F']}, {'column_labels': ['Coast', 'W-F']}, {'column_labels': ['City']},
