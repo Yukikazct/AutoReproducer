@@ -16,6 +16,7 @@ _ENTRY = re.compile(r'^(?:train(?:ing)?|main|run|fit)(?:[_-].*)?\.py$', re.I)
 _CONFIG_SUFFIXES = {'.yaml', '.yml', '.json', '.toml', '.cfg'}
 _DOCUMENT_SUFFIXES = {'.md', '.rst', '.txt'}
 _PATH_MENTION_END = r'(?:(?![\w./-])|(?=\.(?:\s|$)))'
+_MARKDOWN_LINK = re.compile(r'\[[^\]\r\n]*\]\(([^\s)#]+)(?:#[^\s)]*)?(?:\s+[^)]*)?\)')
 
 
 def _mentioned(text, path):
@@ -69,20 +70,49 @@ class _PathMentionMatcher:
         return result
 
 
+def _local_link_target(name, value):
+    if ':' in value or '\\' in value or value.startswith('/'):
+        return None
+    target = posixpath.normpath((PurePosixPath(name).parent / value).as_posix())
+    if target not in {'.', '..'} and not target.startswith('../'):
+        return target
+    return None
+
+
 def _local_readme_links(name, text, inventory):
     """Resolve local source and guide links against real frozen files only."""
     targets = []
-    links = re.findall(r'\[[^\]\r\n]*\]\(([^\s)#]+)(?:#[^\s)]*)?(?:\s+[^)]*)?\)', text)
-    for value in links:
-        if ':' in value or '\\' in value or value.startswith('/'):
-            continue
-        target = posixpath.normpath((PurePosixPath(name).parent / value).as_posix())
-        if target == '..' or target.startswith('../') or target == '.':
+    for match in _MARKDOWN_LINK.finditer(text):
+        target = _local_link_target(name, match[1])
+        if target is None:
             continue
         if target in inventory or any(path.startswith(target.rstrip('/') + '/') for path in inventory):
             if target not in targets:
                 targets.append(target)
-    return targets[:24]
+                if len(targets) == 24:
+                    break
+    return targets
+
+
+def _document_path_mentions(name, text, links, mention_paths):
+    """Keep source line numbers and resolve Markdown destinations in the guide's directory."""
+    lines = text.splitlines()
+    text = '\n'.join(lines)
+    linked_by_line = {}
+    offset, index = 0, 0
+
+    def replace_link(match):
+        nonlocal offset, index
+        index += text.count('\n', offset, match.start())
+        offset = match.start()
+        target = _local_link_target(name, match[1])
+        if target in links:
+            linked_by_line.setdefault(index, set()).add(target)
+        return ' ' + '\n ' * match[0].count('\n')
+
+    plain_lines = _MARKDOWN_LINK.sub(replace_link, text).split('\n')
+    for number, (line, plain) in enumerate(zip(lines, plain_lines), 1):
+        yield number, line, mention_paths(plain).union(linked_by_line.get(number - 1, ()))
 
 
 def _source(packet, workspace, name, *, publish=True):
@@ -347,9 +377,9 @@ def discover_author_commands(packet, workspace, *, max_files=24, max_bytes=1024 
             source = _source(packet, workspace, name)
         except (ValueError, OSError, UnicodeError):
             continue
-        readmes.append((name, source))
         consumed += size
         links = _local_readme_links(name, source['text'], inventory)
+        readmes.append((name, source, set(links)))
         linked_paths.update(links)
         linked_documents = []
         for path in links:
@@ -362,12 +392,21 @@ def discover_author_commands(packet, workspace, *, max_files=24, max_bytes=1024 
         # Follow explicitly linked guides before unrelated project READMEs;
         # the same document count, byte limit and visited set bound traversal.
         pending = linked_documents + pending
-    prose = '\n'.join(source['text'] for _, source in readmes)
     mention_paths = _PathMentionMatcher(inventory)
-    mentioned = mention_paths(prose)
-    configs = [name for name in inventory if Path(name).suffix.lower() in _CONFIG_SUFFIXES
-               and any(word in name.lower() for word in ('config', 'setting'))]
-    preferred_configs = [name for name in configs if name in mentioned]
+    mentioned, references, cwd_quotes = set(), [], []
+    for readme_name, readme, links in readmes:
+        for number, line, paths in _document_path_mentions(readme_name, readme['text'], links, mention_paths):
+            hint = re.search(r'\b(?:navigate\s+(?:into|to)|change\s+(?:the\s+)?(?:working\s+)?directory\s+to)\s+`([^`\r\n]+)`', line, re.I)
+            root_hint = re.search(r'\b(?:run|execute|launch|training)\b.*\bfrom\s+(?:the\s+)?(?:repository|project)\s+root\b', line, re.I)
+            if paths or hint or root_hint:
+                quote = {'path': readme_name, 'sha256': readme['sha256'], 'line': number, 'quote': line[:1800]}
+                if paths:
+                    mentioned.update(paths)
+                    references.append((paths, quote))
+                if hint or root_hint:
+                    cwd_quotes.append((paths, {**quote, 'value': hint[1] if hint else '.'}))
+    preferred_configs = {name for name in mentioned if Path(name).suffix.lower() in _CONFIG_SUFFIXES
+                         and any(word in name.lower() for word in ('config', 'setting'))}
     names = [name for name in inventory if name.endswith('.py') and (
         _ENTRY.fullmatch(Path(name).name) or name in mentioned
         or len(PurePosixPath(name).parts) <= 2 and not Path(name).name.startswith('_')
@@ -378,14 +417,6 @@ def discover_author_commands(packet, workspace, *, max_files=24, max_bytes=1024 
                                 not bool(_ENTRY.fullmatch(Path(name).name)),
                                 len(Path(name).parts), name))
     candidates, review_candidates, failures = [], [], []
-    cwd_quotes = []
-    for readme_name, readme in readmes:
-        for number, line in enumerate(readme['text'].splitlines(), 1):
-            hint = re.search(r'\b(?:navigate\s+(?:into|to)|change\s+(?:the\s+)?(?:working\s+)?directory\s+to)\s+`([^`\r\n]+)`', line, re.I)
-            root_hint = re.search(r'\b(?:run|execute|launch|training)\b.*\bfrom\s+(?:the\s+)?(?:repository|project)\s+root\b', line, re.I)
-            if hint or root_hint:
-                cwd_quotes.append({'value': hint[1] if hint else '.', 'path': readme_name,
-                    'sha256': readme['sha256'], 'line': number, 'quote': line[:1800]})
     from src.author_cli_inference import infer_cli
     for name in names[:max_files]:
         entry = inventory[name]
@@ -409,9 +440,8 @@ def discover_author_commands(packet, workspace, *, max_files=24, max_bytes=1024 
                               for item in cli['defaults'] if isinstance(item.get('value'), str)
                               and re.search(r'data|path|root|config|cfg', str(item.get('dest', item.get('name', item.get('option', '')))), re.I))
             candidate_cwd_quotes = []
-            for hint in cwd_quotes:
+            for names_in_quote, hint in cwd_quotes:
                 directory = PurePosixPath(hint['value'])
-                names_in_quote = mention_paths(hint['quote'])
                 named_scripts = {path for path in names_in_quote if path.endswith('.py')}
                 associated = name in named_scripts
                 if not named_scripts:
@@ -441,12 +471,7 @@ def discover_author_commands(packet, workspace, *, max_files=24, max_bytes=1024 
                 missing.append('training behavior requires source review')
             if len(cwd_values) > 1:
                 missing.append('ambiguous README working directories')
-            readme_evidence = []
-            for readme_name, readme in readmes:
-                for number, line in enumerate(readme['text'].splitlines(), 1):
-                    line_mentions = mention_paths(line)
-                    if name in line_mentions or any(config in line_mentions for config in preferred_configs):
-                        readme_evidence.append({'path': readme_name, 'sha256': readme['sha256'], 'line': number, 'quote': line[:1800]})
+            readme_evidence = [quote for paths, quote in references if name in paths or paths & preferred_configs]
             context = []
             for config in (cli or {}).get('config_paths', [])[:4]:
                 try:
@@ -486,7 +511,7 @@ def discover_author_commands(packet, workspace, *, max_files=24, max_bytes=1024 
     candidates.sort(key=lambda item: (-item['selection_score'], item['source_path']))
     review_candidates.sort(key=lambda item: (-item['selection_score'], item['source_path']))
     return {'candidates': candidates[:8], 'review_candidates': review_candidates[:8],
-            'documentation_sources': [name for name, _ in readmes],
+            'documentation_sources': [name for name, _, _ in readmes],
             'files_examined': min(len(names), max_files),
             'bytes_examined': consumed, 'failures': failures[:8]}
 

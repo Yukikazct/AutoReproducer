@@ -176,6 +176,52 @@ def test_duplicate_basenames_in_prose_do_not_select_an_arbitrary_experiment(tmp_
         propose_author_execution_plan(None, packet, tmp_path)
 
 
+@pytest.mark.parametrize(('link', 'target', 'other'), [
+    ('impl/train.py#training', 'docs/impl/train.py', 'impl/train.py'),
+    ('impl/train.py\n  "Training source"', 'docs/impl/train.py', 'impl/train.py'),
+    ('../a/train.py', 'a/train.py', 'b/train.py'),
+])
+def test_relative_training_link_selects_the_script_in_the_guide(tmp_path, link, target, other):
+    line = f'Train with [the original implementation]({link}).'
+    packet = packet_for(tmp_path, {
+        'README.md': 'Follow [the author guide](docs/experiment.md).',
+        'docs/experiment.md': '## Experiment\n' + line,
+        target: TRAIN,
+        other: TRAIN,
+    })
+    plan = propose_author_execution_plan(None, packet, tmp_path)
+    assert plan['steps'][0]['entrypoint']['source_path'] == target
+    assert plan['command_source']['readme_evidence'] == [{
+        'path': 'docs/experiment.md', 'sha256': packet['file_inventory']['docs/experiment.md']['sha256'],
+        'line': 2, 'quote': line.splitlines()[0],
+    }]
+
+
+def test_relative_config_link_preserves_the_authors_settings(tmp_path):
+    source = TRAIN.replace('args = parser.parse_args()',
+                           "parser.add_argument('--config', required=True)\nargs = parser.parse_args()")
+    packet = packet_for(tmp_path, {
+        'README.md': 'Follow [the paper guide](docs/experiment.md).',
+        'docs/experiment.md': 'Use train.py with the [configs/run.yaml](configs/run.yaml) settings.',
+        'train.py': source, 'configs/run.yaml': 'dataset: alternative\n',
+        'docs/configs/run.yaml': 'dataset: intended\n',
+    })
+    plan = propose_author_execution_plan(None, packet, tmp_path)
+    assert plan['steps'][0]['argv'] == ['python', 'train.py', '--config', 'docs/configs/run.yaml']
+    assert plan['command_source']['configuration_sources'][0]['text'] == 'dataset: intended\n'
+
+
+@pytest.mark.parametrize('link', ['impl/train.py', 'https://example.invalid/impl/train.py'])
+def test_unresolved_guide_link_cannot_select_same_named_root_script(tmp_path, link):
+    packet = packet_for(tmp_path, {
+        'README.md': 'Follow [the author guide](docs/experiment.md).',
+        'docs/experiment.md': f'Run [impl/train.py]({link}).',
+        'impl/train.py': TRAIN, 'alternative/train.py': TRAIN,
+    })
+    with pytest.raises(PlanEvidenceError, match='No unique complete source-derived'):
+        propose_author_execution_plan(None, packet, tmp_path)
+
+
 @pytest.mark.parametrize('condition', ['False', "args.mode == 'train'", 'args.train'])
 def test_dead_or_disabled_training_branches_do_not_authorize_a_bare_command(tmp_path, condition):
     source = ("import argparse\np = argparse.ArgumentParser()\n"
