@@ -137,12 +137,48 @@ def test_actual_cli_default_override_and_boolean_action_choose_the_source_rates(
         compile_fixture('--full', 'False', mode='semi_rnd')
 
 
+def test_counter_reuse_outside_the_repetition_scope_preserves_the_seed_binding():
+    script = SCRIPT.replace('class Bundle:', '''def helper():
+    for i in range(2):
+        pass
+
+class Bundle:''').replace('args.seed = seeds[i]', '''pairs = [i for i in range(2)]
+        args.seed = seeds[i]''') + '''
+    for i in range(args.runs):
+        print(scores[i])
+'''
+    assert compile_fixture(script=script)['seeds'] == [12, 18, 29]
+
+
+def test_direct_graph_and_device_transfer_after_sampling_are_supported():
+    script = SCRIPT.replace('from copy import deepcopy', '').replace('deepcopy(data)', 'data')
+    script = script.replace('model = Net()', 'model, data = Net(), data.to("cpu")')
+    assert compile_fixture(script=script)['seeds'] == [12, 18, 29]
+
+
+@pytest.mark.parametrize('before', [
+    'data = dataset[1]', 'if args.seed: data, other = dataset[1], data',
+    'from other import data', 'copies = [(data := dataset[1]) for _ in range(1)]',
+    'def swap():\n        nonlocal data\n        data = dataset[1]\n    swap()',
+])
+def test_run_cannot_replace_the_graph_before_the_selected_sampler(before):
+    script = SCRIPT.replace('    if args.full:', f'    {before}\n    if args.full:', 1)
+    with pytest.raises(ValueError, match='data'):
+        compile_fixture(script=script)
+
+
 @pytest.mark.parametrize('old,new', [
     ('replace=False', 'replace=True'), ('< percls_trn', '<= percls_trn'),
     ('not in val_idx]', 'not in val_idx][:2]'), ('mask[index]', 'mask[index[:2]]'),
     ('np.random.RandomState(seed)', 'np.random.RandomState(7)'), ('import numpy as np', 'import other as np'),
     ('int(round(args.val_rate * len(data.y)))', 'int(args.val_rate * len(data.y))'),
     ('/ dataset.num_classes', '/ 2'), ('args.seed = seeds[i]', 'args.seed = seeds[0]'),
+    ('args.seed = seeds[i]', 'if args.full: i = 0\n        args.seed = seeds[i]'),
+    ('args.seed = seeds[i]', 'pairs = [(i := 0) for _ in range(2)]\n        args.seed = seeds[i]'),
+    ('args.seed = seeds[i]', 'def reset():\n            global i\n            i = 0\n        reset()\n        args.seed = seeds[i]'),
+    ('args.seed = seeds[i]', 'data = dataset[1]\n        args.seed = seeds[i]'),
+    ('from copy import deepcopy', 'from other import deepcopy'),
+    ('scores = []', 'deepcopy = lambda x: dataset[1]\n    scores = []'),
     ('args.seed = seeds[i]', 'args.seed = seeds[i]\n        args.seed = 55'),
     ('args = ap.parse_args()', 'args = ap.parse_args([])'),
     ('scores = []', 'scores = []\n    val_lb += 1'),

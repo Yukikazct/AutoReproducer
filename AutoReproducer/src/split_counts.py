@@ -228,10 +228,37 @@ def _rates(branch, options):
     return rates
 
 
+def _guard_local_binding(body, name, allowed=None):
+    """Protect a name only where it supplies the selected graph or repetition."""
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    named_bindings = (*definitions, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)
+
+    def check(node):
+        if node is allowed:
+            return
+        if (isinstance(node, ast.Name) and node.id == name and not isinstance(node.ctx, ast.Load)
+                or isinstance(node, ast.alias) and (node.asname or node.name.split('.')[0]) == name
+                or isinstance(node, named_bindings) and node.name == name
+                or isinstance(node, ast.MatchMapping) and node.rest == name):
+            raise ValueError('Original split binding is overwritten: ' + name)
+        for child in ast.iter_child_nodes(node):
+            # Comprehension targets are local, but := expressions in their
+            # values and filters can still assign to the enclosing scope.
+            if (isinstance(node, ast.comprehension) and child is node.target
+                    or isinstance(node, definitions) and child in node.body
+                    or isinstance(node, ast.Lambda) and child is node.body):
+                continue
+            check(child)
+
+    for statement in body:
+        check(statement)
+
+
 def _sampler_dispatch(run, options):
     _signature(run, 'args dataset data Net percls_trn val_lb')
     choice = _one((s for s in run.body if isinstance(s, ast.If) and _matches(s.test, 'args.full')),
                   'random split dispatch in the captured function')
+    _guard_local_binding(run.body[:run.body.index(choice)], 'data')
     if (len(choice.orelse) != 1 or not isinstance(choice.orelse[0], ast.If)
             or not _matches(choice.orelse[0].test, 'args.semi_rnd')):
         raise ValueError('Original split dispatch must use full then semi_rnd')
@@ -263,6 +290,7 @@ def _repetitions(main, runs):
                  and any(isinstance(n, ast.Assign) and isinstance(n.value, ast.Subscript)
                          and ast.unparse(n.targets[0]) == 'args.seed' for n in s.body)),
                 'ordered native repetition loop')
+    _guard_local_binding(loop.body, loop.target.id)
     seed = _one((s for s in loop.body if isinstance(s, ast.Assign) and len(s.targets) == 1
                  and ast.unparse(s.targets[0]) == 'args.seed'), 'per-run seed')
     if (not isinstance(seed.value, ast.Subscript) or not isinstance(seed.value.value, ast.Name)
@@ -287,11 +315,13 @@ def _repetitions(main, runs):
     return loop, seed, seeds, list(values[:runs]), call
 
 
-def _guard_bindings(tree, guard, run, sampler, protected, allowed):
+def _guard_bindings(tree, guard, run, protected, allowed, scoped):
     # Reject additional assignments even in nested, conditionally executed blocks.
     parser = _one((a for n in tree.body[:tree.body.index(guard)] if isinstance(n, ast.Import)
                    for a in n.names if a.name == 'argparse' and a.asname is None), 'argparse import')
     for node in ast.walk(tree):
+        if isinstance(node, (ast.Global, ast.Nonlocal)) and scoped.intersection(node.names):
+            raise ValueError('Original split binding crosses scopes: ' + ', '.join(node.names))
         if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)) and not isinstance(node.ctx, ast.Load):
             root = node
             while isinstance(root, ast.Subscript):
@@ -299,7 +329,7 @@ def _guard_bindings(tree, guard, run, sampler, protected, allowed):
             if ast.unparse(root) in protected and node not in allowed:
                 raise ValueError('Original split binding is overwritten: ' + ast.unparse(root))
         if isinstance(node, ast.alias) and (node.asname or node.name.split('.')[0]) in protected:
-            if node not in (parser, sampler):
+            if node is not parser and node not in allowed:
                 raise ValueError('Original split import is shadowed: ' + node.name)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {
                 'setattr', 'delattr', 'exec', 'eval'}:
@@ -347,16 +377,24 @@ def _seeded_rule(files, entry, parameters, references):
     protected = {'int', 'round', 'len', 'range', 'float', 'bool', 'argparse', 'args', 'args.seed',
                  'args.full', 'args.dataset', 'args.semi_rnd', 'args.train_rate', 'args.val_rate',
                  'args.runs', 'percls_trn', 'val_lb', 'dataset', 'dataset.num_classes', 'data.y',
-                 'data.train_mask', 'data.val_mask', 'data.test_mask', run.name, name, loop.target.id}
-    allowed = {loop.target, parse.targets[0], seed.targets[0], dataset.targets[0],
-               *(s.targets[0] for s in [*choice.body, *choice.orelse, *quotas])}
+                 'data.train_mask', 'data.val_mask', 'data.test_mask', run.name, name}
     alias = _one((a for a in directive.names if a.name == name), 'sampler import')
-    _guard_bindings(tree, guard, run, alias, protected, allowed)
-    if any(isinstance(n, ast.Name) and n.id == 'data' and not isinstance(n.ctx, ast.Load)
-           and n is not data.targets[0] for n in ast.walk(guard)):
-        raise ValueError('Original full graph is replaced before sampling')
+    allowed = {alias, parse.targets[0], seed.targets[0], dataset.targets[0],
+               *(s.targets[0] for s in [*choice.body, *choice.orelse, *quotas])}
+    _guard_local_binding(main, 'data', data.targets[0])
+    scoped = {'data', loop.target.id}
+    imports = [directive]
+    if isinstance(call.args[2], ast.Call):
+        copy_import, copier = _one(((s, a) for s in tree.body[:tree.body.index(guard)]
+                                    if isinstance(s, ast.ImportFrom) and not s.level and s.module == 'copy'
+                                    for a in s.names if a.name == 'deepcopy' and a.asname in (None, 'deepcopy')),
+                                   'deepcopy import for the full graph')
+        _guard_local_binding(tree.body, 'deepcopy', copier)
+        scoped.add('deepcopy')
+        imports.append(copy_import)
+    _guard_bindings(tree, guard, run, protected, allowed, scoped)
     _check_citations(files, references, entry,
-                     [directive, *main[:main.index(parse)+1], dataset, data, choice, *quotas, seeds, loop, dispatch])
+                     [*imports, *main[:main.index(parse)+1], dataset, data, choice, *quotas, seeds, loop, dispatch])
     rule = {'kind': 'stratified_remainder', 'mode': 'full' if options['full'] else 'semi_rnd',
             'rate_source': {'path': entry, 'function': '__main__'}, 'sampler_source': sampler}
     return rule, {'train_fraction': train, 'validation_fraction': valid, 'seeds': values}, run.name
