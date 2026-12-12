@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-12",
+  "source": "real_browser_pdf_upload",
+  "session_id": "20261212_222110",
+  "paper_id": "dssgnn",
+  "product_commit": "e2d5bfe26e4ffd8b6dbbb9e0b8ec5fa0fc93b636",
+  "product_sha256": "996e84fb2b6962af23d78d2983aa63ecc8cf5d1afabb4dd8413af21a4a85f2ec",
+  "post_run_product_sha256": "996e84fb2b6962af23d78d2983aa63ecc8cf5d1afabb4dd8413af21a4a85f2ec",
+  "frozen_product_files_rechecked_after_run": 238,
+  "registry_sha256": "ae90dadb6daa6e4e870a852fe82b8dd73382e77e7ee8da906c4c54e205be5af8",
+  "unused_candidate_at_submission": false,
+  "frozen_at_utc": "2026-12-12T14:19:32.818012+00:00",
+  "pdf_sha256": "f658ce5aea6b899fed75a336c95e3c900b9060d57c9eb2fe68f232aea04a5b5e",
+  "author_repository": {
+    "url": "https://github.com/heraclixus/DSSGNN",
+    "revision": "055a8f123faec7ab602f035514b5422993defad6",
+    "archive_sha256": "87cb71c3e5ee966572577aa8dad5218214d55b345b32a34eb9b2a5bfc3407145"
+  },
+  "experiment_request": {
+    "method": "DSS-GNN",
+    "dataset": "Cornell",
+    "table": "1"
+  },
+  "state": "COMPLETED",
+  "status": "author_code_completed",
+  "is_reproduced": null,
+  "strict_validation_requested": false,
+  "paper_metrics_verified": false,
+  "browser_acceptance_passed": false,
+  "device": "cpu",
+  "author_command": [
+    "python",
+    "dssgnn_training.py",
+    "--dataset",
+    "cornell",
+    "--runs",
+    "10",
+    "--P",
+    "1",
+    "--lambda_reg",
+    "0.01",
+    "--S",
+    "4",
+    "--hidden",
+    "128",
+    "--pro_dropout",
+    "0.8"
+  ],
+  "exit_code": 0,
+  "execution_elapsed_seconds": 63.766,
+  "verified_optimizer_updates": [
+    3131
+  ],
+  "original_comparison_status": "unavailable",
+  "independent_model_reloads": 0,
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released"
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "saved_markdown_matches_download": true,
+    "zip_and_markdown_bytes_identical": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "1c052fdcecc3580e633d207a5ba10d070c916c59b3b43c050ceda93a759ff874",
+    "zip_sha256": "e3aa6781ec0c76ba6e1e4298824eb2ae01816aad04ce100093cf158d65d4e904"
+  },
+  "artifact_sha256": {
+    "progress": "d003c8f84bcc546f54eab807bba800e3a28ba4cae7c9f351b50f966be7c2cbdb",
+    "result": "e499b471a03d1d5640097c86943e77f32d2cd1e57cae597ec3f08ab7cf5365ad",
+    "cleanup": "4d143cfcb88b21b8eeaab2d62776234b42c58dc130601404c1177e36d9cb4ba3",
+    "stdout": "f1d519520071a28492ecb7bd337ed7c1464a5630130d4e0f2cf6b5cd036f3ab2",
+    "stderr": "fe113687576ebd3ecd012a42bf487cd7a44aa241ecf6ce9ed72e04e8f21c2331"
+  },
+  "author_test_accuracy": {
+    "per_run_printed_fractions": [
+      0.9149,
+      0.9362,
+      0.8936,
+      0.8298,
+      0.8298,
+      0.8723,
+      0.7872,
+      0.8936,
+      0.8085,
+      0.9149
+    ],
+    "mean_percent": 86.81,
+    "population_std_percentage_points": 4.83,
+    "source": "dssgnn_training.py:487",
+    "stdout_line": 34
+  },
+  "manual_reference": {
+    "table": "1",
+    "page": 7,
+    "mean_percent": 85.11,
+    "std_percentage_points": 5.12,
+    "difference_percentage_points": 1.7
+  },
+  "original_extraction": {
+    "attempts": [
+      "invalid_response",
+      "validation_failed"
+    ],
+    "rejected_excerpt_ids": [
+      "paper_cornell_cfg",
+      "paper_protocol",
+      "paper_table1",
+      "trainer_loop",
+      "trainer_run"
+    ]
+  },
+  "offline_metric_parse": {
+    "commit": "ac9cf24",
+    "record": {
+      "name": "accuracy",
+      "value": 86.81,
+      "unit": "percent",
+      "split": "test",
+      "stage": "final",
+      "source": "stdout:34",
+      "source_quote": "test acc mean (%) = 86.81 ± 4.83",
+      "aggregation": "mean",
+      "reported_uncertainty": 4.83,
+      "uncertainty_kind": "unknown"
+    },
+    "paper_comparison_repeated": false
+  },
+  "limitation": "The author ran on CPU with CUDA hidden for this process. The original browser comparison missed the test mean and rejected planning aliases used as excerpt IDs after an initial response reached the token limit. Only the printed summary was replayed. No independent model reload or automatic paper verification succeeded."
+}

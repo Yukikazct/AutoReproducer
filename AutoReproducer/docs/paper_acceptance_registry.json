@@ -2706,6 +2706,20 @@
           "frozen_commit": "66af6095348348712c47e130e570da69ce617de9",
           "experiment": "The fourth browser regression reported reproduced after ten independent model reloads and 85.61% accuracy on 1,000 Cora test nodes per model. A subsequent review found that the protocol incorrectly claimed restoration of true validation labels. Seven of the 500 validation labels differed from the public labels in every run. This trial remains regression evidence.",
           "evidence": "docs/evidence/igb_validutil_cora_browser_round4_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_label_conflict_correction_truncated_author_fallback",
+          "frozen_commit": "e3d028a7e5caad0ceba22dac14e836b90402ad14",
+          "experiment": "The fifth run rejected the unsupported claim of restored validation labels. The next response was truncated. Only author execution completed.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round5_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_verified_reference_met_after_report_reconnect",
+          "frozen_commit": "b37580e963be4420787dbae468385402317249f0",
+          "experiment": "The sixth run correctly recorded validation selection using the bundled pseudo-labels. A second process reloaded ten selected models and verified 8,561 correct predictions out of 10,000 against original test labels. Mean accuracy was 85.61% versus Table 2 at 85.8%. The browser verifier initially matched two identical status labels. Reconnecting the same run verified the conclusion, downloads and history.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round6_20261212.json"
         }
       ]
     },
@@ -2717,13 +2731,28 @@
       "pdf_sha256": ["f658ce5aea6b899fed75a336c95e3c900b9060d57c9eb2fe68f232aea04a5b5e"],
       "repository_url": "https://github.com/heraclixus/DSSGNN",
       "repository_revision": "055a8f123faec7ab602f035514b5422993defad6",
-      "status": "candidate",
+      "status": "regression",
+      "retirement_reason": "The initial browser trial used CUDA despite the paper reporting CPU for Cornell. A later CPU run is a regression check.",
       "history": [
         {
           "date": "2026-12-12",
           "outcome": "preflight_verified",
           "experiment": "Ordinary browser comparison of DSS-GNN on Cornell. Table 1 mean-logit test accuracy is 85.11% with a standard deviation of 5.12 percentage points over 10 runs. Table 12 specifies P=1, regularization 0.01 and S=4. The Cornell experiment uses CPU and the corrected graph. The source replaces stored masks with stratified samples.",
           "evidence": "https://github.com/heraclixus/DSSGNN/blob/055a8f123faec7ab602f035514b5422993defad6/scripts/run_best_configs_acc_ece.py"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "cuda_execution_failed",
+          "frozen_commit": "e3be844cb4ba591e3475e9d73e5a36c30f0b2ff6",
+          "experiment": "Table 1 DSS-GNN, Cornell. Only one run returned a score before the CUDA runtime failed. No mean or validated comparison was available.",
+          "evidence": "docs/evidence/dssgnn_cornell_browser_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "cpu_author_completed_comparison_unavailable",
+          "frozen_commit": "e2d5bfe26e4ffd8b6dbbb9e0b8ec5fa0fc93b636",
+          "experiment": "CPU regression completed 10 Cornell runs and 3131 optimizer updates. The author printed 86.81% versus 85.11% in Table 1. The browser missed the test mean and rejected invalid excerpt IDs. An offline parser replay recovered the mean. The paper comparison remains unverified.",
+          "evidence": "docs/evidence/dssgnn_cornell_cpu_browser_20261212.json"
         }
       ]
     }

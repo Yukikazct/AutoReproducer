@@ -1,14 +1,18 @@
 {
   "date": "2026-12-12",
   "product_version": "0.1.0.0",
-  "source_commit_at_build": "7a89d49ed053ecc6d5ccfeb03861d7d8d0cf6dd8",
+  "source_commit_at_build": "e2d5bfe26e4ffd8b6dbbb9e0b8ec5fa0fc93b636",
   "installer": {
     "filename": "AutoReproducerSetup.exe",
-    "bytes": 207058602,
-    "sha256": "08670c5333e32de175a715eeb06a6940348294a25a8a7d2c72f9155d565ee0de"
+    "bytes": 207090389,
+    "sha256": "eacd097d5c74dcf93ca8c04fcd99b90e5c6c452125dc8c6222ab1f512cc91a10",
+    "signed": false,
+    "application_files_exactly_matched": 300,
+    "additional_application_files": 0,
+    "credential_pattern_matches": 0
   },
   "host": {
-    "os": "Windows 10 Home China x64",
+    "os": "Windows 11 Home China x64",
     "windows_build": "10.0.22631",
     "system_only_path": true,
     "temporary_user_directories": true,
@@ -35,10 +39,10 @@
     "validation": "author_code_completed",
     "author_last_iteration": 2000,
     "author_final_total_loss": 0.47005,
-    "execution_elapsed_s": 186.15599999999995,
+    "execution_elapsed_s": 74.8760000000002,
     "history_sessions": 2,
     "environment_cleanup_status": "released",
-    "freed_bytes": 1475310646,
+    "freed_bytes": 1475309858,
     "exported_files": [
       "report.md",
       "report.zip",
@@ -47,9 +51,14 @@
     ],
     "missing_offline_source": "rejected",
     "offline_prepare": "completed",
-    "source_commit": "657943acefa826ef04c025ebeb1ff5e9d60dc268"
+    "source_commit": "657943acefa826ef04c025ebeb1ff5e9d60dc268",
+    "source_archive_sha256": "1ae090bb0b9a332b64b60abf2db7cc4e643f683348ef96b2e0c948cc93d92e63",
+    "offline_source_cache_reuse": true
   },
   "resource_failures": {
+    "download_transport": "git_https_blocked",
+    "download_status": "rejected_before_training",
+    "download_reason": "固定仓库下载失败；已尝试 1 次，来源或固定版本未通过核验",
     "gpu_visibility": "masked",
     "gpu_status": "unavailable",
     "gpu_reason": "当前进程未获分配可见的 NVIDIA GPU。",

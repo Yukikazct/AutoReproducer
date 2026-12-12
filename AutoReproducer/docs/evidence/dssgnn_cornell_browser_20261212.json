@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-12",
+  "source": "real_browser_pdf_upload",
+  "session_id": "20261212_214838",
+  "paper_id": "dssgnn",
+  "product_commit": "e3be844cb4ba591e3475e9d73e5a36c30f0b2ff6",
+  "product_sha256": "2a267ed0e05e3f3f62b7a266d550bca50686a4a4980cfdfffc0b38da34155e2d",
+  "post_run_product_sha256": "2a267ed0e05e3f3f62b7a266d550bca50686a4a4980cfdfffc0b38da34155e2d",
+  "frozen_product_files_rechecked_after_run": 238,
+  "registry_sha256": "8e72bc58d7e184d4cf92c9cbbbe688113981c704625a70cfa8c175fdaa44479a",
+  "unused_candidate_at_submission": true,
+  "frozen_at_utc": "2026-12-12T13:46:00.789286+00:00",
+  "pdf_sha256": "f658ce5aea6b899fed75a336c95e3c900b9060d57c9eb2fe68f232aea04a5b5e",
+  "author_repository": {
+    "url": "https://github.com/heraclixus/DSSGNN",
+    "revision": "055a8f123faec7ab602f035514b5422993defad6",
+    "archive_sha256": "87cb71c3e5ee966572577aa8dad5218214d55b345b32a34eb9b2a5bfc3407145"
+  },
+  "experiment_request": {
+    "method": "DSS-GNN",
+    "dataset": "Cornell",
+    "table": "1"
+  },
+  "state": "ERROR",
+  "status": "execution_failed",
+  "is_reproduced": null,
+  "strict_validation_requested": false,
+  "paper_metrics_verified": false,
+  "browser_acceptance_passed": false,
+  "device": "cuda",
+  "author_command": [
+    "python",
+    "dssgnn_training.py",
+    "--dataset",
+    "cornell",
+    "--runs",
+    "10",
+    "--device",
+    "0",
+    "--amp",
+    "--reduced_memory",
+    "--hidden",
+    "128",
+    "--pro_dropout",
+    "0.8",
+    "--P",
+    "1"
+  ],
+  "exit_code": 1,
+  "execution_elapsed_seconds": 318.844,
+  "verified_optimizer_updates": [],
+  "original_comparison_status": null,
+  "independent_model_reloads": 0,
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released"
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "saved_markdown_matches_download": true,
+    "zip_and_markdown_bytes_identical": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "9d49540e19d846ad7a57726a012de24d0eb90d98901d906d5b9fee91aa62bcbb",
+    "zip_sha256": "b9996294c9ea802276d15ce8c3cb0767ed7239c21c84d4cec6d36d4510c92066"
+  },
+  "artifact_sha256": {
+    "progress": "ac762853b83ffaf8d8913db97bf5edfc4addef1a376530ec03f5d9f80746e88a",
+    "result": "e3bfc2d320d79d7c3145c6943ec4a1e71a20602ed657c97ab16751a0a91b05fe",
+    "cleanup": "bc8534ba0014e4c29e54369e17e1a5fae01bb506fe34a349321abb7a3b9b1376",
+    "stdout": "865e273b579988183d410aef94ec2eb25d6bf5845fc0c3bf1e4b65a2bd2281c4",
+    "stderr": "c4067a6d2946de5d933672932fc5d95d0bd9c237997dccda0eebbffa0256c34a"
+  },
+  "limitation": "The first Cornell trial selected CUDA. One of ten runs returned a score before CUDA reported an unspecified launch failure during the next run. The paper specifies CPU for Cornell. No complete author mean or accuracy comparison is available."
+}

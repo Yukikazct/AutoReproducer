@@ -30,7 +30,7 @@ python packaging/windows/limits_acceptance.py --package D:\ar-paper\程序\packa
 
 烟测需要空工作目录，使用仅含 Windows System32 的 PATH，在中文和含空格的隔离目录里安装、创建子 venv、实际渲染页面、复用实例、重启、升级及验证两种卸载选择。默认通过 `/PORTABLE` 仅跳过开始菜单和卸载表的注册，不影响运行时及安装文件。全新 Windows CI 机器用 `--registered` 覆盖正常系统注册。自动化会用 `--no-browser` 启动真实服务，用户双击时会打开默认浏览器。需较长时间和公网访问的 CPU 验收会执行官方 Neural ODE 螺旋预设，归档误差指标、导出报告并检查离线源码复用。
 
-资源失败测试屏蔽 CUDA 设备，并将依赖目录的剩余空间要求设为超过该卷实际容量，检查应用能说明资源不足且没有启动训练。测试不会填满磁盘。
+失败测试在空缓存中限制测试子进程使用 Git 的 HTTPS 传输，再分别屏蔽 CUDA 设备、将依赖目录的剩余空间要求设为超过该卷实际容量。三种情况下都要显示对应原因并停止训练准备。测试不会填满磁盘，也不会更改系统网络设置。
 
 在全新且未安装 Python/Git 的 Windows 虚拟机中，将 `AutoReproducerSetup.exe`、`smoke.py` 和 `clean-guest.ps1` 放入同一目录，使用普通用户 PowerShell 执行以下命令。脚本记录安装前的系统与命令清单，使用安装包自己的 Python 验证系统注册、启动和卸载，并保留验收 JSON。
 
@@ -38,4 +38,4 @@ python packaging/windows/limits_acceptance.py --package D:\ar-paper\程序\packa
 .\clean-guest.ps1 -Installer .\AutoReproducerSetup.exe -EvidenceDirectory "$env:TEMP\AutoReproducer-clean-test"
 ```
 
-`AutoReproducerSetup.exe.sha256` 用于核对具体构建产物。构建环境或源码变化会影响二进制字节。12 月 12 日的本机记录包含具体安装包摘要、8 项烟测、两千轮 CPU 运行及资源失败结果。该轮使用已有开发环境的 Windows 主机、隔离 PATH 与用户目录，未执行干净来宾、默认浏览器或开始菜单的现场验收。[本机验收记录](validation-20261212.json) · [依赖许可](THIRD-PARTY.md)
+`AutoReproducerSetup.exe.sha256` 用于核对具体构建产物。构建环境或源码变化会影响二进制字节。12 月 12 日的安装包通过了 8 项烟测。安装后核对了 300 份应用文件，执行了 2,000 轮 Neural ODE CPU 训练，检查了离线源码缓存复用、历史、导出、下载失败及资源不足的提示。该轮使用已有开发环境的 Windows 11 主机、隔离 PATH 与用户目录，未执行干净来宾、默认浏览器或开始菜单的现场验收。[本机验收记录](validation-20261212.json) · [依赖许可](THIRD-PARTY.md)

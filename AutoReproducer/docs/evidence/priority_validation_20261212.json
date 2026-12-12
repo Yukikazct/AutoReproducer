@@ -1,0 +1,143 @@
+{
+  "date": "2026-12-12",
+  "platform": "Windows 11 x64, Python 3.12",
+  "source_at_final_collection": "ac9cf24b807969dd0eeb449468764efa847a3460",
+  "collection": {
+    "command": "python -m pytest --collect-only -q tests/",
+    "file": "collect-push.log",
+    "sha256": "190f279fcf875d1324955ff99505bc8802d283cab7cffea499743b299bd537c7",
+    "total": 8730
+  },
+  "method": "Union of full suite and targeted retests on successive revisions. Match current test module, class, case and parameters. Later outcomes replace earlier ones except a skip does not erase a pass. Exclude retired cases. No single full rerun on the final revision.",
+  "counts": {
+    "passed": 8704,
+    "skipped": 26
+  },
+  "skips": [
+    "test_author_notebook_runtime::test_notebook_interrupt_releases_kernel",
+    "test_discovered_function_selection::test_complete_natural_runs_retain_original_best_weights_after_author_deletes_model[cuda]",
+    "test_discovered_module_loop::test_every_native_iteration_finishes_but_best_weights_are_evaluated[cuda]",
+    "test_discovered_module_loop::test_function_native_loop_uses_stored_fields_and_actual_selected_models[cuda]",
+    "test_discovered_repository_series::test_cuda_service_runs_author_command_without_independent_evaluation",
+    "test_discovered_repository_series::test_dictionary_test_selector_numpy_labels_and_already_selected_outputs[cuda]",
+    "test_discovered_repository_series::test_native_cuda_series_exports_all_models_for_fresh_cpu_evaluation",
+    "test_discovered_repository_series::test_sparse_native_series_preserves_every_model_and_run[cuda]",
+    "test_graph_author_capture::test_copied_cache_migration_keeps_aliases_registered_tensors_and_author_instance[cuda]",
+    "test_graph_author_capture::test_pyg_native_repetitions_dictionary_validation_and_fresh_reload[cuda]",
+    "test_owned_session_runtime::test_failed_session_initialization_cannot_downgrade_to_group_cleanup",
+    "test_owned_session_runtime::test_normal_worker_exit_preserves_status_and_reaps_nested_managed_group",
+    "test_posix_process_scope::test_exited_but_unreaped_leader_still_anchors_nested_group_cleanup",
+    "test_posix_process_scope::test_failed_ps_command_cannot_be_mistaken_for_an_empty_session",
+    "test_posix_process_scope::test_linux_proc_parser_handles_parentheses_and_skips_unrelated_kernel_groups",
+    "test_posix_process_scope::test_linux_proc_permission_failure_is_not_an_empty_session",
+    "test_posix_process_scope::test_malformed_proc_record_is_not_an_empty_session",
+    "test_posix_process_scope::test_nested_managed_groups_are_reaped_without_touching_another_session",
+    "test_posix_process_scope::test_nested_options_require_the_actual_worker_session",
+    "test_posix_process_scope::test_orphaned_nested_group_is_still_found_by_its_session",
+    "test_posix_process_scope::test_own_session_and_reaped_leader_cannot_authorize_signals",
+    "test_posix_process_scope::test_session_query_error_never_publishes_confirmed_cleanup",
+    "test_posix_process_scope::test_termination_must_wait_for_non_zombie_members_to_disappear",
+    "test_posix_process_scope::test_unconfirmed_stop_times_out_with_owned_children_still_protected",
+    "test_process_lifecycle::test_posix_sigterm_persists_interruption_and_stops_descendants",
+    "test_recovery_environment_adapter::test_posix_venv_links_preserve_launcher_and_bind_external_interpreter_bytes"
+  ],
+  "reports": [
+    {
+      "report": "suite1.xml",
+      "sha256": "c39d1af1faf0a9d2a5a7f595d50193f3174a15d3afc9e0365a30e045d0d2bedf",
+      "counts": {
+        "passed": 8276,
+        "skipped": 101,
+        "failure": 16
+      }
+    },
+    {
+      "report": "lateA.xml",
+      "sha256": "95b73054daa07a97bbb635727825d754175bcc62d20d48b5edc6d5b51be689ae",
+      "counts": {
+        "passed": 56,
+        "skipped": 2
+      }
+    },
+    {
+      "report": "lateB.xml",
+      "sha256": "5dc91715bd46d3546e4d5e55d43c434ca10c520e13b845adc3ab3864fc8c4ce8",
+      "counts": {
+        "passed": 1492,
+        "skipped": 8
+      }
+    },
+    {
+      "report": "latest.xml",
+      "sha256": "76cfc7098c12eebdc99dea04126795ccb424d90b8e56174683276e3b3533213b",
+      "counts": {
+        "passed": 624
+      }
+    },
+    {
+      "report": "finalAPI.xml",
+      "sha256": "3fca93d9a12811a8a420459b1cefcea82e737955630c09370f7912443f43dba4",
+      "counts": {
+        "passed": 607
+      }
+    },
+    {
+      "report": "nativemore.xml",
+      "sha256": "4a7892ceeab8d8363c02c037decbe685fca080013013ada64e14344d663165cb",
+      "counts": {
+        "passed": 145,
+        "skipped": 2
+      }
+    },
+    {
+      "report": "extratest.xml",
+      "sha256": "2200d644b4cabc14122478f4c69bd2238c331df3ce4e53aaf9edf6dd4166cf67",
+      "counts": {
+        "passed": 23,
+        "skipped": 1
+      }
+    },
+    {
+      "report": "dglplus.xml",
+      "sha256": "64d1ab554b0dd93e958fc38dd97f2e67e87136eb2cc7174e84185a7a2e7aa558",
+      "counts": {
+        "passed": 17
+      }
+    },
+    {
+      "report": "terminalchecks.xml",
+      "sha256": "faaaccc03f20db09691f8e0ef2e5d3dd1f70373e0d9c0e5bfedde131ada05d8a",
+      "counts": {
+        "passed": 279
+      }
+    },
+    {
+      "report": "dgcplus.xml",
+      "sha256": "4a44e4cc8bfa9460b29bc786c0828030a3e1930befc6a3f74b69a0b0a19a1814",
+      "counts": {
+        "passed": 57
+      }
+    },
+    {
+      "report": "dscunit.xml",
+      "sha256": "9c70a7fd6f079a4cf849e6eba5fb6d2d9c8960361c45f3c326c5dcb6d775171c",
+      "counts": {
+        "passed": 489
+      }
+    },
+    {
+      "report": "pushfinal.xml",
+      "sha256": "33f65045b327c6363b1a49e2eb76d75d5ad8600fcc293fecb0295ec94410e06c",
+      "counts": {
+        "passed": 94
+      }
+    },
+    {
+      "report": "respush.xml",
+      "sha256": "7e2a1361ae95d594fe369601c2496b8f8e8b7ef97eca453e60b618e883287bc2",
+      "counts": {
+        "passed": 91
+      }
+    }
+  ]
+}
