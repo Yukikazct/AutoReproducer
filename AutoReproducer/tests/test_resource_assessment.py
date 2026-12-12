@@ -90,6 +90,100 @@ def test_probe_reports_workload_throughput_without_extrapolating_unknown_run_len
     assert any('跳过首步后共 2 步，平均 4 步/秒，最快单步折合 8 步/秒' in line for line in lines)
 
 
+@pytest.mark.parametrize(('argv', 'expected_cap', 'repeats'), [
+    (['--max-steps', '20', '--runs=3'], 20, 3),
+    (['--batch-size=4', '--train-size=40', '--max_epochs=5'], 50, None),
+    (['--batch-size=4', '--train-size=40', '--max_epochs=5', '--max-steps=18'], 18, None),
+    (['--steps=4', '--max-steps=100'], 4, None),
+    (['--epochs=4', '--batch-size=4', '--train-size=40', '--max-steps=100'], 40, None),
+])
+def test_frozen_limits_calibrate_only_the_run_to_limit_scenario(argv, expected_cap, repeats):
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', *argv]}],
+            'capture': {'device': 'cpu'}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet={}, capacity=CPU)
+    estimate = result['estimate']
+    assert estimate['max_steps_per_run'] == expected_cap and estimate.get('at_step_limit') is None
+    assert estimate['steps_per_run'] is None
+    apply_probe(result, {'status': 'completed', 'elapsed_s': 6, 'measurement': {
+        'update_seconds': [2, 1, 1], 'setup_seconds': 1, 'finish_seconds': .5, 'peak_ram_bytes': 80 * MiB}})
+    scenario = estimate['at_step_limit']
+    assert scenario['steps_per_run'] == expected_cap
+    # Two seconds outside the updates, plus one second of first-update overhead.
+    assert scenario['per_run_seconds'] == [3 + .75 * expected_cap, 4.5 + 1.5 * expected_cap]
+    assert scenario['total_seconds'] == ([value * repeats for value in scenario['per_run_seconds']] if repeats else None)
+    assert estimate['per_run_seconds'] is estimate['total_seconds'] is None
+    assert result['method'] == 'measured_prefix' and result['recommendation']['status'] == 'unknown'
+    assert result['recommendation']['probe_capacity'] == {'ram_bytes': 100 * MiB, 'vram_bytes': None, 'headroom_fraction': .25}
+
+
+@pytest.mark.parametrize(('declaration', 'argv', 'expected'), [
+    ("p.add_argument('-s', '--steps', '--max-steps', default=100)", ['-s', '4'], {'steps': 4}),
+    ("p.add_argument('--steps', '--max-steps', default=100)", ['--max-steps=4'], {'steps': 4}),
+    ("p.add_argument('--max-epochs', '--epochs', default=100)", ['--epochs=4'], {'max_epochs': 4}),
+    ("p.add_argument('--steps', '--max-steps', dest='max_steps', default=100)", [], {'max_steps': 100}),
+    ("p.add_argument('--steps', default=100)\np.set_defaults(steps=8)", [], {}),
+    ("p.add_argument('--steps', default=100)\np.set_defaults(steps=8)", ['--steps=4'], {'steps': 4}),
+    ("p.add_argument('-b', '--batch-size', type=int, default=8)", ['-b64'], {'batch_size': 64}),
+    ("p.add_argument('-b', '--batch-size', type=int, default=8)", ['-bAUTO'], {}),
+    ("p.add_argument('-b', '--batch-size', type=int, default=8)\np.add_argument('-b64', action='store_true')",
+     ['-b64'], {'batch_size': 8}),
+    ("p.add_argument('--epochs', dest='iterations', type=int, default=5)\np.set_defaults(iterations=9)",
+     [], {}),
+    ("p.add_argument('--epochs', dest='iterations', type=int, default=5)\np.set_defaults(iterations=9)",
+     ['--epochs', '12'], {'epochs': 12}),
+    ("p.add_argument('--epochs', type=int, default=5)", ['--epo=9'], {'epochs': 9}),
+    ("p.add_argument('-e', '--max-epochs', '--epochs', type=int, default=5)", ['--max-e', '9'], {'max_epochs': 9}),
+    ("p.add_argument('--epochs', type=int, default=5)\np.add_argument('--epoch-record')\n"
+     "p.add_argument('--runs', type=int, default=2)", ['--epo=9'], {'repetitions': 2}),
+    ("p = argparse.ArgumentParser(allow_abbrev=False)\np.add_argument('--epochs', type=int, default=5)",
+     ['--epo=9'], {}),
+    ("p = argparse.ArgumentParser(**options)\np.add_argument('--epochs', type=int, default=5)", ['--epo=9'], {}),
+    ("p.add_argument('--steps', default=50)\np.add_argument('--max-steps', default=100)", ['--steps=4'],
+     {'steps': 4, 'max_steps': 100}),
+])
+def test_argparse_aliases_share_one_effective_value(declaration, argv, expected):
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', *argv],
+                       'entrypoint': {'source_path': 'train.py'}}], 'capture': {'device': 'cpu'}}
+    packet = {'repository': {'files': {'train.py': {'text': declaration}}}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet=packet, capacity=CPU)
+    assert {key: item['value'] for key, item in result['workload'].items()} == expected
+    if expected == {'steps': 4, 'max_steps': 100}:
+        assert result['estimate']['max_steps_per_run'] == 4
+
+
+def test_replacing_a_probe_discards_only_projections_bound_to_its_receipt():
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', '--max-steps=20']}],
+            'capture': {'device': 'cpu'}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet={}, capacity=CPU)
+    probe = {'status': 'completed', 'elapsed_s': 6, 'measurement': {'update_seconds': [2, 1, 1], 'peak_ram_bytes': 80}}
+    apply_probe(result, probe)
+    assert result['estimate']['at_step_limit']['steps_per_run'] == 20 and result['recommendation']['probe_capacity']
+    apply_probe(result, {'status': 'completed', 'measurement': {'update_seconds': [2, 1, 1]}})
+    assert 'at_step_limit' not in result['estimate'] and 'probe_capacity' not in result['recommendation']
+    assert result['estimate']['max_steps_per_run'] == 20
+    apply_probe(result, probe)
+    apply_probe(result, {'status': 'timed_out'})
+    assert result['method'] == 'static' and result['probe'] == {'status': 'timed_out'}
+    assert 'at_step_limit' not in result['estimate'] and 'probe_capacity' not in result['recommendation']
+
+
+def test_epoch_limit_without_update_cardinality_has_no_time_scenario():
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py'],
+                       'entrypoint': {'source_path': 'train.py'}}],
+            'capture': {'device': 'cuda', 'kind': 'author_process'}}
+    packet = {'repository': {'files': {'train.py': {'text': "p.add_argument('--max-epochs', default=10)"}}}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet=packet, capacity=CUDA)
+    assert result['workload']['max_epochs']['source']['kind'] == 'declared_default'
+    apply_probe(result, {'status': 'completed', 'elapsed_s': 6, 'measurement': {
+        'update_seconds': [2, 1, 1], 'peak_vram_bytes': 6000 * MiB, 'peak_ram_bytes': None}})
+    estimate = result['estimate']
+    assert estimate.get('at_step_limit') is estimate['steps_per_epoch'] is estimate['max_steps_per_run'] is None
+    assert estimate['total_seconds'] is estimate['peak_vram_bytes'] is estimate['minimum_vram_bytes'] is None
+    assert result['recommendation']['probe_capacity']['vram_bytes'] == 7500 * MiB
+    assert result['recommendation']['probe_capacity']['ram_bytes'] is None
+    assert result['recommendation']['status'] == 'insufficient_memory'
+
+
 def test_multiple_gpus_use_the_fixed_method_device_only():
     host = deepcopy(CUDA)
     host['gpus'][0]['uuid'] = 'GPU-first'
@@ -251,6 +345,11 @@ def test_probe_failure_is_isolated_and_never_reports_completed(tmp_path, monkeyp
     else:
         observation = method_probe(service, profile, parent, {}, result, None)
         apply_probe(result, observation)
-    assert result['estimate'] == before
+    if expected == 'cancelled':
+        assert result['estimate'] == before  # interrupted before applying a new observation
+    else:
+        static = assess_resources(result['options'], spec_sha256='frozen', profile=profile, capacity=CUDA)
+        assert result['method'] == 'static' and result['estimate'] == static['estimate']
+        assert 'probe_capacity' not in result['recommendation']
     assert read_json(parent / 'probe.json')['status'] == expected
     assert result['probe']['status'] == expected

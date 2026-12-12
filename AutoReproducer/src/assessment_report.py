@@ -82,12 +82,26 @@ def _resource_lines(assessment):
                 lines.append(f"- 短探针实测{label}峰值 {value / 1024**2:.2f} MiB")
     if assessment['method'] == 'calibrated':
         lines.append('- 耗时区间包含训练进程启动及收尾。显存按 PyTorch 分配器保留量计，内存按训练进程峰值计。')
+    limit = estimate.get('at_step_limit')
+    if limit:
+        budget = f"单次约 {_range(limit['per_run_seconds'], unit=' 秒')}"
+        if limit.get('total_seconds'):
+            budget += f"，全部重复实验约 {_range(limit['total_seconds'], unit=' 秒')}"
+        lines.append(f"- 按短探针速度跑满每次 {limit['steps_per_run']} 步上限时，{budget}。"
+                     "实际耗时取决于停止条件和后续训练速度。")
+    capacity = recommendation.get('probe_capacity')
+    if capacity:
+        reserves = [f"{label} {capacity[key] / 1024**2:.2f} MiB"
+                    for key, label in (('ram_bytes', '训练进程内存'), ('vram_bytes', 'PyTorch 保留显存'))
+                    if capacity.get(key)]
+        lines.append(f"- 按探针峰值加 {capacity['headroom_fraction']:.0%} 余量，建议为相同训练阶段预留"
+                     + '、'.join(reserves) + "。其他进程、CUDA 上下文及后续训练阶段的额外需求须另计。")
     for field, label in (('minimum_vram_bytes', '显存'), ('minimum_ram_bytes', '内存')):
         if estimate.get(field):
             lines.append(f'- {label}静态下界 {estimate[field] / 1024**2:.3f} MiB（只计已知对象）')
     labels = {'batch_size': '批量', 'steps': '训练步数', 'max_steps': '每次训练步数上限',
               'updates_per_epoch': '每个已执行轮次的优化器更新数',
-              'epochs': '轮数', 'repetitions': '重复次数',
+              'epochs': '轮数', 'max_epochs': '每次训练轮数上限', 'repetitions': '重复次数',
               'training_samples': '训练样本数'}
     loop_source = (assessment.get('workload', {}).get('updates_per_epoch') or {}).get('source') or {}
     if loop_source.get('stop_guard_lines'):
@@ -101,6 +115,8 @@ def _resource_lines(assessment):
         elif source.get('kind') == 'frozen_epoch_loop':
             locator = (f"{source['path']}:{source['line']}，轮数上限见第 {source['epoch_limit_line']} 行，"
                        f"训练调用见第 {source['train_call_line']} 行，更新见第 {source['optimizer_step_line']} 行")
+            if source.get('epoch_argv'):
+                locator += '，命令指定 ' + ' '.join(source['epoch_argv'])
         elif source.get('kind') == 'frozen_capture':
             locator = f"冻结捕获协议 {source['field']}"
             if source.get('sources'):
@@ -139,11 +155,26 @@ def _value(node, refs):
     return value + ('（' + _text(location) + '）' if location else '')
 
 
+def _series_lines(details):
+    lines = []
+    if details.get('range'):
+        low, high = details['range']
+        suffix = '%' if details['unit'] == 'percent' else ''
+        unit = ' 个百分点' if details['unit'] in ('percent', 'fraction') else ''
+        lines.append(f"  - {details['count']} 次独立复算的范围为 {low:.6g}{suffix}–{high:.6g}{suffix}，"
+                     f"样本标准差为 {details['sample_std']:.4g}{unit}。"
+                     f"其中 {details['below_reference_count']} 次表现低于论文参考值，达标判定采用协议规定的均值。")
+    for key, label in (('split_description', '划分'), ('preprocessing', '预处理')):
+        if details.get(key):
+            lines.append(f"  - 冻结协议中的{label}说明　{_text(details[key])}")
+    return lines
+
+
 def _analysis_lines(analysis):
     lines = ['## 实验差距与设置缺口', '']
     status_labels = {'matched': '一致', 'different': '有差异', 'context_only': '已有描述，等价性待核对',
                      'unknown': '双方待核对', 'run_unknown': '本次运行待核对',
-                     'paper_undocumented': '所引论文材料未交代'}
+                     'paper_undocumented': '未核实论文设置'}
     for row in analysis['metrics']:
         if row['paper_value'] is None and row['actual_value'] is None:
             continue  # 没有任何证据时不生成指标行，避免占位文字被读成论文指标。
@@ -161,13 +192,32 @@ def _analysis_lines(analysis):
             relative = (f"，相对偏差 {row['relative_difference']:+.2%}" if row['relative_difference'] is not None else '')
             qualifier = '（参考差值）' if row['comparability'] == 'reference_only' else ''
             lines.append(f'  - 实测减论文 {delta:+.6g}{unit}{relative}{qualifier}')
-            if row['comparability'] == 'reference_only':
-                overstate = -delta if row['direction'] == 'higher' else delta if row['direction'] == 'lower' else 0
-                if overstate > 0:
-                    lines.append(f'  - 论文相对高估 {overstate:.6g}{unit}（设置或统计尚未核对，仅作参考）')
+            if row.get('evidence_issue'):
+                lines.append('  - ' + _text(row['evidence_issue']))
+            elif row.get('conflicts'):
+                lines.append('  - ' + '、'.join(row['conflicts']) + '的记录不一致，仅保留数值对照。')
+            elif row.get('reference_shortfall'):
+                lines.append(f"  - 论文相对高估 {row['reference_shortfall']:.6g}{unit}（设置或统计尚未核对，仅作参考）")
             elif row['shortfall']:
                 lines.append(f"  - 论文相对高估 {row['shortfall']:.6g}{unit}（按指标方向判定）")
+        series = row.get('repetitions')
+        if series:
+            lines += _series_lines(series)
+        context = row.get('runtime_context') or {}
+        if 'torch_cpu_seed' in context:
+            seed = context['torch_cpu_seed']
+            value = '观测到多个值' if seed == 'multiple' else str(seed)
+            lines.append(f'  - 优化器更新时的 PyTorch CPU 默认生成器种子　{value}。其他随机源待核对。')
+        if context.get('parameter_dtypes'):
+            lines.append('  - 优化器参数类型　' + '、'.join(map(_text, context['parameter_dtypes']))
+                         + '。混合精度和实际运算精度须另行核对。')
         for factor in row['factors']:
+            if series and factor['field'] in ('preprocessing', 'split') and series.get(
+                    'split_description' if factor['field'] == 'split' else 'preprocessing'):
+                continue
+            if series and factor['field'] == 'runs':
+                lines.append(f"  - 重复次数 · 一致。冻结协议与独立复算均为 {series['count']} 次。")
+                continue
             lines.append(f"  - {FACTORS[factor['field']]} · {status_labels[factor['status']]}。"
                          f"论文 {_value(factor['paper'], analysis['citations'])} / "
                          f"本次 {_value(factor['actual'], analysis['citations'])}")
@@ -182,6 +232,13 @@ def _analysis_lines(analysis):
         else:
             seeds = '、'.join(map(str, holdout['seeds_below_threshold']))
             lines.append(f'- 验证集候选 {candidate} 的 {metric} 提升在种子 {seeds} 的留出集上未达到预设门槛。')
+        spread = holdout.get('seed_spread')
+        if spread:
+            factor, unit = (100, ' 个百分点') if holdout['metric'] == 'accuracy' else (1, '')
+            lines.append(f"- 两个种子间的留出 {metric} 绝对差，基线为 {spread['baseline'] * factor:.5g}{unit}，"
+                         f"候选为 {spread['candidate'] * factor:.5g}{unit}。")
+            if holdout.get('effect_reversed'):
+                lines.append('- 这次参数调整在两个种子上的效果方向相反，提升未能稳定复现。')
         lines.append('- 跨数据集泛化性待评估。')
     else:
         lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
@@ -226,6 +283,16 @@ def assessment_lines(view):
             for candidate in plan.get('candidates', []):
                 lines.append(f"- {_text(candidate['parameter'])} = {_text(candidate['value'])}，"
                              f"预计 {candidate['estimate_s']} 秒")
+        if optimization.get('baseline_elapsed_s') is not None:
+            lines.append(f"- 探索基线实测 {optimization['baseline_elapsed_s']:.2f} 秒。")
+        for check in optimization.get('budget_checks', []):
+            if check['phase'] == 'candidate_training':
+                action = f"候选 {check['candidate']} 预计 {check['estimate_s']} 秒"
+            else:
+                action = '配对确认'
+            decision = '可启动' if check['admitted'] else '预算不足，跳过'
+            lines.append(f"- {action}，剩余 {check['remaining_s']:.2f} 秒，"
+                         f"确认需预留 {check['reserve_s']} 秒，{decision}。")
         for effect in analysis.get('factor_effects', []):
             lines.append(f"- 单因素变更 {_text(effect['parameter'])} = {_text(effect['value'])}。"
                          f"指标 {_text(effect['metric'])}，范围 {_text(effect['scope'])}。")

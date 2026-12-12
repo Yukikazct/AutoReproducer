@@ -7,12 +7,14 @@ import re
 from src.execution_host import probe_host_capacity
 
 
-_OPTIONS = {'batch_size': ('batch_size', 'batchsize'), 'steps': ('steps', 'max_steps', 'num_steps'),
-            'epochs': ('epochs', 'num_epochs', 'max_epochs'), 'repetitions': ('runs', 'repetitions', 'num_runs'),
+_OPTIONS = {'batch_size': ('batch_size', 'batchsize'), 'steps': ('steps', 'num_steps'), 'max_steps': ('max_steps',),
+            'epochs': ('epochs', 'num_epochs'), 'max_epochs': ('max_epochs',),
+            'repetitions': ('runs', 'repetitions', 'num_runs'),
             'training_samples': ('train_size', 'train_samples', 'num_train_samples')}
 _METHODS = {'neural_ode', 'siren'}
 MIN_STUDY_SECONDS = 15
 MAX_STUDY_SECONDS = 7200
+_MEMORY_HEADROOM = .25
 
 
 def normalize_resource_request(request):
@@ -41,34 +43,116 @@ def _positive(value):
     return type(value) is int and value > 0
 
 
-def _cli_numbers(argv, names):
-    values = []
-    for i, token in enumerate(argv):
-        if not isinstance(token, str) or not token.startswith('--'):
-            continue
-        flag, delimiter, value = token[2:].partition('=')
-        if flag.replace('-', '_') in names and (delimiter or i + 1 < len(argv)):
-            value = value if delimiter else argv[i + 1]
-            if isinstance(value, str) and re.fullmatch(r'[1-9]\d{0,11}', value):
-                values.append(int(value))
-            else:
-                return []
-    return values
+def _option_spelling(flag):
+    return '--' + flag[2:].replace('-', '_') if flag.startswith('--') else flag
 
 
-def _literal_defaults(nodes, names):
-    values = []
+def _parser_options(nodes):
+    """Resolve all spellings of an argparse action before applying literal defaults."""
+    known = {name: key for key, names in _OPTIONS.items() for name in names}
+    flags = {'--' + name: key for name, key in known.items()}
+    aliases, defaults = {}, {}
+    spellings = set()
+    destinations = {}
+    allow_abbrev = True
     for node in nodes:
+        if (isinstance(node, ast.Call) and
+                (isinstance(node.func, ast.Attribute) and node.func.attr == 'ArgumentParser'
+                 or isinstance(node.func, ast.Name) and node.func.id == 'ArgumentParser')
+                and any(kw.arg is None for kw in node.keywords)):
+            allow_abbrev = False
+        if isinstance(node, ast.keyword) and node.arg == 'allow_abbrev' and not (
+                isinstance(node.value, ast.Constant) and node.value.value is True):
+            allow_abbrev = False
+        if isinstance(node, ast.Attribute) and node.attr == 'allow_abbrev' and isinstance(node.ctx, ast.Store):
+            allow_abbrev = False
         if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute)
                 or node.func.attr != 'add_argument'):
             continue
-        flags = {arg.value[2:].replace('-', '_') for arg in node.args if isinstance(arg, ast.Constant)
-                 and isinstance(arg.value, str) and arg.value.startswith('--')}
-        if flags.intersection(names):
-            for keyword in node.keywords:
-                if keyword.arg == 'default' and isinstance(keyword.value, ast.Constant) and _positive(keyword.value.value):
-                    values.append((keyword.value.value, node.lineno))
-    return values
+        if any(not isinstance(arg, ast.Constant) or not isinstance(arg.value, str) for arg in node.args):
+            allow_abbrev = False  # A dynamic spelling may also match a prefix.
+        options = [arg.value for arg in node.args if isinstance(arg, ast.Constant)
+                   and isinstance(arg.value, str) and arg.value.startswith('-')]
+        if not options:
+            continue
+        spellings.update(options)
+        keywords = {kw.arg: kw.value for kw in node.keywords}
+        primary = next((flag for flag in options if flag.startswith('--')), options[0])
+        dest = keywords.get('dest', ast.Constant(primary.lstrip('-').replace('-', '_')))
+        key = known.get(dest.value) if isinstance(dest, ast.Constant) and isinstance(dest.value, str) else None
+        if key is None:
+            recognized = {flags.get(_option_spelling(option)) for option in options} - {None}
+            key = next(iter(recognized)) if len(recognized) == 1 else None
+        for option in options:
+            aliases.setdefault(_option_spelling(option), set()).add(key)
+        if key:
+            if isinstance(dest, ast.Constant) and isinstance(dest.value, str):
+                destinations.setdefault(dest.value, set()).add(key)
+            default = keywords.get('default')
+            value = default.value if isinstance(default, ast.Constant) else None
+            defaults.setdefault(key, []).append((value, node.lineno))
+    for flag, keys in aliases.items():
+        flags[flag] = next(iter(keys)) if len(keys) == 1 else None
+        if len(keys) > 1:
+            for key in keys:
+                defaults.pop(key, None)
+    # Parser-level defaults may be conditional. Without resolving control flow,
+    # only an explicit command option can establish an affected value.
+    for node in nodes:
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'set_defaults':
+            for kw in node.keywords:
+                if kw.arg is None:
+                    defaults.clear()
+                else:
+                    defaults.pop(known.get(kw.arg), None)
+                    for key in destinations.get(kw.arg, ()):
+                        defaults.pop(key, None)
+    return flags, defaults, spellings, allow_abbrev
+
+
+def _argument_workload(nodes, step, path, source):
+    flags, defaults, spellings, allow_abbrev = _parser_options(nodes)
+    specified = {}
+    argv = step.get('argv', [])
+    for i, token in enumerate(argv):
+        if not isinstance(token, str):
+            continue
+        if token == '--':
+            break
+        flag, equals, value = token.partition('=')
+        if flag not in spellings and flag.startswith('-') and len(flag) > 2:
+            matches = [option for option in spellings if option.startswith(flag)]
+            attached = not flag.startswith('--') and flag[:2] in spellings
+            if attached:
+                matches.append(flag[:2])
+            if len(matches) > 1 or (matches and flag.startswith('--') and not allow_abbrev):
+                # Neither a value nor the fallback default is justified for an ambiguous action.
+                for option in matches:
+                    key = flags.get(_option_spelling(option))
+                    if key:
+                        specified.setdefault(key, []).append(None)
+                continue
+            if matches:
+                flag = matches[0]
+                if attached:
+                    equals, value = True, token[2:]
+        key = flags.get(_option_spelling(flag))
+        if key:
+            if not equals:
+                value = argv[i + 1] if i + 1 < len(argv) else None
+            specified.setdefault(key, []).append(value)
+
+    result = {}
+    for key, values in specified.items():
+        if len(values) == 1 and isinstance(values[0], str) and re.fullmatch(r'[1-9]\d{0,11}', values[0]):
+            result[key] = _fact(int(values[0]), {'kind': 'frozen_argv', 'step': step['id']})
+    for key, declarations in defaults.items():
+        if key not in specified and len(declarations) == 1:
+            value, line = declarations[0]
+            if _positive(value):
+                result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
+                                            'sha256': source.get('sha256')})
+    return result
 
 
 def _check_reassigned_repetitions(facts, nodes, packet, step, workspace):
@@ -110,19 +194,7 @@ def _plan_workload(plan, packet, workspace):
         nodes = list(ast.walk(ast.parse(source.get('text', ''))))
     except (SyntaxError, ValueError):
         nodes = []
-    result = {}
-    for key, names in _OPTIONS.items():
-        values = _cli_numbers(step.get('argv', []), names)
-        if len(values) == 1:
-            result[key] = _fact(values[0], {'kind': 'frozen_argv', 'step': step['id']})
-        elif not values and not any(isinstance(token, str) and token.startswith('--')
-                                    and token[2:].partition('=')[0].replace('-', '_') in names
-                                    for token in step.get('argv', [])):
-            defaults = _literal_defaults(nodes, names)
-            if len(defaults) == 1:
-                value, line = defaults[0]
-                result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
-                                            'sha256': source.get('sha256')})
+    result = _argument_workload(nodes, step, path, source)
     capture = plan.get('capture') or {}
     revision = (plan.get('repository') or {}).get('revision')
     same_revision = not revision or revision == (packet.get('repository') or {}).get('revision')
@@ -133,6 +205,9 @@ def _plan_workload(plan, packet, workspace):
         if _positive(count):
             source = {'kind': 'frozen_capture', 'field': 'expected_optimizer_steps',
                       'citations': capture.get('citations', [])}
+            # The validated completion contract supersedes generic parser or argv limits.
+            result.pop('max_epochs', None)
+            result.pop('max_steps', None)
             result['max_steps' if early_stop else 'steps'] = _fact(count, source)
             if early_stop:
                 result.pop('steps', None)
@@ -185,10 +260,21 @@ def _estimate(facts, *, infer_batch_updates=True):
     per_epoch = values.get('updates_per_epoch')
     if infer_batch_updates and per_epoch is None and {'training_samples', 'batch_size'} <= values.keys():
         per_epoch = math.ceil(values['training_samples'] / values['batch_size'])
-    iterations = values.get('steps')
-    if not iterations and not values.get('max_steps') and per_epoch and values.get('epochs'):
-        iterations = per_epoch * values['epochs']
-    return {'steps_per_epoch': per_epoch, 'steps_per_run': iterations, 'max_steps_per_run': values.get('max_steps'),
+    limits = [values['max_steps']] if 'max_steps' in values else []
+    if 'max_epochs' in values and per_epoch:
+        limits.append(values['max_epochs'] * per_epoch)
+    targets = [values['steps']] if 'steps' in values else []
+    if per_epoch and values.get('epochs'):
+        targets.append(per_epoch * values['epochs'])
+    iterations = targets[0] if targets else None
+    if limits or 'max_epochs' in values:
+        # A run constrained by both a target and an independent stopping limit
+        # cannot reach a larger bound by continuing past its planned workload.
+        bound = facts.get('max_steps', {}).get('source', {}).get('kind')
+        if bound not in ('frozen_capture', 'frozen_epoch_loop'):
+            limits.extend(targets)
+        iterations = None
+    return {'steps_per_epoch': per_epoch, 'steps_per_run': iterations, 'max_steps_per_run': min(limits, default=None),
             'repeat_count': values.get('repetitions'), 'per_epoch_seconds': None, 'per_run_seconds': None,
             'total_seconds': None, 'peak_vram_bytes': None, 'peak_ram_bytes': None,
             'minimum_vram_bytes': None, 'minimum_ram_bytes': None}
@@ -254,9 +340,17 @@ def _recommend(result):
     ram = estimate['peak_ram_bytes']
     available = _available_vram(result)
     available_ram = host.get('available_ram_bytes')
+    measurement = (result['probe'].get('measurement') or {}) if result['method'] != 'static' else {}
+    measured_ram = measurement.get('peak_ram_bytes')
+    measured_vram = measurement.get('peak_vram_bytes')
     result['recommendation']['available_vram_bytes'] = available
     if result['device'] == 'cuda' and not host.get('gpus') and host.get('gpu_status') == 'none':
         status, reason = 'unavailable', '当前进程未获分配可见的 NVIDIA GPU。'
+    elif (available is not None and result['device'] == 'cuda' and _positive(measured_vram)
+          and measured_vram > available):
+        status, reason = 'insufficient_memory', '短探针实测的 PyTorch 保留显存峰值超过本机可用显存或指定上限。'
+    elif available_ram is not None and _positive(measured_ram) and measured_ram > available_ram:
+        status, reason = 'insufficient_memory', '短探针实测的训练进程内存峰值超过本机可用内存。'
     elif (available is not None and result['device'] == 'cuda'
           and (memory and memory[1] > available or (estimate['minimum_vram_bytes'] or 0) > available)):
         status, reason = 'insufficient_memory', '预估显存需求超过本机可用显存或指定上限。'
@@ -265,10 +359,14 @@ def _recommend(result):
     elif result['method'] == 'calibrated' and ram and available_ram is not None and (
             result['device'] == 'cpu' or memory and available is not None):
         status, reason = 'likely_runnable', '短探针在当前可用资源内完成，完整运行仍受训练阶段和并发负载影响。'
+    elif result['method'] == 'measured_prefix':
+        status, reason = 'unknown', '短训练前缀已测量，完整运行的更新次数或后续峰值仍待核对。'
     else:
         status, reason = 'unknown', '缺少实测耗时或峰值证据；资源可行性待确认。'
     if status == 'insufficient_memory' and result['workload'].get('batch_size'):
         strategy = '若作者入口支持，可另做单因素小批量试验并重测峰值。'
+    elif result['method'] == 'measured_prefix':
+        strategy = '按实测更新速率估算候选成本前，先确认每次运行的完整更新次数和重复次数。'
     elif result.get('profile_id'):
         strategy = '先用相同输入规模做短探针。预算有限时优先比较一项参数、一个相邻值，并预留留出确认。'
     else:
@@ -276,17 +374,40 @@ def _recommend(result):
     result['recommendation'].update(status=status, reason=reason, strategy=strategy)
 
 
+def _project_time(observation, update_count, repeats, middle, upper):
+    elapsed = observation.get('elapsed_s')
+    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed <= 0:
+        return None
+    measurement = observation['measurement']
+    update = measurement['update_seconds']
+    overhead = max(0, elapsed - sum(update), measurement.get('setup_seconds', 0) + measurement.get('finish_seconds', 0))
+    overhead += max(0, update[0] - middle)
+    low = overhead + middle * .75 * update_count
+    high = overhead * 1.5 + upper * update_count
+    return {'per_run_seconds': [round(low, 3), round(high, 3)],
+            'total_seconds': [round(low * repeats, 3), round(high * repeats, 3)] if repeats else None}
+
+
 def apply_probe(result, observation):
     result['probe'] = observation
-    if observation['status'] == 'oom':
-        result['recommendation'].update(status='insufficient_memory', reason='短训练在当前设备内存限制下发生 OOM。')
+    estimate = result['estimate']
+    # Every projection refers to the measurement in the current receipt.
+    # A retry can fail, use another device, or lack a previous memory counter.
+    result['method'] = 'static'
+    for field in ('per_epoch_seconds', 'per_run_seconds', 'total_seconds', 'peak_vram_bytes', 'peak_ram_bytes'):
+        estimate[field] = None
+    estimate.pop('at_step_limit', None)
+    result['recommendation'].pop('probe_capacity', None)
     if observation['status'] != 'completed':
+        _recommend(result)
+        if observation['status'] == 'oom':
+            result['recommendation'].update(status='insufficient_memory', reason='短训练在当前设备内存限制下发生 OOM。')
         return
     measurement = observation['measurement']
-    estimate = result['estimate']
     update = measurement['update_seconds']
     count = estimate['steps_per_run']
     if len(update) < 3:
+        _recommend(result)
         return
     stable = sorted(update[1:])  # exclude the first update's one-off initialization
     mean = sum(stable) / len(stable)  # retains recurring inline evaluation
@@ -300,24 +421,32 @@ def apply_probe(result, observation):
     if estimate['steps_per_epoch']:
         estimate['per_epoch_seconds'] = [round(rate * estimate['steps_per_epoch'], 3)
                                          for rate in (middle * .75, upper)]
+    ram = measurement.get('peak_ram_bytes')
+    vram = measurement.get('peak_vram_bytes') if result['device'] == 'cuda' else None
+    # Same-device provisioning for the measured prefix. This is separate from
+    # a mathematical floor or a prediction of peak usage in later phases.
+    if _positive(ram) or _positive(vram):
+        result['recommendation']['probe_capacity'] = {
+            'ram_bytes': math.ceil(ram * (1 + _MEMORY_HEADROOM)) if _positive(ram) else None,
+            'vram_bytes': math.ceil(vram * (1 + _MEMORY_HEADROOM)) if _positive(vram) else None,
+            'headroom_fraction': _MEMORY_HEADROOM}
+    limit = estimate.get('max_steps_per_run')
     if not count:
+        # A prefix longer than one run's cap may already include another repetition.
+        if limit and limit >= len(update):
+            times = _project_time(observation, limit, estimate['repeat_count'], middle, upper)
+            if times:
+                estimate['at_step_limit'] = {'steps_per_run': limit, **times}
         result['method'] = 'measured_prefix'
-        if result['recommendation'].get('status') == 'unknown':
-            result['recommendation'].update(reason='短训练前缀已测量，完整运行的更新次数或后续峰值仍待核对。',
-                strategy='按实测更新速率估算候选成本前，先确认每次运行的完整更新次数和重复次数。')
+        _recommend(result)
         return
-    remaining = estimate['repeat_count']
-    cost = observation['elapsed_s'] - sum(update)
-    cost = max(cost, measurement['setup_seconds'] + measurement['finish_seconds'])
-    cost += max(0, update[0] - middle)
-    per_run = [round(cost + middle * count * .75, 3), round(cost * 1.5 + upper * count, 3)]
-    estimate['per_run_seconds'] = per_run
-    if remaining:
-        estimate['total_seconds'] = [round(value * remaining, 3) for value in per_run]
+    times = _project_time(observation, count, estimate['repeat_count'], middle, upper)
+    if times:
+        estimate.update(times)
     for source, target in (('peak_vram_bytes', 'peak_vram_bytes'), ('peak_ram_bytes', 'peak_ram_bytes')):
         value = measurement.get(source)
         if _positive(value):
-            estimate[target] = [math.floor(value * .8), math.ceil(value * 1.25)]
+            estimate[target] = [math.floor(value * .8), math.ceil(value * (1 + _MEMORY_HEADROOM))]
     result['method'] = 'calibrated'
     _recommend(result)
 

@@ -54,7 +54,7 @@ def test_reference_only_rows_state_how_far_the_paper_overstates():
     text = '\n'.join(assessment_lines({'reproducibility_analysis': _analysis(
         [row('accuracy', 'higher', -.02),
          {**row('error', 'lower', -.01), 'actual': {'id': 'm2', 'value': .84}}],
-        [_record('m1', 'cora', .83), _record('m2', 'cora', .84)])}))
+        [_record('m1', 'cora', .83), _record('m2', 'cora', .84)], status='completed')}))
     assert '实测减论文 -2 个百分点（参考差值）' in text
     # accuracy: the paper claims 2 points more than this run reached.
     assert '论文相对高估 2 个百分点（设置或统计尚未核对，仅作参考）' in text
@@ -66,11 +66,26 @@ def test_comparable_metric_needs_corroborated_shortfall_to_claim_overstatement()
     row = {'metric': 'accuracy', 'status': 'comparable', 'direction': 'higher',
            'difference': -.02, 'difference_unit': 'fraction',
            'reference': {'value': .85}, 'actual': {'id': 'm1', 'value': .83}}
-    for status in ('completed', 'interrupted'):
-        analysis = _analysis([row], [_record('m1', 'cora', .83)], status=status)
-        text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
-        assert '实测减论文 -2 个百分点' in text
-        assert ('论文相对高估 2 个百分点' in text) == (status == 'completed')
+    for kind in ('comparable', 'reference_only'):
+        for status in ('completed', 'interrupted', 'failed', 'insufficient_evidence'):
+            analysis = _analysis([{**row, 'status': kind}], [_record('m1', 'cora', .83)], status=status)
+            text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+            assert '实测减论文 -2 个百分点' in text
+            assert ('论文相对高估 2 个百分点' in text) == (status == 'completed')
+
+
+def test_different_dataset_or_split_is_never_labeled_as_paper_overstatement():
+    for observed, label in [({'dataset': 'CiteSeer'}, '数据集'), ({'split': 'validation'}, '数据划分'),
+                            ({'method': 'GCN+'}, '方法')]:
+        record = _record('m1', 'Cora', .8)
+        row = {'metric': 'accuracy', 'direction': 'higher', 'status': 'reference_only',
+               'reference': {'value': .85, 'dataset': 'Cora', 'split': 'test', 'method': 'GCN'},
+               'actual': {'value': .8, 'id': 'm1', **observed},
+               'difference': -.05, 'difference_unit': 'fraction'}
+        result = _analysis([row], [record], status='completed')
+        text = '\n'.join(assessment_lines({'reproducibility_analysis': result}))
+        assert '实测减论文 -5 个百分点' in text and f'{label}的记录不一致' in text
+        assert '论文相对高估' not in text and result['metrics'][0]['score'] is None
 
 
 def test_strict_report_resolves_the_selected_plan_citations_and_independent_output():
@@ -110,6 +125,31 @@ def test_assessment_only_reports_the_probe_instead_of_default_limits():
     # 900 秒 / 3 个候选 are defaults, not what this request asked for.
     assert '- 本次请求 仅评估资源，运行短程资源探针，显存上限 2048 MiB' in text
     assert '时间预算' not in text and '候选上限' not in text
+
+
+def test_budget_scenario_and_observed_reserve_are_separate_from_full_run_estimates():
+    assessment = {'estimate': {'at_step_limit': {'steps_per_run': 100, 'per_run_seconds': [12, 21],
+                                                 'total_seconds': [36, 63]}},
+                  'recommendation': {'probe_capacity': {'ram_bytes': 256 * 1024**2, 'vram_bytes': None,
+                                                        'headroom_fraction': .25}},
+                  'workload': {'max_epochs': {'value': 50}}, 'method': 'measured_prefix', 'probe': {}, 'host': {}}
+    text = '\n'.join(assessment_lines({'resource_assessment': assessment}))
+    assert '总耗时 待估' in text and '每次训练轮数上限 50' in text
+    assert '跑满每次 100 步上限' in text and '全部重复实验约 36.00–63.00 秒' in text
+    assert '25% 余量' in text and '训练进程内存 256.00 MiB' in text and 'PyTorch 保留显存' not in text
+
+
+def test_report_shows_why_an_originally_affordable_candidate_was_skipped():
+    from src.report_view_model import build_report_view_model
+
+    plan = {'candidate_count': 1, 'reserve_s': 40}
+    check = {'phase': 'candidate_training', 'candidate': 1, 'remaining_s': 61.4,
+             'estimate_s': 25, 'reserve_s': 65, 'admitted': False}
+    data = {'study_resource_assessment': {'study': plan},
+            'optimization': {'status': 'budget_insufficient', 'baseline_elapsed_s': 23.5, 'budget_checks': [check]}}
+    text = '\n'.join(assessment_lines(build_report_view_model(data)))
+    assert '探索基线实测 23.50 秒' in text and '候选 1 预计 25 秒' in text
+    assert '确认需预留 65 秒，预算不足，跳过' in text
 
 
 def test_metric_scope_names_the_dataset_split_or_step():

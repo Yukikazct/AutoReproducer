@@ -44,6 +44,19 @@ def confirmed_gain(method, baseline, candidate):
     return baseline > 0 and (baseline - candidate) / baseline >= .01
 
 
+def _measured_training_budget(plan, baseline_elapsed, candidate, winner):
+    """Keep the frozen evaluation allowance and raise training costs when full trials are slower."""
+    baseline_cost = plan['baseline_s']
+    scale = max(1., baseline_elapsed / baseline_cost)
+    candidate_cost = math.ceil(candidate['estimate_s'] * scale)
+    winner_cost = winner['elapsed_s'] if winner else 0
+    planned_max = max(option['estimate_s'] for option in plan['candidates'])
+    extra_baseline = max(0., baseline_elapsed - baseline_cost)
+    extra_candidate = max(0., max(candidate_cost, winner_cost) - planned_max)
+    reserve = plan['reserve_s'] + math.ceil(extra_baseline + extra_candidate)
+    return candidate_cost, reserve
+
+
 class Study:
     def __init__(self, service, profile, parent, started, budget_s, emit, *, adaptive=None):
         self.service, self.profile, self.parent = service, deepcopy(profile), Path(parent)
@@ -256,10 +269,21 @@ def _validate_candidates(service, profile, data, request, started, emit, *, adap
             return finish(advice["status"],advice["reason"])
         best = None
         baseline_score = baseline["metrics"][study.metric]
+        measured_plan = adaptive and adaptive.get('baseline_s')
+        if measured_plan:
+            result['baseline_elapsed_s'] = baseline['elapsed_s']
+            result['budget_checks'] = []
         for index, candidate in enumerate(result["suggestions"][:max_candidates],1):
             if study.remaining() <= 0:
                 raise TimeoutError("优化总时间预算耗尽")
-            if study.remaining() <= reserve + (candidate['estimate_s'] if adaptive else 0):
+            estimate = candidate['estimate_s'] if adaptive else 0
+            remaining = study.remaining()
+            if measured_plan:
+                estimate, reserve = _measured_training_budget(adaptive, baseline['elapsed_s'], candidate, best)
+                result['budget_checks'].append({'phase': 'candidate_training', 'candidate': index,
+                    'estimate_s': estimate, 'reserve_s': reserve, 'remaining_s': remaining,
+                    'admitted': remaining > estimate + reserve})
+            if remaining <= reserve + estimate:
                 break
             # Every attempted candidate counts, including failures.
             label = f"candidate_{index}_2021"
@@ -277,6 +301,8 @@ def _validate_candidates(service, profile, data, request, started, emit, *, adap
                     best = trial
             checkpoint()
         if best is None:
+            if measured_plan and not result['trials'] and result['budget_checks']:
+                raise InsufficientBudget("按本次基线实测耗时，剩余时间不足以同时完成候选训练和配对确认")
             completed = any(t["status"] == "completed" for t in result["trials"])
             return finish("tested_no_gain" if completed else "budget_insufficient" if not result["trials"] else "failed",
                           "没有候选在固定验证集超过实测基线，未使用留出集选优" if completed else "没有完成有效候选比较；保留失败记录")
@@ -284,6 +310,13 @@ def _validate_candidates(service, profile, data, request, started, emit, *, adap
         result["selected_candidate"] = best["candidate"]
         write_json(Path(data["run_dir"]) / "selection.json", {"study_sha256": study.contract_hash,
                    "selected_run": best["label"], "metric": study.metric, "validation_value": best["metrics"][study.metric]})
+        if measured_plan:
+            _, reserve = _measured_training_budget(adaptive, baseline['elapsed_s'], best['candidate'], best)
+            remaining = study.remaining()
+            result['budget_checks'].append({'phase': 'confirmation_training', 'selected_run': best['label'],
+                'reserve_s': reserve, 'remaining_s': remaining, 'admitted': remaining >= reserve})
+            if remaining < reserve:
+                raise InsufficientBudget("按已完成的基线和入选候选实测耗时，剩余时间不足以完成配对确认")
         for label,candidate in [("baseline_2022",None),("candidate_2022",best["candidate"])]:
             summary = {"label": label, "status": "running"}
             result["confirmation_training"].append(summary)

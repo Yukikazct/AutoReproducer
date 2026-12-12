@@ -1,7 +1,7 @@
 """Bind a narrow full-graph classification study to the selected author's actual Python source."""
 import ast
 
-from src.author_epoch_workload import _bindings, _frozen_text, _single, author_epoch_workload
+from src.author_epoch_workload import _bindings, _frozen_text, _scalar_option, _single, author_epoch_workload
 
 
 def _pure_accuracy_binding(tree, packet, workspace):
@@ -54,20 +54,6 @@ def _loss(tree, index):
                and isinstance(arg.slice, ast.Name) and arg.slice.id == index for arg in (pred, labels)):
             matches.append((stmt.targets[0].id, pred.value.id, labels.value.id, stmt.lineno, call.func.attr))
     return _single(matches)
-
-
-def _arg(tree, parser, flag, typ):
-    calls = [stmt.value for stmt in tree.body if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
-             and ast.unparse(stmt.value.func) == parser + '.add_argument' and len(stmt.value.args) == 1
-             and isinstance(stmt.value.args[0], ast.Constant) and stmt.value.args[0].value == '--' + flag]
-    call = _single(calls)
-    if call:
-        kw = {item.arg: item.value for item in call.keywords}
-        value = kw.get('default')
-        if (set(kw) <= {'type', 'default', 'help'} and isinstance(kw.get('type'), ast.Name)
-                and kw['type'].id == typ.__name__ and isinstance(value, ast.Constant)
-                and type(value.value) is typ):
-            return value.value, call.lineno
 
 
 def _terminal_evaluation(tree, loop, call, parents):
@@ -199,9 +185,14 @@ def author_study_contract(plan, packet, workspace):
                     and ast.unparse(stmt.targets[0]) == namespace and isinstance(stmt.value, ast.Call))
     if not parse or not isinstance(parse.func, ast.Attribute) or not isinstance(parse.func.value, ast.Name):
         return None
-    lr = _arg(tree, parse.func.value.id, 'lr', float)
-    seed = _arg(tree, parse.func.value.id, 'seed', int)
-    if not lr or not 0 < lr[0] <= 1 or not seed:
+    lr = _scalar_option(tree, parse.func.value.id, 'lr', float)
+    seed = _scalar_option(tree, parse.func.value.id, 'seed', int)
+    if not lr or not seed:
+        return None
+    overrides = source['command_overrides']
+    trial_argv = [*steps[0]['argv'][:2], *source['epoch_argv']]
+    original_lr = overrides.get('lr', lr[0])
+    if not 0 < original_lr <= 1 or original_lr / 2 == 0:
         return None
     if any(isinstance(n, ast.Attribute) and ast.unparse(n.value) == namespace and n.attr in {'lr','seed'}
            and not isinstance(n.ctx, ast.Load) for n in ast.walk(tree)):
@@ -299,8 +290,9 @@ def author_study_contract(plan, packet, workspace):
             'test_loss_line': test_loss[3],
             'lr_line': lr[1], 'seed_line': seed[1], 'torch_seed_line': rng.lineno,
             'torch_seed_lines': [n.lineno for n in setters],
-            'original_lr': lr[0], 'original_seed': seed[0], 'seeds': [2021, 2022],
-            'search_space': {'lr': [lr[0] / 2, lr[0] * 2]}, 'parameter_policy': 'half_or_double_native_lr',
+            'original_lr': original_lr, 'original_seed': overrides.get('seed', seed[0]), 'seeds': [2021, 2022],
+            'trial_base_argv': trial_argv, 'command_overrides': overrides,
+            'search_space': {'lr': [original_lr / 2, original_lr * 2]}, 'parameter_policy': 'half_or_double_native_lr',
             'selection_split': 'idx_val', 'confirmation_split': 'idx_test', 'metric': 'accuracy',
             'heldout_access': 'original_terminal_test_in_each_trial',
             'confirmation_threshold': 'strictly_greater_on_both_seeds'}

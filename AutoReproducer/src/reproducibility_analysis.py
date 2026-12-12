@@ -2,6 +2,7 @@
 from copy import deepcopy
 import math
 import re
+import statistics
 
 
 DEFAULT_WEIGHTS = {'environment': 30, 'metrics': 40, 'code': 30}
@@ -111,17 +112,24 @@ def _observed_settings(data, record):
     observed = {}
     for receipt in _rows(_map(data.get('validation')).get('author_execution')):
         step = _map(receipt.get('step')).get('id')
-        if receipt.get('natural_return') is not True or step != record.get('step_id'):
+        if not step or receipt.get('natural_return') is not True or step != record.get('step_id'):
             continue
         runtime = _map(receipt.get('runtime_settings'))
+        source = 'validation.author_execution:' + str(step)
         for key in ('device', 'precision', 'seed'):
             if runtime.get(key) not in (None, ''):
-                observed[key] = {'value': runtime[key], 'basis': 'observed',
-                                 'source': 'validation.author_execution:' + str(step)}
+                observed[key] = {'value': runtime[key], 'basis': 'observed', 'source': source}
+        # Optimizer parameters can be FP32 while individual operations use AMP or TF32.
+        dtypes = receipt.get('parameter_dtypes')
+        if isinstance(dtypes, list) and dtypes and all(isinstance(value, str) for value in dtypes):
+            observed['parameter_dtypes'] = dtypes
+        seed = runtime.get('torch_cpu_seed')
+        if type(seed) is int or seed == 'multiple':
+            observed['torch_cpu_seed'] = seed
     return observed
 
 
-def _factor(row, record, field, observed):
+def _factor(row, field, observed):
     sides = []
     for side in ('reference', 'actual'):
         node = _map(row.get(side))
@@ -136,12 +144,35 @@ def _factor(row, record, field, observed):
     paper, actual = sides
     status = ('unknown' if not paper and not actual else 'paper_undocumented' if not paper else
               'run_unknown' if not actual else 'matched' if paper['value'] == actual['value'] else 'different')
-    if status in ('matched', 'different') and (field == 'preprocessing'
-            or (field == 'device' and any(value == 'gpu' or str(value).startswith('nvidia ')
-                                          for value in (paper['value'], actual['value'])))
-            or actual.get('basis') == 'declared_in_code'):
-        status = 'context_only'
+    if status in ('matched', 'different'):
+        if field == 'preprocessing' or actual.get('basis') == 'declared_in_code':
+            status = 'context_only'
+        elif field == 'device':
+            devices = (paper['value'], actual['value'])
+            # A CPU contradicts an explicit GPU training requirement, but CUDA
+            # alone cannot attest to a particular GPU model.
+            if 'cpu' not in devices and any(v == 'gpu' or str(v).startswith('nvidia ') for v in devices):
+                status = 'context_only'
     return {'field': field, 'status': status, 'paper': paper, 'actual': actual}
+
+
+def _comparison_conflicts(row, record, factors):
+    """A cross-dataset or cross-split delta cannot measure a paper's overstatement."""
+    from src.author_claim_comparison import _context, _method_context
+
+    reference, actual = _map(row.get('reference')), _map(row.get('actual'))
+    conflicts = [FACTORS[f['field']] for f in factors if f['status'] == 'different']
+    for field, label, normalize in (('dataset', '数据集', _context), ('method', '方法', _method_context),
+                                    ('split', '数据划分', _context), ('aggregation', '统计方式', _context)):
+        left = normalize(reference.get(field))
+        right = normalize(actual.get(field) or record.get(field))
+        if left and right and 'unknown' not in (left, right) and left != right:
+            conflicts.append(label)
+    if reference.get('split') == 'test' and record.get('stage') in ('train', 'validation'):
+        conflicts.append('数据划分')
+    if _map(row.get('settings')).get('status') == 'different':
+        conflicts.append('实验设置')
+    return list(dict.fromkeys(conflicts))
 
 
 def _metric(row, record, data, tolerance, eligible):
@@ -156,16 +187,20 @@ def _metric(row, record, data, tolerance, eligible):
         relative = None
     direction = row.get('direction')
     observed = _observed_settings(data, record)
-    factors = [_factor(row, record, key, observed) for key in FACTORS]
-    corroborated = eligible and status == 'comparable' and all(
-        entry['status'] != 'different' for entry in factors)
+    factors = [_factor(row, key, observed) for key in FACTORS]
+    conflicts = _comparison_conflicts(row, record, factors)
+    comparable_run = eligible and not conflicts and not row.get('evidence_issue')
     shortfall = (max(0.0, delta if direction == 'lower' else -delta)
-                 if corroborated and delta is not None and direction in ('higher', 'lower') else None)
+                 if comparable_run and delta is not None and direction in ('higher', 'lower') else None)
     score = None
-    if corroborated and delta is not None and direction in ('higher', 'lower'):
-        within = (abs(relative) <= tolerance['relative'] if relative is not None
-                  else abs(delta) <= tolerance['zero_reference_absolute'])
-        score = 100 if within else 0
+    if status == 'comparable' and shortfall is not None:
+        if relative is not None:
+            # Decimal boundaries such as 0.80 -> 0.76 can round slightly past 5%.
+            within = abs(relative) <= tolerance['relative'] or math.isclose(
+                abs(relative), tolerance['relative'], rel_tol=1e-12)
+            score = 100 if within else 0
+        elif _map(row.get('reference')).get('value') == 0:
+            score = 100 if abs(delta) <= tolerance['zero_reference_absolute'] else 0
     actual = _map(row.get('actual'))
     dataset = actual.get('dataset') or _map(record).get('dataset')
     scope = metric_scope({'dataset': dataset, 'split': actual.get('split') or _map(record).get('split'),
@@ -174,9 +209,12 @@ def _metric(row, record, data, tolerance, eligible):
             'record_id': record.get('id'), 'paper_value': _map(row.get('reference')).get('value'),
             'actual_value': actual.get('value', record.get('value')),
             'dataset': dataset, 'scope': scope,
+            'runtime_context': {key: observed[key] for key in ('torch_cpu_seed', 'parameter_dtypes') if key in observed},
             'difference': delta, 'relative_difference': relative, 'difference_unit': unit,
-            'direction': direction, 'shortfall': shortfall, 'comparability': status, 'score': score,
-            'factors': factors, 'limitations': deepcopy(row.get('limitations') or []),
+            'direction': direction, 'shortfall': shortfall if status == 'comparable' else None,
+            'reference_shortfall': shortfall if status == 'reference_only' else None,
+            'comparability': status, 'score': score, 'evidence_issue': row.get('evidence_issue'),
+            'factors': factors, 'conflicts': conflicts, 'limitations': deepcopy(row.get('limitations') or []),
             'evidence': {'paper': _map(row.get('reference')).get('citations') or [],
                          'actual': _map(row.get('actual')).get('source') or record.get('source')}}
 
@@ -228,22 +266,113 @@ def _score(checks, weights):
             'dimensions': dimensions}
 
 
-def _strict_rows(validation):
+def _strict_measurements(data, validation):
+    """Use only the training and evaluation receipts for this frozen selection."""
+    from src.repository_reproduction import spec_digest
+
+    plan = _map(data.get('grounded_repository_plan'))
+    protocol = _map(plan.get('experiment_protocol'))
+    receipt = _map(validation.get('strict_plan_verification'))
+    capture = _map(validation.get('capture'))
+    measured = _map(validation.get('independent_metrics'))
+    summary = _map(validation.get('training_summary'))
+    count = _map(protocol.get('repetitions')).get('count')
+    if (receipt.get('status') != 'verified' or not plan.get('plan_sha256')
+            or plan['plan_sha256'] != receipt.get('plan_sha256')
+            or not protocol.get('protocol_sha256') or protocol['protocol_sha256'] != receipt.get('protocol_sha256')
+            or type(count) is not int or count < 1 or summary.get('complete') is not True
+            or count != summary.get('runs_completed') or count != summary.get('runs_required')):
+        return None
+    digest = data.get('spec_sha256')
+    if not digest or spec_digest(plan) != digest or any(
+            record.get('spec_sha256') != digest or record.get('pass') is not True for record in (capture, measured)):
+        return None
+    if any(key in measured and measured[key] is not True for key in ('predictions_match', 'numpy_torch_crosscheck')):
+        return None
+    if capture.get('kind') == 'torch_classification_series':
+        runs = measured.get('runs')
+        if (not isinstance(runs, list) or len(runs) != count or measured.get('aggregation') != 'mean'
+                or any(not isinstance(row, dict) or type(row.get('index')) is not int or row['index'] != i
+                       for i, row in enumerate(runs))):
+            return None
+    elif count == 1 and 'runs' not in measured:
+        runs = [measured]
+    else:
+        return None
+    if any(row.get('predictions_match') is not True or row.get('numpy_torch_crosscheck') is not True
+           for row in runs):
+        return None
+    return protocol, capture, measured, runs
+
+
+def _series_details(series, source):
+    protocol, capture, measured, runs = series
+    name, unit = source.get('name'), source.get('unit')
+    if not isinstance(name, str) or source.get('direction') not in ('maximize', 'minimize'):
+        return None
+    if not any(all(metric.get(k) == source.get(k) for k in ('name', 'reference', 'unit'))
+               for metric in _rows(protocol.get('metrics'))):
+        return None
+    values = [run.get(name) for run in runs]
+    if any(not _finite(v) or v < 0 or (name == 'accuracy' and v > 1) for v in values):
+        return None
+    if name in measured and (not _finite(measured[name]) or not math.isclose(
+            statistics.fmean(values), measured[name], rel_tol=1e-12, abs_tol=1e-12)):
+        return None
+    # Independent accuracy is always a fraction. Keep the range in the paper's
+    # units and the dispersion in the same units as the displayed difference.
+    if unit == 'percent':
+        values = [value * 100 for value in values]
+    if not math.isclose(statistics.fmean(values), source['actual'], rel_tol=1e-12, abs_tol=1e-12):
+        return None
+    dataset = _map(protocol.get('dataset'))
+    details = {'count': len(values), 'unit': unit, 'training_device': capture.get('training_device'),
+               'dataset': dataset.get('name'), 'split_description': dataset.get('split'),
+               'preprocessing': dataset.get('preprocessing'), 'evidence': 'validation.independent_metrics'}
+    if capture.get('kind') == 'torch_classification_series':
+        details['evidence'] += '.runs'
+    if len(values) > 1:
+        sign = 1 if source['direction'] == 'maximize' else -1
+        worse = sum(sign * (value - source['reference']) < 0
+                    and not math.isclose(value, source['reference'], rel_tol=1e-12) for value in values)
+        details.update(range=[min(values), max(values)], below_reference_count=worse,
+                       sample_std=statistics.stdev(values) * (100 if unit == 'fraction' else 1))
+    return details
+
+
+def _strict_rows(data, validation):
     if not (validation.get('paper_metrics_verified') is True and validation.get('protocol_pass') is True
             and validation.get('independent_metrics_pass') is True):
         return []
     rows = []
+    series = _strict_measurements(data, validation)
     for index, source in enumerate(_rows(validation.get('comparisons'))):
         paper, measured = source.get('reference'), source.get('actual')
         if not (_finite(paper) and _finite(measured)):
             continue
         identifier = f'independent:{index}'
-        rows.append({'status': 'comparable', 'metric': source.get('name'), 'difference': measured - paper,
-                     'relative_difference': (measured - paper) / abs(paper) if paper else None,
-                     'difference_unit': 'percentage_points' if source.get('unit') == 'percent' else source.get('unit'),
-                     'direction': {'maximize': 'higher', 'minimize': 'lower'}.get(source.get('direction')),
-                     'reference': {'value': paper, 'citations': source.get('citations') or []},
-                     'actual': {'id': identifier, 'value': measured, 'source': 'validation.comparisons:' + str(index)}})
+        row = {'status': 'comparable', 'metric': source.get('name'), 'difference': measured - paper,
+               'relative_difference': (measured - paper) / abs(paper) if paper else None,
+               'difference_unit': 'percentage_points' if source.get('unit') == 'percent' else source.get('unit'),
+               'direction': {'maximize': 'higher', 'minimize': 'lower'}.get(source.get('direction')),
+               'reference': {'value': paper, 'citations': source.get('citations') or []},
+               'actual': {'id': identifier, 'value': measured, 'source': 'validation.comparisons:' + str(index)}}
+        if series and (details := _series_details(series, source)):
+            row['repetitions'] = details
+            row['actual'].update(dataset=details['dataset'], split='test')
+            for side, path in (('reference', 'experiment_protocol.repetitions'),
+                               ('actual', details['evidence'])):
+                row[side]['field_evidence'] = {
+                    'runs': {'status': 'verified', 'value': details['count'], 'source': path}}
+            if details['training_device'] in ('cpu', 'cuda'):
+                row['actual']['setting_evidence'] = {'device': {
+                    'basis': 'observed', 'value': details['training_device'], 'source': 'validation.capture.training_device'}}
+        elif any(key in validation for key in ('strict_plan_verification', 'capture', 'independent_metrics')):
+            # Legacy summaries may have no detailed receipts. When receipts are
+            # present, never fall back to scoring a summary they cannot support.
+            row['status'] = 'reference_only'
+            row['evidence_issue'] = '冻结协议、训练记录和独立复算结果未能相互核实，仅保留汇总数值。'
+        rows.append(row)
     return rows
 
 
@@ -312,6 +441,13 @@ def _generalization(metrics, effect):
         'seeds_below_threshold': seeds_below_threshold,
         **{key: effect[key] for key in ('parameter', 'value', 'metric', 'scope', 'evidence', 'study_sha256')},
     }
+    # Compare the two real holdouts within each configuration. Pooling the four
+    # values would confound the parameter change with between-seed variation.
+    first, second = effect['pairs']
+    result['holdout_confirmation']['seed_spread'] = {
+        field: abs(first[field] - second[field]) for field in ('baseline', 'candidate')}
+    result['holdout_confirmation']['effect_reversed'] = (
+        first['difference'] < 0 < second['difference'] or second['difference'] < 0 < first['difference'])
     return result
 
 
@@ -332,7 +468,7 @@ def build_analysis(data, conclusion):
     rows = _rows(comparison.get('comparisons'))
     citations = comparison.get('citations')
     if not rows:
-        rows = _strict_rows(validation)
+        rows = _strict_rows(data, validation)
         if rows:
             citations = _map(data.get('grounded_repository_plan')).get('citations')
     if not rows and not comparison:
@@ -342,7 +478,10 @@ def build_analysis(data, conclusion):
         identifier = _map(row.get('actual')).get('id')
         if isinstance(identifier, str) and identifier not in used:
             used.add(identifier)
-            metrics.append(_metric(row, records.get(identifier, {'id': identifier}), data, config['tolerance'], eligible))
+            metric = _metric(row, records.get(identifier, {'id': identifier}), data, config['tolerance'], eligible)
+            if eligible and not comparison.get('comparisons') and row.get('repetitions'):
+                metric['repetitions'] = row['repetitions']
+            metrics.append(metric)
     for identifier, record in records.items():
         if identifier not in used:
             metrics.append(_metric({}, record, data, config['tolerance'], False))

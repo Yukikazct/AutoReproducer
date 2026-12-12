@@ -64,15 +64,16 @@ print('Test Accuracy:', best_test)
 """
 
 
-def fixture_plan(tmp_path, monkeypatch, source=SCRIPT):
+def fixture_plan(tmp_path, monkeypatch, source=SCRIPT, *, arguments=()):
     fixture, service, request, llm = setup_service(tmp_path, monkeypatch)
     root = fixture['workspace']
-    readme = (root / 'README.md').read_text(encoding='utf-8').replace(' --epochs 40 --seed 7 --cpu', '')
+    command = ' '.join(['python', 'train.py', *arguments])
+    readme = (root / 'README.md').read_text(encoding='utf-8').replace('python train.py --epochs 40 --seed 7 --cpu', command)
     for path, text, citation in [('train.py', source, 'script'), ('README.md', readme, 'readme')]:
         (root / path).write_bytes(text.encode())
         fixture['snapshot']['files'][path] = digest(root / path)
         next(ref for ref in llm.proposal['citations'] if ref['id'] == citation)['quote'] = text
-    llm.proposal['steps'][0]['argv'] = ['python', 'train.py']
+    llm.proposal['steps'][0]['argv'] = ['python', 'train.py', *arguments]
     return fixture, service, request
 
 
@@ -93,6 +94,7 @@ def freeze(tmp_path, monkeypatch, source):
     ('loss_val < best_val', 'best_test > best_val'),
     ('output[idx_val], labels[idx_val]', 'output[idx_test], labels[idx_test]'),
     ('lr=args.lr', 'lr=0.1'), ('torch.manual_seed(args.seed)', 'torch.manual_seed(7)'),
+    ('parser = argparse.ArgumentParser()', 'float = lambda raw: 0.1\nparser = argparse.ArgumentParser()'),
     ('best_val = loss_val', 'best_val = best_test'),
     ('return loss_val', 'return'),
     ('    model.eval()\n    output = model(features)', '    model.eval()\n    output = model(-features)'),
@@ -116,6 +118,16 @@ def test_source_contract_requires_unchanged_files(tmp_path, monkeypatch):
     assert author_study_contract(plan, packet, workspace) is None
 
 
+@pytest.mark.parametrize('arguments', [
+    ['--epochs', '0'], ['--max_epochs=25'], ['--lr', 'nan'], ['--lr=12.5'], ['--seed'],
+    ['--ep=12'], ['--lr', '.02', '--lr=.025'], ['--seed', '3.5'], ['--config', 'other.json'],
+])
+def test_ambiguous_or_unbound_cli_options_do_not_start_a_study(tmp_path, monkeypatch, arguments):
+    plan, packet, workspace = freeze(tmp_path, monkeypatch, SCRIPT)
+    plan['steps'][0]['argv'].extend(arguments)
+    assert author_study_contract(plan, packet, workspace) is None
+
+
 def test_fixed_epoch_author_protocol_scores_the_last_update(tmp_path, monkeypatch):
     source = SCRIPT.replace('    return loss_val\n', '').replace(
         '    loss_val = train(epoch)\n    if loss_val < best_val:\n        best_val = loss_val', '    train(epoch)')
@@ -123,6 +135,11 @@ def test_fixed_epoch_author_protocol_scores_the_last_update(tmp_path, monkeypatc
     contract = author_study_contract(plan, packet, workspace)
     assert contract['epoch_selection'] == 'last' and contract['epoch_limit'] == 40
     assert contract['best_validation_loss'] is None
+    plan['steps'][0]['argv'] += ['--lr=.04', '--epochs', '25', '--seed', '17']
+    contract = author_study_contract(plan, packet, workspace)
+    assert contract['epoch_limit'] == 25 and contract['original_seed'] == 17
+    assert contract['search_space'] == {'lr': [.02, .08]}
+    assert contract['trial_base_argv'] == ['python', 'train.py', '--epochs', '25']
 
 
 @pytest.mark.parametrize('intervening', [
@@ -263,7 +280,9 @@ def test_cancelled_study_keeps_original_execution_and_verdict(tmp_path, monkeypa
 
 def test_ordinary_pdf_study_preserves_author_run_and_freezes_selection_before_holdout(tmp_path, monkeypatch,
                                                                                      cpu_dependency_cache):
-    fixture, runner, request = fixture_plan(tmp_path, monkeypatch)
+    source = SCRIPT.replace('default=40', 'default=21').replace('default=0.01', 'default=0.003')
+    arguments = ['--epochs=40', '--lr', '0.01', '--seed=17']
+    fixture, runner, request = fixture_plan(tmp_path, monkeypatch, source, arguments=arguments)
     use_preinstalled_cache(monkeypatch, runner, cpu_dependency_cache)
     result = runner.run({**request, 'resource_options': {'mode':'explore', 'budget_seconds':300, 'max_candidates':2}})
     data = result['data']
@@ -271,15 +290,24 @@ def test_ordinary_pdf_study_preserves_author_run_and_freezes_selection_before_ho
     root = Path(data['run_dir'])
     action = data['optimization']
     assert action['status'] == 'validated_gain', action
-    assert data['repository_executed'] and data['grounded_repository_plan']['steps'][0]['argv'] == ['python', 'train.py']
+    assert data['repository_executed'] and data['grounded_repository_plan']['steps'][0]['argv'] == ['python', 'train.py', *arguments]
     assert action['baseline_run_id'] == root.name and read_json(root / 'optimization.json') == action
     assert action['study_contract']['validation_loss_line'] and len(action['trial_evidence']) == 5
+    assert action['baseline_elapsed_s'] > 0
+    assert [check['phase'] for check in action['budget_checks']] == [
+        'candidate_training', 'candidate_training', 'confirmation_training']
+    assert all(check['admitted'] for check in action['budget_checks'])
     assert action['selected_candidate']['value'] == .02
     selected = read_json(root / 'selection.json')
     assert selected['metric'] == 'accuracy' and 'heldout' not in selected
     assert all(x['pass'] for x in action['confirmation']) and [x['seed'] for x in action['confirmation']] == [2021, 2022]
     rows = [read_json(path) for path in (root / 'trials').glob('*/trial.json')]
     assert len(rows) == 5 and len({row['measurement']['split_sha256'] for row in rows}) == 1
+    assert action['study_contract']['epoch_limit'] == 40 and action['study_contract']['original_seed'] == 17
+    for row in rows:
+        assert row['argv'] == ['python', 'train.py', '--epochs=40', '--seed', str(row['seed']),
+                               '--lr', str(row['measurement']['effective_lr'])]
+        assert row['measurement']['epochs'] == 40
     assert all(row['measurement']['effective_seed'] == row['seed'] for row in rows)
     assert all(len(row['measurement']['terminal_predictions_sha256']) == 64 for row in rows)
     for row in rows:

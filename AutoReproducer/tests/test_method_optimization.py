@@ -37,9 +37,12 @@ def study_harness(tmp_path,monkeypatch):
             events.append(("train",label,reserve_s))
             if state.get('interrupt_at')==label:
                 raise state.get('exception',KeyboardInterrupt)('stopped')
+            if label in state.get('remaining_after', {}):
+                state['remaining'] = state['remaining_after'][label]
             metrics={"psnr":state["candidate_value"] if candidate else 30.}
             return {"label":label,"candidate":candidate,"status":"completed","metrics":metrics,
-                    "validation":{"metrics_comparison":{"actual":metrics}},"elapsed_s":.1}
+                    "validation":{"metrics_comparison":{"actual":metrics}},
+                    "elapsed_s": state.get('elapsed', {}).get(label, .1)}
         def holdout(self,label):
             assert self.selection_closed
             assert any(e[1]=="candidate_2022" for e in events)
@@ -82,6 +85,27 @@ def test_adaptive_study_uses_the_measured_shortlist_without_an_llm(study_harness
     assert ("train", "baseline_2021", 55) in events
     assert ("train", "candidate_1_2021", 55) in events
     assert len(result["trials"]) == 1
+
+
+@pytest.mark.parametrize(('slow_trial', 'elapsed', 'remaining', 'phase', 'reserve', 'training_count'), [
+    ('baseline_2021', 30, 90, 'candidate_training', 85, 1),
+    ('candidate_1_2021', 35, 60, 'confirmation_training', 70, 2),
+])
+def test_full_trial_time_can_narrow_search_and_preserve_paired_confirmation(
+        study_harness, slow_trial, elapsed, remaining, phase, reserve, training_count):
+    _, state, events = study_harness
+    state.update(elapsed={slow_trial: elapsed}, remaining_after={slow_trial: remaining})
+    decision = {'baseline_s': 10, 'reserve_s': 45, 'candidates': [
+        {'parameter': 'learning_rate', 'value': .0002, 'estimate_s': 10}]}
+    result = validate_candidates(SimpleNamespace(llm=None), method_profile('siren_camera_quick'),
+                                 {'run_dir': str(state['run_dir'])}, {'budget_seconds': 180},
+                                 time.monotonic(), lambda e: None, adaptive=decision)
+    assert result['status'] == 'budget_insufficient' and not result['optimized']
+    assert result['resource_plan'] == decision and result['baseline'] == {'psnr': 30.}
+    check = result['budget_checks'][-1]
+    assert check['phase'] == phase and check['reserve_s'] == reserve and not check['admitted']
+    assert len(events) == training_count and all(event[0] == 'train' for event in events)
+    assert result['confirmation_training'] == result['confirmation'] == []
 
 
 def test_winning_validation_score_is_not_enough(study_harness):

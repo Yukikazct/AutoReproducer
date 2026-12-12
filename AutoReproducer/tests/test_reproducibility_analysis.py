@@ -70,6 +70,38 @@ def test_custom_weights_and_stale_results():
         analysis_config({'environment': 30, 'metrics': True, 'code': 69})
 
 
+def test_tolerance_includes_decimal_boundary_but_not_an_unknown_relative_difference():
+    data = _data(reference=.8, actual=.76, relative=(.76 - .8) / .8)
+    assert build_analysis(data, COMPLETED)['metrics'][0]['score'] == 100
+    for relative, expected in ((-.050001, 0), (None, None)):
+        assert build_analysis(_data(relative=relative), COMPLETED)['metrics'][0]['score'] == expected
+
+
+def test_observed_cpu_conflicts_with_gpu_but_parameter_dtype_is_only_context():
+    from src.assessment_report import assessment_lines
+
+    data = _data()
+    observed = data['validation']['author_execution'][0]
+    observed.update(parameter_dtypes=['float32'])
+    observed['runtime_settings']['torch_cpu_seed'] = 0
+    settings = data['validation']['author_claim_comparison']['comparisons'][0]['reference']['setting_evidence']
+    settings.update(device={'value': 'nvidia a100'}, precision={'value': 'fp32'}, seed={'value': 0})
+    analysis = build_analysis(data, COMPLETED)
+    row = analysis['metrics'][0]
+    factors = {f['field']: f['status'] for f in row['factors']}
+    assert factors['device'] == 'different' and row['score'] is None
+    assert factors['precision'] == factors['seed'] == 'run_unknown'
+    assert [c['score'] for c in analysis['score']['dimensions']['environment']['checks']] == [0, None]
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '默认生成器种子　0' in text and '参数类型　float32' in text
+    observed['runtime_settings'].update(device='cuda', torch_cpu_seed='multiple')
+    analysis = build_analysis(data, COMPLETED)
+    assert analysis['score']['dimensions']['environment']['coverage'] == 0
+    assert '观测到多个值' in '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    observed['natural_return'] = False
+    assert not build_analysis(data, COMPLETED)['metrics'][0]['runtime_context']
+
+
 def test_settings_are_bound_to_existing_exact_quotations():
     refs = [{'id': 'page7', 'source': 'pdf', 'quote': 'random seed = 42; used FP32; normalized input'}]
     out = setting_evidence({'seed': 'random seed = 42', 'precision': 'used FP32', 'device': 'CPU',
@@ -114,8 +146,12 @@ def test_generalization_reports_only_completed_paired_holdout(passes, status, ex
     holdout = analysis['generalization']['holdout_confirmation']
     assert (holdout['status'], holdout['seeds_below_threshold']) == (expected, seeds)
     assert holdout['evidence'] == 'optimization.confirmation'
+    assert holdout['seed_spread']['baseline'] == 0
+    assert holdout['seed_spread']['candidate'] == pytest.approx(0 if all(passes) else .2)
+    assert holdout['effect_reversed'] == (not all(passes))
     report = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
     assert report_text in report and '跨数据集泛化性待评估' in report
+    assert ('效果方向相反' in report) == (not all(passes))
 
     data['optimization']['confirmation'][1]['metric'] = 'rmse'
     assert build_analysis(data, COMPLETED)['generalization']['status'] == 'not_evaluated'
@@ -172,3 +208,88 @@ def test_fixed_profile_code_score_requires_the_recorded_author_arguments():
     assert command_score() == 100
     actual['argv'].extend(['--train_epochs', '1'])
     assert command_score() is None
+
+
+def _strict_data(unit='percent'):
+    from src.repository_reproduction import spec_digest
+
+    accuracy = unit != 'scalar'
+    metric = {'name': 'accuracy' if accuracy else 'cross_entropy', 'unit': unit,
+              'reference': 82 if unit == 'percent' else .82}
+    protocol = {'protocol_sha256': 'protocol', 'dataset': {'name': 'Cora', 'split': 'public split',
+                'preprocessing': 'normalize features'}, 'repetitions': {'count': 3, 'aggregation': 'mean'},
+                'metrics': [metric]}
+    plan = {'plan_sha256': 'plan', 'experiment_protocol': protocol}
+    digest = spec_digest(plan)
+    runs = [{'index': i, metric['name']: v, 'predictions_match': True, 'numpy_torch_crosscheck': True}
+            for i, v in enumerate((.76, .8, .84))]
+    return {'grounded_repository_plan': plan, 'spec_sha256': digest,
+            'reproducibility_analysis_config': analysis_config(),
+            'validation': {'paper_metrics_verified': True, 'protocol_pass': True, 'independent_metrics_pass': True,
+                'strict_plan_verification': {'status': 'verified', 'plan_sha256': 'plan', 'protocol_sha256': 'protocol'},
+                'training_summary': {'complete': True, 'runs_required': 3, 'runs_completed': 3},
+                'capture': {'kind': 'torch_classification_series', 'pass': True, 'training_device': 'cuda', 'spec_sha256': digest},
+                'independent_metrics': {'device': 'cpu', 'pass': True, 'aggregation': 'mean', 'spec_sha256': digest, 'runs': runs},
+                'comparisons': [{**metric, 'actual': 80 if unit == 'percent' else .8,
+                                 'direction': 'maximize' if accuracy else 'minimize'}]}}
+
+
+@pytest.mark.parametrize('unit,spread,worse', [('percent', 4, 2), ('fraction', 4, 2), ('scalar', .04, 1)])
+def test_strict_repetitions_compare_every_independent_run_in_paper_units(unit, spread, worse):
+    from src.assessment_report import assessment_lines
+
+    analysis = build_analysis(_strict_data(unit), COMPLETED)
+    row = analysis['metrics'][0]
+    series = row['repetitions']
+    assert row['scope'] == 'Cora · 测试集' and series['training_device'] == 'cuda'
+    assert series['sample_std'] == pytest.approx(spread)
+    assert series['range'] == pytest.approx([76, 84] if unit == 'percent' else [.76, .84])
+    assert series['below_reference_count'] == worse
+    assert row['score'] == 100 and analysis['generalization']['tested_settings'] == ['Cora']
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '3 次独立复算' in text and 'normalize features' in text and 'public split' in text
+    assert '重复次数 · 一致' in text and f'{worse} 次表现低于论文参考值' in text
+    assert ('样本标准差为 4 个百分点' in text) == (unit != 'scalar')
+
+
+@pytest.mark.parametrize('invalid', ['truncated', 'duplicate', 'mismatch', 'failed', 'other_plan', 'wrong_source',
+                                     'aggregate_mismatch', 'aggregate_failed'])
+def test_strict_repetitions_require_complete_matching_evidence(invalid):
+    from src.assessment_report import assessment_lines
+
+    data = _strict_data()
+    measured = data['validation']['independent_metrics']
+    runs = measured['runs']
+    if invalid == 'truncated':
+        runs.pop()
+    elif invalid == 'duplicate':
+        runs[1]['index'] = 0
+    elif invalid == 'mismatch':
+        runs[0]['accuracy'] = .99
+    elif invalid == 'failed':
+        runs[0]['predictions_match'] = False
+    elif invalid == 'other_plan':
+        data['grounded_repository_plan']['experiment_protocol']['dataset']['name'] = 'Other'
+    elif invalid == 'aggregate_mismatch':
+        measured['accuracy'] = .81
+    elif invalid == 'aggregate_failed':
+        measured['predictions_match'] = False
+    else:
+        measured['spec_sha256'] = 'unrelated'
+    analysis = build_analysis(data, COMPLETED)
+    row = analysis['metrics'][0]
+    assert 'repetitions' not in row and row['dataset'] is None
+    assert row['actual_value'] == 80 and row['difference'] == -2
+    assert row['comparability'] == 'reference_only' and row['score'] is None
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '未能相互核实' in text and '论文相对高估' not in text
+
+
+def test_modified_author_reference_cannot_establish_a_shortfall():
+    from src.assessment_report import assessment_lines
+
+    data = _data(status='reference_only')
+    data['validation']['source_modified'] = True
+    analysis = build_analysis(data, COMPLETED)
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '实测减论文 -5 个百分点' in text and '论文相对高估' not in text

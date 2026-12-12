@@ -68,11 +68,12 @@ class AuthorClassificationStudy:
         original = specification['steps'][0]
         if seed not in self.contract['seeds']:
             raise ValueError('种子不属于冻结调优协议')
-        original['argv'] += ['--seed', str(seed)]
-        if candidate:
-            if candidate['parameter'] != 'lr' or candidate['value'] not in self.contract['search_space']['lr']:
-                raise ValueError('学习率不属于冻结候选集合')
-            original['argv'] += ['--lr', str(candidate['value'])]
+        base_argv = self.contract.get('trial_base_argv', original['argv'])
+        original['argv'] = [*base_argv, '--seed', str(seed)]
+        if candidate and (candidate['parameter'] != 'lr' or candidate['value'] not in self.contract['search_space']['lr']):
+            raise ValueError('学习率不属于冻结候选集合')
+        if candidate or 'lr' in self.contract.get('command_overrides', {}):
+            original['argv'] += ['--lr', str(candidate['value'] if candidate else self.contract['original_lr'])]
         tag = spec_digest(specification)
         record = {'label': label, 'seed': seed, 'candidate': candidate, 'spec_sha256': tag,
                   'study_sha256': self.contract_hash, 'argv': original['argv'], 'status': 'running'}
