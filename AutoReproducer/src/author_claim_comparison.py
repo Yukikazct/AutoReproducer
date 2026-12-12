@@ -930,7 +930,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         reference['field_evidence'] = _context_check('reference', context_evidence, reference, pdf_refs, source_texts=source_texts)
         actual['field_evidence'] = _context_check('actual_context', context_evidence,
             {**actual, 'name': record['name']}, repo_refs, observed=record, source_texts=source_texts)
-        from src.reproducibility_analysis import setting_evidence
+        from src.reproducibility_analysis import setting_evidence, within_relative_tolerance
         for node, refs in ((reference, pdf_refs), (actual, repo_refs)):
             node['setting_evidence'] = setting_evidence(node.pop('setting_quotes', None), refs)
         direction = item.get('direction', 'unknown')
@@ -1041,10 +1041,10 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                                        else 'fraction' if percentages else p_unit,
                        relative_difference=relative)
             if row['status'] == 'comparable':
-                row['within_tolerance'] = abs(delta) <= abs(normalized_reference) * TOLERANCE
+                row['within_tolerance'] = within_relative_tolerance(relative, TOLERANCE)
                 if direction != 'unknown':
-                    row['meets_reference'] = (delta >= -abs(normalized_reference) * TOLERANCE if direction == 'higher'
-                                              else delta <= abs(normalized_reference) * TOLERANCE)
+                    row['meets_reference'] = row['within_tolerance'] or (
+                        delta > 0 if direction == 'higher' else delta < 0)
         comparisons.append(row)
     return comparisons, list(citations.values())
 

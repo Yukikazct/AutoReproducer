@@ -67,6 +67,12 @@ def analysis_config(weights=None):
     return {'version': 1, 'weights': dict(weights), 'tolerance': dict(DEFAULT_TOLERANCE)}
 
 
+def within_relative_tolerance(relative, tolerance):
+    """Count decimal boundary values such as 0.80 → 0.76 as exactly 5% apart."""
+    return relative is not None and (abs(relative) <= tolerance
+                                     or math.isclose(abs(relative), tolerance, rel_tol=1e-12))
+
+
 def _literal_factor(field, quote):
     matches = re.findall(_SIGNALS[field], quote, re.IGNORECASE)
     if not matches:
@@ -337,10 +343,7 @@ def _metric(row, record, data, tolerance, eligible):
     score = None
     if status == 'comparable' and shortfall is not None:
         if relative is not None:
-            # Decimal boundaries such as 0.80 -> 0.76 can round slightly past 5%.
-            within = abs(relative) <= tolerance['relative'] or math.isclose(
-                abs(relative), tolerance['relative'], rel_tol=1e-12)
-            score = 100 if within else 0
+            score = 100 if within_relative_tolerance(relative, tolerance['relative']) else 0
         elif _map(row.get('reference')).get('value') == 0:
             score = 100 if abs(delta) <= tolerance['zero_reference_absolute'] else 0
     actual = _map(row.get('actual'))
@@ -410,6 +413,46 @@ def _score(checks, weights):
             'dimensions': dimensions}
 
 
+def _training_matches_evaluation(contract, capture, measured, summary, runs):
+    """Check retained training details where available, including older compact receipts."""
+    count = len(runs)
+    if (contract.get('expected_runs', count) != count or capture.get('parameters_changed', True) is not True
+            or (count > 1 and capture.get('aggregation', 'mean') != 'mean')):
+        return False
+    training = capture.get('runs', [{} for _ in runs])
+    if not isinstance(training, list) or len(training) != count:
+        return False
+    sample_counts = []
+    for record, field in ((contract, 'expected_test_samples'), (summary, 'test_samples'),
+                          (capture, 'test_samples'), (measured, 'test_samples')):
+        if field not in record:
+            continue
+        samples = record[field]
+        if field == 'expected_test_samples' and isinstance(samples, dict):
+            continue  # A derived split has a source rule instead of a fixed count.
+        if type(samples) is int:
+            samples = [samples] * count
+        if not isinstance(samples, list) or len(samples) != count:
+            return False
+        sample_counts.append(samples)
+    for index, (trained, evaluated) in enumerate(zip(training, runs)):
+        if (not isinstance(trained, dict) or type(trained.get('index', index)) is not int
+                or trained.get('index', index) != index or trained.get('parameters_changed', True) is not True
+                or trained.get('native_loop_completed', trained.get('natural_return', True)) is not True):
+            return False
+        samples = [values[index] for values in sample_counts]
+        samples.extend(row['test_samples'] for row in (trained, evaluated) if 'test_samples' in row)
+        if any(type(n) is not int or n <= 0 or n != samples[0] for n in samples):
+            return False
+        selection = _map(trained.get('validation_selection'))
+        if 'accuracy' in selection and 'accuracy' in evaluated:
+            selected, actual = selection['accuracy'], evaluated['accuracy']
+            if (not _finite(selected) or not _finite(actual)
+                    or not math.isclose(selected, actual, rel_tol=1e-10, abs_tol=1e-8)):
+                return False
+    return True
+
+
 def _strict_measurements(data, validation):
     """Use only the training and evaluation receipts for this frozen selection."""
     from src.repository_reproduction import spec_digest
@@ -446,17 +489,22 @@ def _strict_measurements(data, validation):
     if any(row.get('predictions_match') is not True or row.get('numpy_torch_crosscheck') is not True
            for row in runs):
         return None
-    return protocol, capture, measured, runs
+    if not _training_matches_evaluation(_map(plan.get('capture')), capture, measured, summary, runs):
+        return None
+    return plan, capture, measured, runs
 
 
 def _series_details(series, source):
-    protocol, capture, measured, runs = series
+    plan, capture, measured, runs = series
+    protocol = plan['experiment_protocol']
     name, unit = source.get('name'), source.get('unit')
     if not isinstance(name, str) or source.get('direction') not in ('maximize', 'minimize'):
         return None
-    if not any(all(metric.get(k) == source.get(k) for k in ('name', 'reference', 'unit'))
-               for metric in _rows(protocol.get('metrics'))):
-        return None
+    for declarations in (protocol, plan) if 'metrics' in plan else (protocol,):
+        if not any(all(metric.get(k) == source.get(k) for k in ('name', 'reference', 'unit'))
+                   and metric.get('direction', source['direction']) == source['direction']
+                   for metric in _rows(declarations.get('metrics'))):
+            return None
     values = [run.get(name) for run in runs]
     if any(not _finite(v) or v < 0 or (name == 'accuracy' and v > 1) for v in values):
         return None
@@ -489,7 +537,13 @@ def _strict_rows(data, validation):
             and validation.get('independent_metrics_pass') is True):
         return []
     rows = []
-    series = _strict_measurements(data, validation)
+    checks = _map(validation.get('completion_checks'))
+    # Missing historical fields are distinct from a failed check. A numerical
+    # miss (paper_reference_met=False) still provides a measurable gap.
+    failed = any(checks.get(key, True) is not True for key in (
+        'required_processes_exited', 'full_training_and_test_capture', 'all_native_runs_evaluated',
+        'fresh_model_predictions_verified', 'author_metric_reconciled'))
+    series = None if failed else _strict_measurements(data, validation)
     for index, source in enumerate(_rows(validation.get('comparisons'))):
         paper, measured = source.get('reference'), source.get('actual')
         if not (_finite(paper) and _finite(measured)):
@@ -511,7 +565,7 @@ def _strict_rows(data, validation):
             if details['training_device'] in ('cpu', 'cuda'):
                 row['actual']['setting_evidence'] = {'device': {
                     'basis': 'observed', 'value': details['training_device'], 'source': 'validation.capture.training_device'}}
-        elif any(key in validation for key in ('strict_plan_verification', 'capture', 'independent_metrics')):
+        elif failed or any(key in validation for key in ('strict_plan_verification', 'capture', 'independent_metrics')):
             # Legacy summaries may have no detailed receipts. When receipts are
             # present, never fall back to scoring a summary they cannot support.
             row['status'] = 'reference_only'

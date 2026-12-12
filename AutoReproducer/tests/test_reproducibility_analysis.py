@@ -409,6 +409,78 @@ def test_strict_repetitions_require_complete_matching_evidence(invalid):
     assert '未能相互核实' in text and '论文相对高估' not in text
 
 
+def _strict_with_training_runs():
+    from src.repository_reproduction import spec_digest
+
+    data = _strict_data()
+    plan, validation = data['grounded_repository_plan'], data['validation']
+    plan['metrics'] = [{**plan['experiment_protocol']['metrics'][0], 'direction': 'maximize'}]
+    plan['capture'] = {'expected_runs': 3, 'expected_test_samples': [100, 100, 100]}
+    data['spec_sha256'] = spec_digest(plan)
+    capture, measured = validation['capture'], validation['independent_metrics']
+    for receipt in (capture, measured):
+        receipt.update(spec_sha256=data['spec_sha256'], test_samples=[100, 100, 100])
+    capture['runs'] = []
+    for run in measured['runs']:
+        run['test_samples'] = 100
+        capture['runs'].append({'index': run['index'], 'natural_return': False, 'native_loop_completed': True,
+                                'test_samples': 100, 'validation_selection': {'accuracy': run['accuracy']}})
+    validation['completion_checks'] = {'author_metric_reconciled': True, 'paper_reference_met': True}
+    return data
+
+
+@pytest.mark.parametrize('conflict', [
+    'short_capture', 'duplicate_capture', 'incomplete_loop', 'changed_split', 'changed_summary',
+    'selected_accuracy', 'failed_reconciliation', 'reversed_direction',
+])
+def test_conflicting_training_receipts_cannot_score_independent_runs(conflict):
+    data = _strict_with_training_runs()
+    validation = data['validation']
+    training = validation['capture']['runs']
+    assert build_analysis(data, COMPLETED)['metrics'][0]['score'] == 100
+    if conflict == 'short_capture':
+        training.pop()
+    elif conflict == 'duplicate_capture':
+        training[1]['index'] = 0
+    elif conflict == 'incomplete_loop':
+        training[1]['native_loop_completed'] = False
+    elif conflict == 'changed_split':
+        training[1]['test_samples'] = 99
+    elif conflict == 'changed_summary':
+        validation['training_summary']['test_samples'] = [100, 99, 100]
+    elif conflict == 'selected_accuracy':
+        training[1]['validation_selection']['accuracy'] = .81
+    elif conflict == 'failed_reconciliation':
+        validation['completion_checks']['author_metric_reconciled'] = False
+    else:
+        validation['comparisons'][0]['direction'] = 'minimize'
+    metric = build_analysis(data, COMPLETED)['metrics'][0]
+    assert metric['comparability'] == 'reference_only' and metric['score'] is None
+    assert 'repetitions' not in metric and metric['reference_shortfall'] is None
+
+
+def test_valid_training_and_failed_reference_still_score_the_gap():
+    data = _strict_with_training_runs()
+    validation = data['validation']
+    validation['completion_checks']['paper_reference_met'] = False
+    for trained, measured in zip(validation['capture']['runs'], validation['independent_metrics']['runs']):
+        trained['validation_selection']['accuracy'] = measured['accuracy'] = .6
+    validation['comparisons'][0]['actual'] = 60
+    metric = build_analysis(data, COMPLETED)['metrics'][0]
+    assert metric['score'] == 0 and metric['shortfall'] == 22
+
+
+def test_legacy_summary_only_loses_score_for_explicitly_failed_completion():
+    data = _strict_data()
+    validation = data['validation']
+    for key in ('strict_plan_verification', 'capture', 'independent_metrics'):
+        del validation[key]
+    assert build_analysis(data, COMPLETED)['metrics'][0]['score'] == 100
+    validation['completion_checks'] = {'all_native_runs_evaluated': False}
+    metric = build_analysis(data, COMPLETED)['metrics'][0]
+    assert metric['score'] is None and metric['comparability'] == 'reference_only'
+
+
 def test_modified_author_reference_cannot_establish_a_shortfall():
     from src.assessment_report import assessment_lines
 
