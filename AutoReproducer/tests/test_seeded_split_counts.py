@@ -11,9 +11,10 @@ import pytest
 from src.discovered_repository_plan import (PlanEvidenceError, _effective_author_parameters, _planning_diagnostics,
                                             _planning_view, build_evidence_packet, validate_plan)
 from src.discovered_repository_runtime import validate_capture, verify_capture, verify_series_receipts
-from src.split_counts import CHOICE_BODY, CHOICE_MASK_BODY, compile_command_split
+from src.split_counts import CHOICE_BODY, CHOICE_MASK_BODY, compile_command_split, split_declaration
 from test_discovered_repository_runtime import invoke, native_environment
 from test_discovered_repository_series import run_series, series_fixture
+from test_source_derived_split_counts import verify_strict_split_replay
 
 
 SAMPLER = ('import numpy as np\nimport torch\ndef index_to_mask(index, size):\n'
@@ -107,18 +108,34 @@ CAPTURE = {'expected_runs': 3, 'scope': {'path': 'train.py', 'function': 'one_ru
            'labels': 'data.y', 'test_indices': 'data.test_mask'}
 
 
-def compile_fixture(*args, script=SCRIPT, sampler=SAMPLER, mode='full', change=None):
+def compile_fixture(*args, script=SCRIPT, sampler=SAMPLER, mode='full', change=None, declaration=None):
     files = {name: {'text': text, 'sha256': hashlib.sha256(text.encode()).hexdigest()}
              for name, text in (('train.py', script), ('sampler.py', sampler), ('author_model.py', 'pass'))}
     packet = {'repository': {'files': files, 'revision': 'fixture'}, 'file_inventory': files, 'pdf': {'pages': []}}
     step = {'argv': ['python', '-u', 'train.py', *args]}
     capture = deepcopy(CAPTURE)
-    rule = {**deepcopy(RULE), 'mode': mode}
+    rule = {**deepcopy(RULE), 'mode': mode} if declaration is None else deepcopy(declaration)
     references = [{'source': 'repository', 'path': name, 'quote': item['text'], 'sha256': item['sha256']}
                   for name, item in files.items()]
     if change:
         change(rule, capture, references)
     return compile_command_split(rule, packet, step, None, capture, references)
+
+
+@pytest.mark.parametrize('mode', ['full', 'semi_rnd'])
+def test_replay_recovers_only_the_seeded_declaration(mode):
+    script = SCRIPT.replace('type=bool, default=True', "action='store_true'").replace(
+        'type=bool, default=False', "action='store_true'")
+    compiled = compile_fixture('--' + mode, script=script, mode=mode)
+    declaration = split_declaration(compiled)
+    assert declaration == {**RULE, 'mode': mode}
+    assert compile_fixture('--' + mode, script=script, declaration=declaration) == compiled
+    declaration['sampler_source']['function'] = 'other'
+    assert compiled['sampler_source']['function'] == 'sample'
+    with pytest.raises(ValueError, match='command'):
+        compile_fixture('--' + mode, script=script, declaration=compiled)
+    with pytest.raises(ValueError, match='schema'):
+        split_declaration({k: v for k, v in compiled.items() if k != 'seeds'})
 
 
 def test_actual_cli_default_override_and_boolean_action_choose_the_source_rates():
@@ -240,6 +257,12 @@ def test_planner_offers_complete_proven_recipe_and_repairs_for_selected_command(
     assert {view['evidence_excerpts'][key]['path'] for key in hint['required_evidence_ids']} == {'train.py', 'sampler.py'}
     messages = _planning_diagnostics({'unsupported': 'no sizes'}, packet, fixture['workspace'], ValueError('no sizes'))
     assert 'stratified_remainder' in messages[-1] and 'required_evidence_ids' in messages[-1]
+
+
+def test_strict_plan_replays_selected_seed_order_and_rejects_reordered_seeds(tmp_path):
+    fixture = series_fixture(tmp_path)
+    seeded_fixture(fixture)
+    verify_strict_split_replay(fixture, compile_fixture(), lambda rule: rule['seeds'].reverse())
 
 
 def test_training_and_fresh_replay_confirm_exact_sample_membership(tmp_path):

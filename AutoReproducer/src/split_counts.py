@@ -435,6 +435,26 @@ def seeded_split_hint(packet, excerpts=None, *, train=None, workspace=None):
                                       and ref['path'] in (entry, rule['sampler_source']['path'])]}
 
 
+_DECLARATION_FIELDS = ('kind', 'mode', 'rate_source', 'sampler_source')
+
+
+def split_declaration(rule):
+    """Recover the compiler input from a frozen rule, without trusting derived values.
+
+    Replay must recompile this declaration against the pinned command and compare
+    the result to the entire frozen rule. Keep proposal validation strict.
+    """
+    if (not isinstance(rule, dict) or rule.get('kind') != 'stratified_remainder'
+            or rule.get('mode') not in ('dense', 'sparse', 'full', 'semi_rnd')):
+        raise ValueError('Unsupported compiled stratified split rule')
+    fields = {*_DECLARATION_FIELDS, 'train_fraction', 'validation_fraction'}
+    if rule['mode'] in ('full', 'semi_rnd'):
+        fields.add('seeds')
+    if set(rule) != fields:
+        raise ValueError('Compiled split fields differ from the selected stratified split schema')
+    return {key: deepcopy(rule[key]) for key in _DECLARATION_FIELDS}
+
+
 def compile_command_split(rule, packet, train, workspace, capture, references):
     """Recompile all derived values from the validated command, never from plan literals."""
     from src.discovered_repository_plan import _effective_author_parameters
@@ -479,8 +499,8 @@ def _cites_function(reference, path, wanted):
 
 
 def compile_split_rule(rule, files, *, selected_mode, references):
-    fields = {'kind', 'mode', 'rate_source', 'sampler_source'}
-    if not isinstance(rule, dict) or set(rule) != fields or rule.get('kind') != 'stratified_remainder':
+    if (not isinstance(rule, dict) or set(rule) != set(_DECLARATION_FIELDS)
+            or rule.get('kind') != 'stratified_remainder'):
         raise ValueError('Derived test counts must use the source-bound stratified remainder schema')
     if rule['mode'] not in {'dense', 'sparse'} or selected_mode != rule['mode']:
         raise ValueError('Derived split mode must match the effective original author command')

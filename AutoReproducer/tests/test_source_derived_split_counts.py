@@ -4,9 +4,14 @@ import hashlib
 
 import pytest
 
-from src.split_counts import (MASK_BODY, RATE_BODY, SAMPLER_BODY, compile_split_rule, expected_from_census)
+from discovered_fixtures import PlannedLLM, fixture_protocol
+from src import discovered_repository_plan as planner
+from src.agents.experiment_protocol import validate_experiment_protocol
+from src.split_counts import (MASK_BODY, RATE_BODY, SAMPLER_BODY, compile_split_rule, expected_from_census,
+                              split_declaration)
 from src.discovered_repository_runtime import verify_capture
-from test_discovered_repository_series import run_series
+from src.strict_validation import assert_strict_plan
+from test_discovered_repository_series import run_series, series_fixture
 
 
 def sources():
@@ -26,10 +31,37 @@ RULE = {'kind': 'stratified_remainder', 'mode': 'dense',
         'sampler_source': {'path': 'sampling.py', 'function': 'sample'}}
 
 
-def compile_fixture(files=None, mode='dense'):
+def compile_fixture(files=None, mode='dense', rule=RULE):
     files = files or sources()
     refs = [{'source': 'repository', 'path': path, 'quote': item['text']} for path, item in files.items()]
-    return compile_split_rule(RULE, files, selected_mode=mode, references=refs)
+    return compile_split_rule(rule, files, selected_mode=mode, references=refs)
+
+
+@pytest.mark.parametrize('mode', ['dense', 'sparse'])
+def test_replay_recovers_only_the_unseeded_declaration(mode):
+    original = {**RULE, 'mode': mode}
+    compiled = compile_fixture(mode=mode, rule=original)
+    declaration = split_declaration(compiled)
+    assert declaration == original
+    assert compile_fixture(mode=mode, rule=declaration) == compiled
+    declaration['rate_source']['path'] = 'other.py'
+    assert compiled['rate_source']['path'] == 'rates.py'
+    with pytest.raises(ValueError, match='schema'):
+        compile_fixture(mode=mode, rule=compiled)
+    with pytest.raises(ValueError, match='schema'):
+        split_declaration({**compiled, 'seeds': [12, 18, 29]})
+
+
+@pytest.mark.parametrize('change', [
+    lambda rule: rule.pop('train_fraction'), lambda rule: rule.pop('validation_fraction'),
+    lambda rule: rule.update(mode='other'), lambda rule: rule.update(kind='other'),
+    lambda rule: rule.update(unknown_field=True),
+])
+def test_recovery_never_silently_drops_unexpected_or_missing_fields(change):
+    rule = compile_fixture()
+    change(rule)
+    with pytest.raises(ValueError, match='split'):
+        split_declaration(rule)
 
 
 def test_literal_counts_are_derived_from_full_labels_including_short_classes():
@@ -95,6 +127,41 @@ def use_recipe(fixture):
             citation['quote'] = source
     fixture['proposal']['capture']['expected_test_samples'] = deepcopy(RULE)
     fixture['proposal']['capture']['citations'] += ['rates', 'sampling']
+
+
+def verify_strict_split_replay(fixture, expected, tamper):
+    """Replay a reviewed plan and ensure new hashes cannot legitimize forged split values."""
+    root = fixture['workspace']
+    proposal = fixture['proposal']
+    packet = planner.build_evidence_packet(fixture['pdf'], root, fixture['snapshot'])
+    packet['author_execution_only'] = False
+    protocol = fixture_protocol(proposal, planner._planning_view(packet))
+    packet['experiment_protocol'] = validate_experiment_protocol(protocol, packet, root)
+    plan = planner.propose_plan(PlannedLLM(proposal), packet, root)
+    frozen = deepcopy(plan)
+    compiled = plan['capture']['expected_test_samples']
+    assert compiled == expected
+    assert split_declaration(compiled) == proposal['capture']['expected_test_samples']
+    assert assert_strict_plan(plan, packet, root)['status'] == 'verified'
+    assert plan == frozen
+
+    def digest_without(*excluded):
+        body = {key: value for key, value in plan.items() if key not in excluded}
+        return planner._digest(planner._canonical(body).encode('utf-8'))
+
+    review = plan['semantic_review']
+    assert review['reviewed_plan_sha256'] == digest_without('semantic_review', 'plan_sha256')
+    tamper(compiled)
+    review['reviewed_plan_sha256'] = digest_without('semantic_review', 'plan_sha256')
+    plan['plan_sha256'] = digest_without('plan_sha256')
+    with pytest.raises(planner.PlanEvidenceError, match='deterministic source validation|split|test-count'):
+        assert_strict_plan(plan, packet, root)
+
+
+def test_strict_plan_replays_source_derived_counts_and_rejects_forged_fractions(tmp_path):
+    fixture = series_fixture(tmp_path)
+    use_recipe(fixture)
+    verify_strict_split_replay(fixture, compile_fixture(), lambda rule: rule.update(train_fraction=.125))
 
 
 def test_native_series_and_fresh_evaluator_derive_counts_from_all_actual_labels(tmp_path):
