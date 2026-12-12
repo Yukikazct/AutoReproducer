@@ -42,6 +42,30 @@ def artifact_names(index):
     return [f"run_{index:03d}_{suffix}" for suffix in ("model.pt", "tensors.pt")]
 
 
+def snapshot_model(model):
+    """Copy the selected weights and cached forward values without copying autograd."""
+    # A module can retain intermediate outputs even during model.eval().
+    # PyTorch refuses deepcopy on those non-leaves. Pre-fill only their
+    # entries in the memo so repeated references stay shared in the copy.
+    memo, visited = {}, set()
+
+    def visit(value):
+        if id(value) in visited:
+            return
+        visited.add(id(value))
+        if type(value) is torch.Tensor and not value.is_leaf:
+            memo[id(value)] = value.detach().clone()
+        elif type(value) in (tuple, list, dict):
+            for item in value.values() if type(value) is dict else value:
+                visit(item)
+
+    for module in model.modules():
+        for name, value in vars(module).items():
+            if name not in {'_parameters', '_modules'}:
+                visit(value)
+    return deepcopy(model, memo)
+
+
 def model_source(model, script, config):
     implementation = getattr(getattr(type(model), "forward", None), "__code__", None)
     built_in = type(model).__module__.startswith("torch.nn.")
@@ -98,7 +122,7 @@ def capture_return(namespace, index, observers, script, config, retained=None):
     expected, census = _support.expected_test_count(contract, index, labels)
     # Snapshot the model: observing a natural return must not change the
     # author's module mode, device or subsequent native program behavior.
-    model = deepcopy(model).eval()
+    model = snapshot_model(model).eval()
     with torch.no_grad():
         original = model(*inputs)
         selected, selected_labels = select(original, labels, indices, expected, contract.get('output_alignment', 'full_dataset'))
@@ -239,7 +263,7 @@ def capture(config):
         value /= 100 if contract['scope']['selection']['result_unit'] == 'percent' else 1
         if not 0 <= value <= 1:
             raise ValueError('Author selected accuracy has inconsistent units')
-        loop_state['retained'] = {'model': deepcopy(model), 'parameter_ids': ids,
+        loop_state['retained'] = {'model': snapshot_model(model), 'parameter_ids': ids,
             'parameters_changed': changed, 'optimizer_steps': sum(item['steps'] for item in relevant),
             'accuracy': value,
             'inputs': deepcopy(tuple(resolve_author_value(namespace, key) for key in contract['forward_args'])),
