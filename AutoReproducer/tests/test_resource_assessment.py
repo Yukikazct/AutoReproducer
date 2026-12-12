@@ -171,6 +171,35 @@ def test_overwritten_author_options_cannot_supply_time_estimates(declaration, ar
     assert result['recommendation']['status'] == 'unknown'
 
 
+@pytest.mark.parametrize(('statement', 'expected'), [
+    ('args, rest = p.parse_known_args()', {'steps': 8, 'batch_size': 4}),
+    ('args, rest = p.parse_known_args()\nargs.steps = 1000', {'batch_size': 4}),
+    ('args = p.parse_known_args()[0]\nargs.steps = 1000', {'batch_size': 4}),
+    ('args = p.parse_args([])', {}),
+    ('args = p.parse_args(args=alternate)', {}),
+    ('args, rest = p.parse_known_args(["--steps", "900"])', {}),
+    ('args = p.parse_args()\nsetattr(args, "steps", 1000)', {'batch_size': 4}),
+    ('args = p.parse_args()\nsetattr(args, name, 1000)', {}),
+    ('args = p.parse_args()\nvars(args)["steps"] = 1000', {'batch_size': 4}),
+    ('args = p.parse_args()\nargs.__dict__.update(config)', {}),
+    ('args = p.parse_args()\noptions = args\noptions.steps = 1000', {'batch_size': 4}),
+    ('args = p.parse_args()\nsetattr(unrelated, "steps", 10)', {'steps': 8, 'batch_size': 4}),
+])
+def test_probe_ignores_replaced_argv_and_namespace_mutations(statement, expected):
+    source = "p.add_argument('-s', '--steps', type=int, default=80)\np.add_argument('--batch-size', default=4)\n" + statement
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', '-s8'],
+                       'entrypoint': {'source_path': 'train.py'}}],
+            'capture': {'kind': 'author_process', 'device': 'cpu'}}
+    packet = {'repository': {'files': {'train.py': {'text': source}}}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet=packet, capacity=CPU)
+    assert {key: item['value'] for key, item in result['workload'].items()} == expected
+    apply_probe(result, {'status': 'completed', 'elapsed_s': 6, 'measurement': {
+        'update_seconds': [2, 1, 1], 'peak_ram_bytes': 80 * MiB}})
+    if 'steps' not in expected:
+        assert result['estimate']['per_run_seconds'] is None
+        assert result['recommendation']['status'] == 'unknown'
+
+
 def test_replacing_a_probe_discards_only_projections_bound_to_its_receipt():
     plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', '--max-steps=20']}],
             'capture': {'device': 'cpu'}}

@@ -162,14 +162,74 @@ def _argument_workload(nodes, step, path, source):
 
 def _discard_reassigned_options(facts, nodes, destinations):
     """A parser default or explicit option can be replaced before the author's training loop."""
-    namespaces = set()
+    namespaces, aliases, writes = set(), {}, set()
+    parsers = {'parse_args', 'parse_known_args', 'parse_intermixed_args', 'parse_known_intermixed_args'}
     for node in nodes:
-        if (isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Call)
-                and isinstance(node.value.func, ast.Attribute) and node.value.func.attr == 'parse_args'):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            namespaces.update(target.id for target in targets if isinstance(target, ast.Name))
-    writes = {node.attr for node in nodes if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-              and node.value.id in namespaces and isinstance(node.ctx, (ast.Store, ast.Del))}
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in parsers and (node.args or node.keywords)):
+            # Parsing a replacement vector or a prepopulated namespace breaks
+            # the link to the frozen command. Do not substitute option defaults.
+            values = [*node.args, *(kw.value for kw in node.keywords)]
+            if not all(isinstance(value, ast.Constant) and value.value is None for value in values):
+                facts.clear()
+                return set()
+        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            continue
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        value = node.value
+        if isinstance(value, ast.Name):
+            aliases.setdefault(value.id, set()).update(t.id for t in targets if isinstance(t, ast.Name))
+        first = (isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Constant)
+                 and value.slice.value == 0)
+        if first:
+            value = value.value
+        if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
+                and value.func.attr in parsers):
+            continue
+        for target in targets:
+            if value.func.attr.startswith('parse_known_') and not first:
+                if not isinstance(target, (ast.Tuple, ast.List)) or not target.elts:
+                    facts.clear()
+                    return set()
+                target = target.elts[0]
+            if isinstance(target, ast.Name):
+                namespaces.add(target.id)
+    pending = list(namespaces)
+    while pending:
+        extra = aliases.get(pending.pop(), set()) - namespaces
+        namespaces.update(extra)
+        pending.extend(extra)
+
+    def namespace(value):
+        return isinstance(value, ast.Name) and value.id in namespaces
+
+    def attributes(value):
+        return (isinstance(value, ast.Attribute) and value.attr == '__dict__' and namespace(value.value)
+                or isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+                and value.func.id == 'vars' and len(value.args) == 1 and namespace(value.args[0]))
+
+    for node in nodes:
+        if isinstance(node, ast.Attribute) and namespace(node.value) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            if node.attr == '__dict__':
+                facts.clear()
+                return set()
+            writes.add(node.attr)
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+              and node.func.id in ('setattr', 'delattr') and len(node.args) >= 2 and namespace(node.args[0])):
+            field = node.args[1]
+            if not isinstance(field, ast.Constant) or not isinstance(field.value, str) or field.value == '__dict__':
+                facts.clear()
+                return set()
+            writes.add(field.value)
+        elif isinstance(node, ast.Subscript) and attributes(node.value) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            if not isinstance(node.slice, ast.Constant) or not isinstance(node.slice.value, str):
+                facts.clear()
+                return set()
+            writes.add(node.slice.value)
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+              and attributes(node.func.value) and node.func.attr in ('update', 'clear', 'pop', 'popitem', 'setdefault')):
+            facts.clear()
+            return set()
     for name in writes:
         for key in destinations.get(name, ()):
             facts.pop(key, None)
