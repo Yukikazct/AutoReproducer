@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-12",
   "policy": "Paper identity spans aliases and PDF versions. Trial outcomes never imply independent numerical verification.",
   "papers": [
     {
@@ -2608,6 +2608,24 @@
         }
       ],
       "retirement_reason": "The first strict browser attempt exposed an argv citation mismatch. The recorded trial is now used to investigate protocol grounding and table pairing."
+    },
+    {
+      "id": "qw-loss",
+      "title": "A Quasi-Wasserstein Loss for Learning Graph Neural Networks",
+      "aliases": ["QW Loss"],
+      "source_ids": ["arxiv:2310.11762", "doi:10.1145/3589334.3645586"],
+      "pdf_sha256": ["e436f9760f82b9fc23ea24d77ba43153ce7a0823e4e65090519047d02d9e320d"],
+      "repository_url": "https://github.com/SDS-Lab/QW_Loss",
+      "repository_revision": "fc14f4dd34475c6b1423b4bbed47666791e0b330",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "preflight_verified",
+          "experiment": "Table 2, traditional GAT (2) on Chameleon, 64.31% mean accuracy. The README gives the Original command. The author entrypoint defaults to ten runs.",
+          "evidence": "https://github.com/SDS-Lab/QW_Loss/blob/fc14f4dd34475c6b1423b4bbed47666791e0b330/README.md"
+        }
+      ]
     }
   ]
 }
