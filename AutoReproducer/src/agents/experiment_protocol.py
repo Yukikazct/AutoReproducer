@@ -258,6 +258,14 @@ class ExperimentProtocolAgent(BaseAgent):
         self.attempts = []
 
     def run(self, packet, workspace):
+        try:
+            return self._select_protocol(packet, workspace)
+        finally:
+            clear = getattr(self.llm, 'clear_protocol_correction', None)
+            if callable(clear):
+                clear()
+
+    def _select_protocol(self, packet, workspace):
         self.attempts = []
         if self.llm is None or getattr(self.llm, 'mock_mode', False):
             raise PlanEvidenceError('Experiment protocol selection requires a real model')
@@ -386,6 +394,12 @@ class ExperimentProtocolAgent(BaseAgent):
                 'When a kind is exhausted, do not request that kind again; return a complete protocol '
                 'or an evidence-linked insufficient/conflict judgment from the already-read sources.\n'
                 + 'Protocol evidence:\n' + _canonical(_planning_view(packet)))
+            if self.attempts and self.attempts[-1]['status'] in ('sources_read', 'validation_failed'):
+                # A structurally valid answer may still need corrections to its
+                # evidence. Avoid spending the last attempt on the same cutoff.
+                resume = getattr(self.llm, 'continue_protocol_correction', None)
+                if callable(resume) and resume() is True:
+                    self.attempts[-1]['correction_transport'] = 'preserve_protocol_cutoff_retry'
             response = self.llm.chat(prompt, system_prompt=self.system_prompt, temperature=0,
                                      task='experiment_protocol')
             record = {'attempt': len(self.attempts) + 1, 'prompt_chars': len(prompt),

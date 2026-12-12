@@ -56,7 +56,7 @@ def test_protocol_records_each_transport_without_reusing_usage_or_saving_credent
     assert two['status'] == 'validation_failed' and two['response_excerpt'] == '{}'
     assert two['transport'] == {'output_token_limit': 48, 'thinking_disabled': True,
                                 'finish_reason': 'stop', 'visible_content_chars': 2}
-    assert three['transport'] == {'output_token_limit': 48, 'thinking_disabled': False, 'http_status': 402}
+    assert three['transport'] == {'output_token_limit': 48, 'thinking_disabled': True, 'http_status': 402}
     assert three['status'] == 'parse_failed' and 'HTTP 402' in evidence['response_excerpt']
     assert [a['prompt_chars'] for a in evidence['attempts']] == [len(c['messages'][1]['content']) for c in calls]
     assert all(a['system_chars'] == len(agent.system_prompt) for a in evidence['attempts'])
@@ -101,6 +101,38 @@ def test_protocol_json_correction_uses_its_own_measured_cutoff(
     assert client.total_completion_tokens == 8192 + 1200
 
 
+@pytest.mark.parametrize('partial', [True, False])
+def test_protocol_evidence_correction_keeps_measured_transport_only_until_task_returns(tmp_path, monkeypatch, partial):
+    from src.llm.llm_client import LLMClient
+    fixture, packet, raw, expected = protocol_fixture(tmp_path)
+    client = LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash', api_key='test-key')
+    calls = []
+
+    def provider(req, timeout):
+        body = json.loads(req.data)
+        calls.append(body)
+        if len(calls) == 1:
+            content = '{"method":"' if partial else ''
+            choice = {'finish_reason': 'length', 'message': {'content': content, 'reasoning_content': 'hidden'}}
+            usage = {'completion_tokens': 8192, 'completion_tokens_details': {'reasoning_tokens': 7800 if partial else 8192}}
+        else:
+            proposal = deepcopy(raw)
+            if len(calls) == 2:
+                proposal['training']['citations'] = ['not_a_source']
+            choice = {'finish_reason': 'stop', 'message': {'content': json.dumps(proposal)}}
+            usage = {'completion_tokens': 900}
+        return io.BytesIO(json.dumps({'choices': [choice], 'usage': usage}).encode())
+
+    monkeypatch.setattr('urllib.request.urlopen', provider)
+    agent = ExperimentProtocolAgent(client)
+    assert agent.run(packet, fixture['workspace']) == expected
+    assert [item['status'] for item in agent.attempts] == ['parse_failed', 'validation_failed', 'accepted']
+    assert agent.attempts[1]['correction_transport'] == 'preserve_protocol_cutoff_retry'
+    assert not client.continue_protocol_correction()
+    client.chat('unrelated', task='experiment_protocol')
+    assert [call.get('thinking') for call in calls] == [None, {'type': 'disabled'}, {'type': 'disabled'}, None]
+
+
 def test_last_protocol_schema_failure_does_not_change_next_independent_request(tmp_path, monkeypatch):
     from src.llm.llm_client import LLMClient
     fixture, packet, _, _ = protocol_fixture(tmp_path)
@@ -111,7 +143,7 @@ def test_last_protocol_schema_failure_does_not_change_next_independent_request(t
         calls.append(json.loads(req.data))
         last_failure = len(calls) == 3
         choice = {'finish_reason': 'length' if last_failure else 'stop',
-                  'message': {'content': '{"method":"' if last_failure else '{}'}}
+                  'message': {'content': '' if last_failure else '{}', 'reasoning_content': 'private'}}
         return io.BytesIO(json.dumps({'choices': [choice], 'usage': {
             'completion_tokens': 8192, 'completion_tokens_details': {'reasoning_tokens': 7613}}}).encode())
 

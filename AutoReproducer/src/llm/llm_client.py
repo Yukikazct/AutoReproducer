@@ -190,6 +190,20 @@ class LLMClient:
         """Whether this thread confirmed a recoverable provider cutoff for this task."""
         return getattr(self._planner_retry, "identity", None) == (self.base_url, self.model, task)
 
+    def continue_protocol_correction(self) -> bool:
+        """Keep a proven cutoff workaround within this protocol's existing correction budget."""
+        identity = (self.base_url, self.model, 'experiment_protocol')
+        if (getattr(self._planner_retry, 'completed_correction', None) != identity
+                or self.last_protocol_transport.get('finish_reason') != 'stop'):
+            return False
+        self._planner_retry.identity = identity
+        return True
+
+    def clear_protocol_correction(self):
+        for field in ('identity', 'completed_correction'):
+            if getattr(self._planner_retry, field, None) == (self.base_url, self.model, 'experiment_protocol'):
+                setattr(self._planner_retry, field, None)
+
     @property
     def last_comparison_transport(self):
         """Measured provider metadata for this thread's latest comparison request."""
@@ -231,6 +245,7 @@ class LLMClient:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
         transport = {}
         self._planner_retry.protocol_transport = transport if task == "experiment_protocol" else {}
+        self._planner_retry.completed_correction = None
         self._planner_retry.paper_batch_transport = transport if task == "paper_reader_batch" else {}
         self._planner_retry.comparison_transport = {}
         self._planner_retry.partial_json = None
@@ -263,6 +278,8 @@ class LLMClient:
         retry_identity = (self.base_url, self.model, task)
         if self.has_reasoning_cutoff_retry(task):
             payload["thinking"] = {"type": "disabled"}
+            if task == 'experiment_protocol':
+                self._planner_retry.completed_correction = retry_identity
         if task in {"experiment_protocol", "paper_reader_batch"}:
             transport.update(output_token_limit=payload["max_tokens"],
                              thinking_disabled=payload.get("thinking") == {"type": "disabled"})
