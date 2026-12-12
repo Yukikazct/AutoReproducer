@@ -2699,6 +2699,13 @@
           "frozen_commit": "ea6fe5ba986981318cf35bf7a09d0b8a0919a000",
           "experiment": "In the third browser regression, a separate process reloaded ten models and evaluated 1,000 Cora test nodes per model. Mean accuracy was 85.61%. The final summary incorrectly declared the author's fraction 0.856 as a percentage. Strict acceptance failed before paper comparison.",
           "evidence": "docs/evidence/igb_validutil_cora_browser_round3_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_browser_reproduced_post_run_protocol_conflict",
+          "frozen_commit": "66af6095348348712c47e130e570da69ce617de9",
+          "experiment": "The fourth browser regression reported reproduced after ten independent model reloads and 85.61% accuracy on 1,000 Cora test nodes per model. A subsequent review found that the protocol incorrectly claimed restoration of true validation labels. Seven of the 500 validation labels differed from the public labels in every run. This trial remains regression evidence.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round4_20261212.json"
         }
       ]
     },

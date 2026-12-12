@@ -23,6 +23,7 @@
   },
   "source_repair": false,
   "state": "ERROR",
+  "post_run_review": "The protocol also claimed that evaluation restored the true validation labels. In every captured run, all 500 validation entries matched the pseudo-labels and seven differed from the public labels. Line 77 of validutil/train_eval.py writes to the graph object and leaves data.y unchanged.",
   "accepted_protocol": {
     "attempt": 3,
     "page": 3,
