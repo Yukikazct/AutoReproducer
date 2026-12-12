@@ -2685,6 +2685,20 @@
           "frozen_commit": "4b987e73dbf75dfb3473ba0219aca35907577a02",
           "experiment": "The first browser regression encountered a mirrored Markdown copy of Table 2 and truncated protocol responses. The original ten-run GCN + ValidUtil command finished 2,000 optimizer updates on Cora. The browser could not verify the paper comparison. No model was independently reloaded.",
           "evidence": "docs/evidence/igb_validutil_cora_browser_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_plan_rejected_author_completed_comparison_unavailable",
+          "frozen_commit": "49f18be1d2c24282302168474dcc614b3302c784",
+          "experiment": "The second browser regression accepted the Table 2 protocol but rejected the loader declaration. The original GCN + ValidUtil command completed 2,000 updates. The comparison could not verify the Cora cell. No model was independently reloaded.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round2_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_summary_unit_failed_after_independent_evaluation",
+          "frozen_commit": "ea6fe5ba986981318cf35bf7a09d0b8a0919a000",
+          "experiment": "In the third browser regression, a separate process reloaded ten models and evaluated 1,000 Cora test nodes per model. Mean accuracy was 85.61%. The final summary incorrectly declared the author's fraction 0.856 as a percentage. Strict acceptance failed before paper comparison.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round3_20261212.json"
         }
       ]
     }
