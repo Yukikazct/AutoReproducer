@@ -72,10 +72,46 @@ def _table_cell(metric, method, dataset, page, caption, refs):
             **{key: cell[key] for key in ('condition', 'dataset_definition') if key in cell}}
 
 
-def _selected_caption(number, pdf):
+def _matching_view(matches):
+    """Use a generated Markdown view only when the original contains every same row."""
+    from src.pdf_markdown import TABLE_VIEW_SEPARATOR
+    if len(matches) != 2 or matches[0][0] is not matches[1][0]:
+        return None
+    page, original = matches[0]
+    view = matches[1][1]
+    text = page['text']
+    if text.count(TABLE_VIEW_SEPARATOR) != 1 or original[0] != view[0]:
+        return None
+    split = text.index(TABLE_VIEW_SEPARATOR)
+    if not original.start() < split < view.start():
+        return None
+    boundary = _BOUNDARY.search(text, view.end())
+    block = text[view.start():boundary.start() if boundary else len(text)].strip()
+    caption, _, grid = block.partition('\n\n')
+    rows = grid.strip().splitlines()
+    if len(rows) < 3 or not all(row.startswith('|') and row.endswith('|') for row in rows):
+        return None
+    cells = [[item.strip() for item in row[1:-1].split('|')] for row in rows]
+    if (len(cells[0]) < 2 or any(len(row) != len(cells[0]) for row in cells)
+            or not all(re.fullmatch(r':?-{3,}:?', item) for item in cells[1])
+            or any(not item for row in cells[2:] for item in row)):
+        return None
+    # No cell, row or column is selected by the proposed score. Reject
+    # shifted labels or conflicting views even when the target cell agrees.
+    rendered = [*caption.splitlines(), ' '.join(cells[0]), *(' '.join(row) for row in cells[2:])]
+    physical = text[original.start():split].splitlines()
+    if len(physical) < len(rendered) or any(left.split() != right.split() for left, right in zip(physical, rendered)):
+        return None
+    return page, original, view
+
+
+def _selected_caption(number, pdf, *, row_start=None):
     pages = (pdf or {}).get('pages', [])
     matches = [(page, match) for page in pages for match in _CAPTION.finditer(page['text'])
                if match[1].casefold() == number]
+    if len(matches) == 2 and (same := _matching_view(matches)):
+        page, original, view = same
+        matches = [(page, view if row_start is None or row_start > view.end() else original)]
     if len(matches) != 1:
         raise ValueError('Requested paper table needs one uniquely numbered original PDF caption: Table ' + number)
     page, caption = matches[0]
@@ -86,8 +122,8 @@ def _selected_caption(number, pdf):
 
 def check_comparison_table(number, pdf, reference, refs):
     """The comparison's independently located original cell must belong to this caption."""
-    page, caption = _selected_caption(number, pdf)
     cell = reference.get('column_evidence') or {}
+    page, caption = _selected_caption(number, pdf, row_start=(cell.get('row_span') or [None])[0])
     if cell.get('status') != 'verified' or cell.get('page_sha256') != page['sha256'] or cell.get('page') != page['page']:
         raise ValueError('Comparison lacks a verified original cell on the requested table page')
     boundary = _BOUNDARY.search(page['text'], caption.end())
