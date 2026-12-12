@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-12",
+  "product_version": "0.1.0.0",
+  "source_commit_at_build": "7a89d49ed053ecc6d5ccfeb03861d7d8d0cf6dd8",
+  "installer": {
+    "filename": "AutoReproducerSetup.exe",
+    "bytes": 207058602,
+    "sha256": "08670c5333e32de175a715eeb06a6940348294a25a8a7d2c72f9155d565ee0de"
+  },
+  "host": {
+    "os": "Windows 10 Home China x64",
+    "windows_build": "10.0.22631",
+    "system_only_path": true,
+    "temporary_user_directories": true,
+    "clean_guest": false,
+    "default_browser_observed": false,
+    "registered_install": false
+  },
+  "smoke": {
+    "registered_install": false,
+    "checks": [
+      "installed_from_exe",
+      "bundled_git_pip_and_child_venv",
+      "streamlit_application_rendered",
+      "occupied_port_and_repeated_launch",
+      "owned_service_stopped",
+      "upgrade_preserved_user_data_and_restarted",
+      "uninstalled_kept_reports",
+      "uninstalled_and_purged_owned_data"
+    ],
+    "app_executed": true
+  },
+  "cpu_experiment": {
+    "profile": "neural_ode_spiral",
+    "validation": "author_code_completed",
+    "author_last_iteration": 2000,
+    "author_final_total_loss": 0.47005,
+    "execution_elapsed_s": 186.15599999999995,
+    "history_sessions": 2,
+    "environment_cleanup_status": "released",
+    "freed_bytes": 1475310646,
+    "exported_files": [
+      "report.md",
+      "report.zip",
+      "report_details.md",
+      "result.json"
+    ],
+    "missing_offline_source": "rejected",
+    "offline_prepare": "completed",
+    "source_commit": "657943acefa826ef04c025ebeb1ff5e9d60dc268"
+  },
+  "resource_failures": {
+    "gpu_visibility": "masked",
+    "gpu_status": "unavailable",
+    "gpu_reason": "当前进程未获分配可见的 NVIDIA GPU。",
+    "disk_reserve_gib": 327,
+    "disk_status": "rejected_before_training",
+    "disk_reason": "依赖缓存所在磁盘空间不足；请清理闲置缓存或设置 AUTOREPRO_DEPS_ROOT 到空间充足的磁盘"
+  }
+}
