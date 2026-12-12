@@ -8,6 +8,25 @@ from src.method_adapters import digest, read_json, write_json
 from test_discovered_repository_service import cpu_dependency_cache, setup_service, use_preinstalled_cache
 
 
+@pytest.mark.parametrize(('estimate', 'expected'), [
+    ({'steps_per_run': 4, 'repeat_count': 3}, 4),
+    ({'max_steps_per_run': 6}, 6),
+    ({'steps_per_run': 40}, 8),
+    ({}, 8),
+])
+def test_probe_requests_at_most_one_known_run_when_it_has_enough_updates(tmp_path, monkeypatch, estimate, expected):
+    from src.repository_resource_probe import repository_probe
+
+    def simulate(*args):
+        args[-1].update(status='unobserved')
+
+    monkeypatch.setattr('src.repository_resource_probe._measure_prefix', simulate)
+    assessment = {'spec_sha256': 'frozen', 'options': {'budget_seconds': 30}, 'estimate': estimate}
+    record = repository_probe(None, tmp_path, tmp_path / 'probe', {'steps': [{'id': 'train'}]},
+                              {}, {}, {}, assessment, None)
+    assert record['steps_requested'] == expected
+
+
 @pytest.mark.parametrize('mode', ['assess', 'run'])
 def test_pdf_probe_runs_isolated_optimizer_prefix(tmp_path, monkeypatch, cpu_dependency_cache, mode):
     fixture, service, request, llm = setup_service(tmp_path, monkeypatch)
@@ -171,11 +190,14 @@ def test_probe_failures_reach_receipts_and_report(tmp_path, monkeypatch, outcome
         assert phases[-1] == 'skipped' and reason in data['validation']['reason']
 
 
-def test_unavailable_cuda_probe_finishes_static_assessment_without_preparing_dependencies(tmp_path, monkeypatch):
+@pytest.mark.parametrize('capacity', [
+    {'gpu_status': 'none', 'gpus': [], 'logical_cpus': 4},
+    {'gpu_status': 'visible', 'gpus': [{'name': 'Busy', 'free_bytes': 0, 'total_bytes': 4096 * 1024**2}]},
+])
+def test_unavailable_cuda_probe_finishes_static_assessment_without_preparing_dependencies(tmp_path, monkeypatch, capacity):
     _, service, request, llm = setup_service(tmp_path, monkeypatch)
     llm.proposal['capture']['device'] = 'cuda'
-    monkeypatch.setattr('src.resource_assessment.probe_host_capacity',
-                        lambda: {'gpu_status': 'none', 'gpus': [], 'logical_cpus': 4})
+    monkeypatch.setattr('src.resource_assessment.probe_host_capacity', lambda: capacity)
 
     def forbidden(*args, **kwargs):
         pytest.fail('Cannot launch an unavailable CUDA probe')

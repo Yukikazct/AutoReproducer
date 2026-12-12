@@ -107,11 +107,16 @@ def _parser_options(nodes):
                     defaults.pop(known.get(kw.arg), None)
                     for key in destinations.get(kw.arg, ()):
                         defaults.pop(key, None)
-    return flags, defaults, spellings, allow_abbrev
+    # A frozen command may supply a well-known flag whose declaration lives in an import.
+    declared = {key for keys in destinations.values() for key in keys}
+    for name, key in known.items():
+        if key not in declared:
+            destinations.setdefault(name, {key})
+    return flags, defaults, spellings, allow_abbrev, destinations
 
 
 def _argument_workload(nodes, step, path, source):
-    flags, defaults, spellings, allow_abbrev = _parser_options(nodes)
+    flags, defaults, spellings, allow_abbrev, destinations = _parser_options(nodes)
     specified = {}
     argv = step.get('argv', [])
     for i, token in enumerate(argv):
@@ -152,22 +157,26 @@ def _argument_workload(nodes, step, path, source):
             if _positive(value):
                 result[key] = _fact(value, {'kind': 'declared_default', 'path': path, 'line': line,
                                             'sha256': source.get('sha256')})
-    return result
+    return result, destinations
 
 
-def _check_reassigned_repetitions(facts, nodes, packet, step, workspace):
+def _discard_reassigned_options(facts, nodes, destinations):
     """A parser default or explicit option can be replaced before the author's training loop."""
     namespaces = set()
     for node in nodes:
-        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+        if (isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Call)
                 and isinstance(node.value.func, ast.Attribute) and node.value.func.attr == 'parse_args'):
-            namespaces.update(target.id for target in node.targets if isinstance(target, ast.Name))
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            namespaces.update(target.id for target in targets if isinstance(target, ast.Name))
     writes = {node.attr for node in nodes if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-              and node.value.id in namespaces and isinstance(node.ctx, (ast.Store, ast.Del))
-              and node.attr in _OPTIONS['repetitions']}
-    if not writes:
-        return
-    facts.pop('repetitions', None)
+              and node.value.id in namespaces and isinstance(node.ctx, (ast.Store, ast.Del))}
+    for name in writes:
+        for key in destinations.get(name, ()):
+            facts.pop(key, None)
+    return {name for name in writes if 'repetitions' in destinations.get(name, ())}
+
+
+def _restore_frozen_repetitions(facts, writes, packet, step, workspace):
     if len(writes) != 1 or workspace is None:
         return
     from src.discovered_repository_plan import _effective_author_parameters
@@ -194,7 +203,8 @@ def _plan_workload(plan, packet, workspace):
         nodes = list(ast.walk(ast.parse(source.get('text', ''))))
     except (SyntaxError, ValueError):
         nodes = []
-    result = _argument_workload(nodes, step, path, source)
+    result, destinations = _argument_workload(nodes, step, path, source)
+    repetition_writes = _discard_reassigned_options(result, nodes, destinations)
     capture = plan.get('capture') or {}
     revision = (plan.get('repository') or {}).get('revision')
     same_revision = not revision or revision == (packet.get('repository') or {}).get('revision')
@@ -222,7 +232,8 @@ def _plan_workload(plan, packet, workspace):
             result['repetitions'] = _fact(repetitions, {'kind': 'frozen_capture',
                 'field': 'expected_runs' if 'expected_runs' in capture else 'kind'})
     else:
-        _check_reassigned_repetitions(result, nodes, packet, step, workspace)
+        if same_revision:
+            _restore_frozen_repetitions(result, repetition_writes, packet, step, workspace)
         if same_revision and capture.get('kind') == 'author_process' and len(plan['steps']) == 1:
             from src.author_epoch_workload import author_epoch_workload
             bound = author_epoch_workload(step, packet, workspace)
@@ -346,6 +357,8 @@ def _recommend(result):
     result['recommendation']['available_vram_bytes'] = available
     if result['device'] == 'cuda' and not host.get('gpus') and host.get('gpu_status') == 'none':
         status, reason = 'unavailable', '当前进程未获分配可见的 NVIDIA GPU。'
+    elif result['device'] == 'cuda' and available == 0:
+        status, reason = 'unavailable', '当前 CUDA 设备没有可用显存。'
     elif (available is not None and result['device'] == 'cuda' and _positive(measured_vram)
           and measured_vram > available):
         status, reason = 'insufficient_memory', '短探针实测的 PyTorch 保留显存峰值超过本机可用显存或指定上限。'
@@ -418,7 +431,12 @@ def apply_probe(result, observation):
     # Adaptive integration can use more function evaluations later in training.
     # Its early-step sample needs more headroom than fixed-shape tensor updates.
     upper = max(tail, mean) * (2.25 if result.get('profile_id') == 'neural_ode_spiral' else 1.5)
-    if estimate['steps_per_epoch']:
+    # A short natural return or a prefix spanning runs cannot calibrate a single fixed run.
+    requested = observation.get('steps_requested')
+    inconsistent = count and (len(update) > count or _positive(requested) and len(update) < min(count, requested))
+    if inconsistent:
+        result['probe']['reason'] = '实测更新数与单次训练的预期步数不符，保留前缀测量，暂不推算完整耗时。'
+    elif estimate['steps_per_epoch']:
         estimate['per_epoch_seconds'] = [round(rate * estimate['steps_per_epoch'], 3)
                                          for rate in (middle * .75, upper)]
     ram = measurement.get('peak_ram_bytes')
@@ -431,7 +449,7 @@ def apply_probe(result, observation):
             'vram_bytes': math.ceil(vram * (1 + _MEMORY_HEADROOM)) if _positive(vram) else None,
             'headroom_fraction': _MEMORY_HEADROOM}
     limit = estimate.get('max_steps_per_run')
-    if not count:
+    if not count or inconsistent:
         # A prefix longer than one run's cap may already include another repetition.
         if limit and limit >= len(update):
             times = _project_time(observation, limit, estimate['repeat_count'], middle, upper)

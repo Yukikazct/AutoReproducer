@@ -139,6 +139,22 @@ def test_pruned_expensive_candidate_does_not_set_a_cheaper_winners_confirm_budge
     assert len([event for event in events if event[0] == 'holdout']) == (4 if confirmed else 0)
 
 
+def test_short_trial_cannot_spend_the_launch_margin_for_an_existing_winner(study_harness):
+    from src.resource_assessment import budget_candidates
+
+    _, state, events = study_harness
+    profile = method_profile('siren_camera_quick')
+    plan = budget_candidates({'options': {'max_candidates': 2}, 'probe': {}}, profile, 2, 60, {})
+    state['remaining_after'] = {'candidate_1_2021': plan['reserve_s'] + 4}
+    result = validate_candidates(SimpleNamespace(llm=None), profile, {'run_dir': str(state['run_dir'])},
+                                 {'budget_seconds': 60}, time.monotonic(), lambda e: None, adaptive=plan)
+    assert [row['admitted'] for row in result['budget_checks']] == [True, False, True]
+    assert result['budget_checks'][1]['estimate_s'] == 5 and plan['candidates'][1]['estimate_s'] == 2
+    assert [row[1] for row in events if row[0] == 'train'] == [
+        'baseline_2021', 'candidate_1_2021', 'baseline_2022', 'candidate_2022']
+    assert result['status'] == 'validated_gain'
+
+
 def test_no_validation_improvement_never_opens_holdout(study_harness):
     run,state,events=study_harness
     state["candidate_value"]=29.

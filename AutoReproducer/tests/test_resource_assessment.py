@@ -151,6 +151,26 @@ def test_argparse_aliases_share_one_effective_value(declaration, argv, expected)
         assert result['estimate']['max_steps_per_run'] == 4
 
 
+@pytest.mark.parametrize(('declaration', 'argv', 'change'), [
+    ("p.add_argument('--steps', default=100)", [], 'args.steps = load_count()'),
+    ("p.add_argument('--max-steps', default=100)", ['--max-steps=50'], 'args.max_steps //= 2'),
+    ("p.add_argument('--steps', dest='count', default=100)", ['--steps=50'], 'args.count = config.steps'),
+    ("p.add_argument('--runs', dest='count', default=3)", [], 'del args.count'),
+])
+def test_overwritten_author_options_cannot_supply_time_estimates(declaration, argv, change):
+    source = f"{declaration}\np.add_argument('--batch-size', default=16)\nargs = p.parse_args()\n{change}"
+    plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', *argv],
+                       'entrypoint': {'source_path': 'train.py'}}],
+            'capture': {'kind': 'author_process', 'device': 'cpu'}}
+    packet = {'repository': {'files': {'train.py': {'text': source}}}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet=packet, capacity=CPU)
+    apply_probe(result, {'status': 'completed', 'elapsed_s': 6, 'measurement': {
+        'update_seconds': [2, 1, 1], 'peak_ram_bytes': 80 * MiB}})
+    assert set(result['workload']) == {'batch_size'}
+    assert result['estimate']['per_run_seconds'] is None and 'at_step_limit' not in result['estimate']
+    assert result['recommendation']['status'] == 'unknown'
+
+
 def test_replacing_a_probe_discards_only_projections_bound_to_its_receipt():
     plan = {'steps': [{'id': 'train', 'kind': 'train', 'argv': ['python', 'train.py', '--max-steps=20']}],
             'capture': {'device': 'cpu'}}
@@ -165,6 +185,26 @@ def test_replacing_a_probe_discards_only_projections_bound_to_its_receipt():
     apply_probe(result, {'status': 'timed_out'})
     assert result['method'] == 'static' and result['probe'] == {'status': 'timed_out'}
     assert 'at_step_limit' not in result['estimate'] and 'probe_capacity' not in result['recommendation']
+
+
+@pytest.mark.parametrize(('steps', 'observed', 'calibrated'), [
+    (2, 8, False), (20, 3, False), (3, 3, True), (20, 8, True),
+])
+def test_probe_cannot_calibrate_an_inconsistent_run_length(steps, observed, calibrated):
+    plan = {'steps': [{'id': 'train', 'kind': 'train',
+                       'argv': ['python', 'train.py', f'--steps={steps}', '--runs=1']}],
+            'capture': {'device': 'cpu', 'kind': 'author_process'}}
+    result = assess_resources(normalize_resource_request({}), spec_sha256='plan', plan=plan, packet={}, capacity=CPU)
+    apply_probe(result, {'status': 'completed', 'steps_requested': 8, 'elapsed_s': observed,
+                         'measurement': {'update_seconds': [1] * observed, 'peak_ram_bytes': 80 * MiB}})
+    assert result['probe']['update_throughput']['observed_updates'] == observed - 1
+    assert result['recommendation']['probe_capacity']['ram_bytes'] == 100 * MiB
+    assert (result['method'] == 'calibrated') is calibrated
+    assert (result['estimate']['per_run_seconds'] is not None) is calibrated
+    assert (result['estimate']['total_seconds'] is not None) is calibrated
+    assert (result['recommendation']['status'] == 'likely_runnable') is calibrated
+    if not calibrated:
+        assert '暂不推算完整耗时' in '\n'.join(assessment_lines({'resource_assessment': result}))
 
 
 def test_epoch_limit_without_update_cardinality_has_no_time_scenario():

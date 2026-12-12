@@ -13,6 +13,9 @@ from src.repository_adapters import get_adapter
 from src.process_lifecycle import termination_signals
 
 
+_TRAINING_START_MARGIN_S = 5
+
+
 class InsufficientBudget(ValueError):
     """A stage cannot start while preserving the frozen reserve; no timeout occurred."""
 
@@ -110,7 +113,7 @@ class Study:
         self.check_contract()
         if self.remaining() <= 0:
             raise TimeoutError("优化总时间预算耗尽")
-        if self.remaining() <= reserve_s + 5:
+        if self.remaining() <= reserve_s + _TRAINING_START_MARGIN_S:
             raise InsufficientBudget("剩余预算不足以启动训练并保留确认预算")
         start = time.monotonic()
         profile = deepcopy(self.profile)
@@ -292,10 +295,14 @@ def _validate_candidates(service, profile, data, request, started, emit, *, adap
             remaining = study.remaining()
             if measured_plan:
                 estimate, reserve = _measured_training_budget(adaptive, baseline['elapsed_s'], candidate, best)
+            # Both study implementations require this much time just to launch a trial.
+            # Prune before starting one so an earlier winner can still be confirmed.
+            estimate = max(estimate, _TRAINING_START_MARGIN_S)
+            if measured_plan:
                 result['budget_checks'].append({'phase': 'candidate_training', 'candidate': index,
                     'estimate_s': estimate, 'reserve_s': reserve, 'remaining_s': remaining,
                     'admitted': remaining > estimate + reserve})
-            if remaining <= reserve + estimate:
+            if remaining <= estimate + reserve:
                 break
             # Every attempted candidate counts, including failures.
             label = f"candidate_{index}_2021"
