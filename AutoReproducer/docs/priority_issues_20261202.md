@@ -2,6 +2,14 @@
 
 本次按公开 issue 的标题及维护者评论确定范围。#74 的优先级来自维护者的 P0 评论。#27、#30、#41、#78 为 P1，#34 为 P2。
 
+## 12 月 12 日修复与复核
+
+**#78 论文对照和评分。** 回放 [ChebNetII / Cora 独立复算记录](evidence/issue30_chebnetii_frozen_plan_execution_20261202.json)，十次准确率为 79.5%–85.7%，均值 82.44%，比论文表 6 的 82.42% 高 0.02 个百分点。五次低于论文值，样本标准差为 1.916 个百分点。默认权重下，指标与代码合计 70 分，环境匹配缺少论文设备与精度证据，评分区间为 70–100 分。报告和导出的 JSON 一致。将一条准确率在内存中改为 99% 后，明细与均值矛盾，该指标只显示参考差值，不计分。该回放没有重新训练。
+
+**#78 资源与预算。** 套用 [AKGNN 的八次 CUDA 更新记录](evidence/akgnn_browser_resource_20261204.json)，假设保持探针速度并跑满 10,000 步，单次估算为 271–621 秒。早停时间和实际总耗时未知。按峰值增加 25% 余量，同一训练阶段建议预留 1,351.77 MiB 进程内存和 147.50 MiB PyTorch 保留显存。[Neural ODE 双种子留出记录](evidence/neural_ode_budget_acceptance_20261202.json)显示学习率改为 0.0003 后，种子 2021 的 MAE 下降，2022 的 MAE 上升。报告已标明两次效果方向相反。另用普通作者脚本的 CPU 合成用例，核对命令行覆盖值、五次各 40 轮的探索训练、计时与留出确认。
+
+**#74、#30、#41。** 嵌套指南中的相对链接按文档目录解析。严格协议将源码中写死的优化器常量留在有引文的训练描述中。官方 `deepseek-flash`、合成 SignGrid PDF、本地冻结仓库和 CPU PyTorch 完成后端实测，执行 40 次优化器更新，独立重载后预测一致，`paper_metrics_verified=true`。截断 JSON 的纠错条件另有可控响应测试。未参与修复的新公开论文仍需从网页上传开始独立验收。
+
 ## 12 月 4 日验收进展
 
 **TDGNN-s / Wisconsin。** 冻结版本 `5a79b2b` 的真实网页提交选了论文第 8 页表 3。严格规划读取了论文和作者仓库，第三、五次响应达到输出长度上限，第四次提交的参数 `--dataset=Wisconsin` 未通过源码引文校验。作者脚本原行写作 `--dataset='Wisconsin'`。网页记录为 `strict_unavailable`，独立重载模型数和复算预测数均为 0。
@@ -93,6 +101,8 @@ GraphMAE 的 Cora 网页任务使用 20 个种子，完成 78,000 次优化器�
 [编排与路由](../src/orchestrator.py) · [PDF 路由](../src/pdf_input.py) · [作者执行与证据归档](../src/discovered_repository_reproduction.py) · [独立核验](../src/strict_validation.py) · [依赖和缓存](../src/agents/code_executor.py) · [生命周期](../src/environment_lifecycle.py) · [固定预设 CLI](../scripts/reproduce_repository.py)
 
 ## 测试状态
+
+12 月 12 日，`c0ebcb4` 所含改动在 Windows / CPython 3.12 上通过 23 个测试文件的定向回归。严格核验、比较和导出 114 项，普通作者训练、轮次识别和预算调优 196 项，命令推断、规划协议、资源探针等 509 项。合并采集确认共 819 项，全部通过。测试期间出现 PyPDF2 弃用提示。
 
 在 `4650ecc` 的 Windows / CPython 3.12 上，使用原生 PyTorch CPU 测试依赖，对本次改动关联的 26 个测试文件执行合并回归，1,211 项全部通过，耗时 487.55 秒。
 
