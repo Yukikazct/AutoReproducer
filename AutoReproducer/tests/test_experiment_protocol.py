@@ -64,6 +64,67 @@ def test_protocol_records_each_transport_without_reusing_usage_or_saving_credent
     assert credential not in json.dumps(evidence) and hidden not in json.dumps(evidence)
 
 
+@pytest.mark.parametrize(('first_text', 'finish', 'base_url', 'disable_thinking'), [
+    ('{"version":1,"method":{"name":"incomplete', 'length', 'https://api.deepseek.com', True),
+    ('{"version":1,"method":{"name":"incomplete', 'stop', 'https://api.deepseek.com', False),
+    ('{"version":1,"method":{"name":"incomplete', 'length', 'https://gateway.invalid', False),
+    ('{"version":1,"method":]}', 'length', 'https://api.deepseek.com', False),
+    ('{}', 'length', 'https://api.deepseek.com', False),
+])
+def test_protocol_json_correction_uses_its_own_measured_cutoff(
+        tmp_path, monkeypatch, first_text, finish, base_url, disable_thinking):
+    from src.llm.llm_client import LLMClient
+    fixture, packet, raw, expected = protocol_fixture(tmp_path)
+    client = LLMClient(base_url=base_url, model='deepseek-flash', api_key='test-key', max_tokens=8192)
+    calls = []
+
+    def provider(req, timeout):
+        body = json.loads(req.data)
+        calls.append(body)
+        if len(calls) == 1 or disable_thinking and 'thinking' not in body:
+            choice = {'finish_reason': finish, 'message': {'content': first_text}}
+            usage = {'completion_tokens': 8192, 'completion_tokens_details': {'reasoning_tokens': 7613}}
+        else:
+            choice = {'finish_reason': 'stop', 'message': {'content': json.dumps(raw)}}
+            usage = {'completion_tokens': 1200}
+        return io.BytesIO(json.dumps({'choices': [choice], 'usage': usage}).encode())
+
+    monkeypatch.setattr('urllib.request.urlopen', provider)
+    agent = ExperimentProtocolAgent(client)
+    assert agent.run(packet, fixture['workspace']) == expected
+    first, second = agent.attempts
+    assert first['status'] == ('validation_failed' if first_text == '{}' else 'parse_failed')
+    assert (first.get('correction_transport') == 'disable_thinking_after_truncated_json') is disable_thinking
+    assert second['status'] == 'accepted' and second['transport']['thinking_disabled'] is disable_thinking
+    assert [body.get('thinking') for body in calls] == [None, {'type': 'disabled'} if disable_thinking else None]
+    assert [body['max_tokens'] for body in calls] == [8192, 8192]
+    assert client.total_completion_tokens == 8192 + 1200
+
+
+def test_last_protocol_schema_failure_does_not_change_next_independent_request(tmp_path, monkeypatch):
+    from src.llm.llm_client import LLMClient
+    fixture, packet, _, _ = protocol_fixture(tmp_path)
+    client = LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash', api_key='test-key')
+    calls = []
+
+    def provider(req, timeout):
+        calls.append(json.loads(req.data))
+        last_failure = len(calls) == 3
+        choice = {'finish_reason': 'length' if last_failure else 'stop',
+                  'message': {'content': '{"method":"' if last_failure else '{}'}}
+        return io.BytesIO(json.dumps({'choices': [choice], 'usage': {
+            'completion_tokens': 8192, 'completion_tokens_details': {'reasoning_tokens': 7613}}}).encode())
+
+    monkeypatch.setattr('urllib.request.urlopen', provider)
+    agent = ExperimentProtocolAgent(client)
+    with pytest.raises(planner.PlanEvidenceError) as failure:
+        agent.run(packet, fixture['workspace'])
+    assert len(failure.value.planning_evidence['schema_failures']) == len(calls) == 3
+    assert 'correction_transport' not in agent.attempts[-1]
+    client.chat('independent protocol', task='experiment_protocol')
+    assert 'thinking' not in calls[-1]
+
+
 @pytest.mark.parametrize('case', [
     'complete', 'second_entrypoint', 'unread_script', 'omitted_option', 'mixed_examples',
     'uncited_entrypoint', 'unknown_option', 'changed_source', 'no_reachable_training',
@@ -529,6 +590,31 @@ def test_protocol_parameter_must_match_actual_native_command_not_an_unrelated_so
         {item['id']: item for item in actual_protocol['citations']}))
     with pytest.raises(planner.PlanEvidenceError, match='actual author command/default: ' + name):
         validate_experiment_protocol(raw, packet, fixture['workspace'])
+
+
+def test_protocol_feedback_distinguishes_optimizer_literals_from_configurable_options(tmp_path):
+    fixture, packet, raw, _ = protocol_fixture(tmp_path)
+    script = next(key for key in raw['training']['citations']
+                  if planner._planning_view(packet)['evidence_excerpts'][key].get('path') == 'train.py')
+    raw['training']['description'] = 'SGD with hard-coded lr=0.1 for the declared epochs.'
+    first = deepcopy(raw)
+    first['training']['parameters'].append({'name': 'lr', 'value': .1, 'citations': [script]})
+
+    class CorrectingLLM:
+        mock_mode = False
+
+        def chat(self, prompt, **kwargs):
+            if 'Prior schema/citation feedback' not in prompt:
+                return json.dumps(first)
+            assert 'Bindable training.parameters names for this command: cpu, epochs, seed' in prompt
+            assert 'Keep hard-coded optimizer arguments in training.description' in prompt
+            return json.dumps(raw)
+
+    agent = ExperimentProtocolAgent(CorrectingLLM())
+    selected = agent.run(packet, fixture['workspace'])
+    assert [row['status'] for row in agent.attempts] == ['validation_failed', 'accepted']
+    assert selected['training'] == raw['training']
+    assert selected['implementation']['argv'] == fixture['proposal']['steps'][0]['argv']
 
 
 def test_protocol_conflict_is_a_distinct_non_retryable_rejection(tmp_path):
