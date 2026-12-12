@@ -1,0 +1,171 @@
+{
+  "date": "2026-12-12",
+  "paper_id": "fspecgnn",
+  "source": "real_browser_pdf_upload",
+  "browser_trial": 1,
+  "acceptance_passed": false,
+  "product_commit": "13974344ede6da08d33e48a74b076b798f610dd4",
+  "product_sha256": "0bac1f59a63645f35c5d7d48004c30f16c7fc96193e1f702573befc05bf54d98",
+  "registry_sha256": "5fa364d34c94a48f37a761986a393d023ab151c0fa10bf072923e6afc1c19075",
+  "frozen_at_utc": "2026-12-12T12:32:51.332680+00:00",
+  "frozen_product_files_rechecked_after_run": 235,
+  "unused_candidate_at_submission": true,
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2605.05759",
+    "sha256": "dbc06f1e03d1575e125ef92ce53dabac05999269cd043a5f711d5adc97e8a695",
+    "pages": 41
+  },
+  "author_repository": {
+    "url": "https://github.com/xwangxshi/FSpecGNN",
+    "revision": "193272dad5b1b4cdb6982af0e90fe96c687b7e07",
+    "archive_sha256": "ab7ff10ecfe6cc31041428e8fde490354af05c807f8d1c85006cd2aa6056eb28"
+  },
+  "session_id": "20261212_203505",
+  "submitted_at_utc": "2026-12-12T12:34:04.599061+00:00",
+  "model": "deepseek-flash",
+  "experiment_request": {
+    "method": "FSpecGNN(Cheb) (Cheb_GAT)",
+    "dataset": "Chameleon",
+    "table": "1"
+  },
+  "preregistered_target": {
+    "page": 8,
+    "page_sha256": "7d961128be8e7c5ef6797eb8be24aa39b8bd94d1d44703586b0cbfa30b84c48d",
+    "test_accuracy_percent": 33.09
+  },
+  "source_repair": false,
+  "intelligent_recovery_mode": "off",
+  "state": "COMPLETED",
+  "strict_outcome": {
+    "requested": true,
+    "status": "unavailable",
+    "failure_kind": "protocol_conflict",
+    "terminal_browser_outcome": "strict_unavailable",
+    "protocol_attempts": [
+      {
+        "attempt": 1,
+        "status": "validation_failed",
+        "finish_reason": "stop"
+      }
+    ],
+    "independent_model_reloads": 0,
+    "independent_test_predictions": 0,
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "reason": "The paper calls for the directed, deduplicated Chameleon graph. The selected author loader lowercases Chameleon and adds the reverse of every edge. The strict planner rejected this protocol conflict before model capture.",
+    "graph_evidence": {
+      "paper_page": 7,
+      "paper_page_sha256": "7035a3a7e29d953503f96d6c653e169c3aeb1a6108f9e129fa2b3ae018090cb1",
+      "loader": "Heterophily/small/dataset_loader.py",
+      "loader_lines": [
+        135,
+        136,
+        170,
+        175
+      ],
+      "loader_sha256": "5c0c9089721391cccff0fadfc386f8eb89855ca271996bcb6ca0950f114ce170",
+      "filtered_data_sha256": "5a2d40701407188f1661d37a326484b49cc15251e0dedaa7bd380873dac80f21",
+      "paper_graph": "directed",
+      "author_graph": "undirected"
+    }
+  },
+  "author_execution": {
+    "scope": "author_code_execution",
+    "capture_kind": "author_process",
+    "validation": "author_code_completed",
+    "step_id": "train_fspecgnn_cheb_chameleon",
+    "argv": [
+      "python",
+      "train.py",
+      "--net",
+      "Cheb_GAT",
+      "--dataset",
+      "Chameleon",
+      "--semi_rnd",
+      "--hidden",
+      "64",
+      "--K",
+      "2",
+      "--lr",
+      "0.02",
+      "--wd",
+      "0.0001",
+      "--dropout",
+      "0.300",
+      "--prop_lr",
+      "0.02",
+      "--prop_wd",
+      "0.0001",
+      "--dprate",
+      "0.900",
+      "--heads",
+      "2",
+      "--alpha_init",
+      "0.000"
+    ],
+    "entrypoint": "Heterophily/small/train.py",
+    "entrypoint_sha256": "9dbdf61d0c89a5505064697ce7a08f46e95c1deae6714e83e773541bc0bbf187",
+    "device": "cuda",
+    "torch_version": "2.5.1+cu121",
+    "exit_code": 0,
+    "natural_return": true,
+    "optimizer_steps": 2086,
+    "elapsed_seconds": 806.032,
+    "configured_runs": 10,
+    "individually_reported_test_scores": 10,
+    "test_accuracy": {
+      "mean": 30.9906,
+      "unit": "percent",
+      "reported_spread": 5.013,
+      "source_statistic": "bootstrap_confidence_interval",
+      "source_lines": "Heterophily/small/train.py 222-226",
+      "confidence_level_percent": 95,
+      "bootstrap_samples": 1000,
+      "spread_definition": "Maximum absolute distance from the mean to either interval endpoint.",
+      "browser_field": "std",
+      "note": "The original extractor stored the printed bootstrap spread in the std field."
+    },
+    "dataset_provenance_verified": false
+  },
+  "automatic_comparison": {
+    "status": "unavailable",
+    "basis": "author_output",
+    "passed": false,
+    "matched_cells": 0,
+    "reason": "The proposed method or dataset differed from the requested Table 1 selection.",
+    "assessment_status": "blocked",
+    "verdict": "insufficient_evidence",
+    "conclusion_status": "verification_pending"
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "saved_markdown_matches_download": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "fd1e233856c074a71221e46da5158649b8e74726c39e37b488c78cab8f80a65d",
+    "zip_sha256": "7374051bad63fded2d9c531e8dc10974a940e8e06c71887bf705094c56fa0424",
+    "zip_members": 7,
+    "markdown_in_zip_matches_download": true
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released",
+    "freed_bytes": 4982317025
+  },
+  "evidence_sha256": {
+    "source_freeze": "a1b90613bb37882f2f1594e997fbf10a03347b01746f041f217187478ab55392",
+    "progress": "13496b355e62a571456c9a2eaa48393bb49c23f56e51028f5462ef917f463c1b",
+    "result": "86a4de38ed3e2b0b12c04152b17178084a5d337e49d99636f03b573f8058dbd2",
+    "author_execution_verification": "a17aae68a70054455a482f415bb36213c704ad8ed0690f5abc67ba149e5b5584",
+    "native_stdout": "13e2a89cfb2a44ac3f02f3680bf730b4ac1a7a04cd2982a7d6f499b98f1cd761",
+    "native_stderr": "5310bf32c15e3ee42459d307ba6ed3314a1a08ad2eee7f5f05e00744d265e758",
+    "author_claim_comparison": "17809f47ce7be6d2711f6e5a77801e7c8af95a74a250d088d7fb1f0bfa69f73e",
+    "terminal_observation": "8a7156435ed6548c3484e1c610060cc8a57778c4aca2d9cac7efda7cf9dab86a",
+    "browser_acceptance_failure": "8b481635a7f05dd4af05a6e1d46f83152c84ce7b0acc3885959048410302f79f",
+    "cleanup": "4354df35f2146fa4243f5e55fe1a26ea4f41734e012f5adbff22ef3e46e46a3b",
+    "strict_validation": "ce473721f0a1291d00be61577ce71e85ca5553f1f04ea4fb7015842e087ec3fa",
+    "protocol_attempts": "6ab132161c035df903a8cf5594f754461d456d654c02c16e533bf853e397e188"
+  }
+}

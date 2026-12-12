@@ -2617,13 +2617,21 @@
       "pdf_sha256": ["e436f9760f82b9fc23ea24d77ba43153ce7a0823e4e65090519047d02d9e320d"],
       "repository_url": "https://github.com/SDS-Lab/QW_Loss",
       "repository_revision": "fc14f4dd34475c6b1423b4bbed47666791e0b330",
-      "status": "candidate",
+      "status": "regression",
+      "retirement_reason": "The first browser trial exposed a mismatch between the requested traditional GAT variant and the quoted paper row.",
       "history": [
         {
           "date": "2026-12-12",
           "outcome": "preflight_verified",
           "experiment": "Table 2, traditional GAT (2) on Chameleon, 64.31% mean accuracy. The README gives the Original command. The author entrypoint defaults to ten runs.",
           "evidence": "https://github.com/SDS-Lab/QW_Loss/blob/fc14f4dd34475c6b1423b4bbed47666791e0b330/README.md"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "author_completed_comparison_unavailable",
+          "frozen_commit": "031776e435aadd3cbcf3ea9e274ba47812c666c6",
+          "experiment": "The original GAT command finished ten Chameleon runs and 2,049 optimizer updates. The browser could not verify the Table 2 row. Strict verification was not requested. No model was independently reloaded.",
+          "evidence": "docs/evidence/qw_loss_gat_chameleon_browser_20261212.json"
         }
       ]
     },
@@ -2635,7 +2643,8 @@
       "pdf_sha256": ["dbc06f1e03d1575e125ef92ce53dabac05999269cd043a5f711d5adc97e8a695"],
       "repository_url": "https://github.com/xwangxshi/FSpecGNN",
       "repository_revision": "193272dad5b1b4cdb6982af0e90fe96c687b7e07",
-      "status": "candidate",
+      "status": "regression",
+      "retirement_reason": "The first strict browser trial exposed a graph direction conflict between the paper and the Chameleon loader.",
       "history": [
         {
           "date": "2026-12-12",
@@ -2643,6 +2652,13 @@
           "experiment": "Page 8 Table 1, FSpecGNN(Cheb) on Chameleon, 33.09% mean accuracy. Heterophily/small/reproduce.md specifies Cheb_GAT and --semi_rnd. Ten native seeds, validation loss minimum, up to 1000 epochs. The bundled filtered data has 890 nodes in five classes. The command replaces the saved masks with 20 train, 22 validation and 848 test nodes per run.",
           "data_sha256": "5a2d40701407188f1661d37a326484b49cc15251e0dedaa7bd380873dac80f21",
           "evidence": "https://github.com/xwangxshi/FSpecGNN/blob/193272dad5b1b4cdb6982af0e90fe96c687b7e07/Heterophily/small/reproduce.md"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_protocol_conflict_author_completed",
+          "frozen_commit": "13974344ede6da08d33e48a74b076b798f610dd4",
+          "experiment": "The paper specifies a directed graph. The Chameleon loader adds reverse edges. The author command completed ten runs and 2,086 optimizer updates. The browser could not verify the Table 1 comparison. No model was independently reloaded.",
+          "evidence": "docs/evidence/fspecgnn_cheb_chameleon_browser_20261212.json"
         }
       ]
     },
@@ -2662,6 +2678,13 @@
           "outcome": "static_review",
           "experiment": "Table 2, GCN + ValidUtil Cora. 85.8% test accuracy, public split with 1,000 test nodes, ten runs in the original script.",
           "evidence": "https://github.com/THUDM/IGB/blob/0731be2b8f72f02205fb884a83c27c6be88aea54/validutil/final_scripts.sh"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_protocol_unavailable_author_fallback_completed",
+          "frozen_commit": "4b987e73dbf75dfb3473ba0219aca35907577a02",
+          "experiment": "The first browser regression encountered a mirrored Markdown copy of Table 2 and truncated protocol responses. The original ten-run GCN + ValidUtil command finished 2,000 optimizer updates on Cora. The browser could not verify the paper comparison. No model was independently reloaded.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_20261212.json"
         }
       ]
     }

@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-12",
+  "paper_id": "qw-loss",
+  "source": "real_browser_pdf_upload",
+  "browser_trial": 1,
+  "acceptance_passed": false,
+  "product_commit": "031776e435aadd3cbcf3ea9e274ba47812c666c6",
+  "product_sha256": "49d6c377e3df95ca694ea888b5cb9da43c85db84cadba300fd23d7836900ef05",
+  "registry_sha256": "8c4476b4817e2f7081f86bfb0b4f2765baf27725f5640ebea1efb28fb847c5c6",
+  "frozen_at_utc": "2026-12-12T11:59:12.485188+00:00",
+  "frozen_product_files_rechecked_after_run": 235,
+  "unused_candidate_at_submission": true,
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2310.11762",
+    "sha256": "e436f9760f82b9fc23ea24d77ba43153ce7a0823e4e65090519047d02d9e320d",
+    "pages": 24
+  },
+  "author_repository": {
+    "url": "https://github.com/SDS-Lab/QW_Loss",
+    "revision": "fc14f4dd34475c6b1423b4bbed47666791e0b330",
+    "archive_sha256": "053e49650f2925d62e77d7801d0401164a948a86157969de82946a646099f9f5"
+  },
+  "session_id": "20261212_200117",
+  "submitted_at_utc": "2026-12-12T12:00:52.626572+00:00",
+  "model": "deepseek-flash",
+  "experiment_request": {
+    "method": "GAT (2) traditional cross-entropy baseline, Original",
+    "dataset": "Chameleon",
+    "table": "2"
+  },
+  "preregistered_target": {
+    "page": 11,
+    "page_sha256": "a3a365f958c9ecb3188cc152db62b70ab023edafbb959106c8df56434a02712d",
+    "test_accuracy_percent": 64.31
+  },
+  "source_repair": false,
+  "intelligent_recovery_mode": "off",
+  "state": "COMPLETED",
+  "strict_outcome": {
+    "requested": false,
+    "status": "not_requested",
+    "failure_kind": null,
+    "terminal_browser_outcome": "ordinary_completed",
+    "protocol_attempts": [],
+    "independent_model_reloads": 0,
+    "independent_test_predictions": 0,
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "reason": "The browser requested ordinary author execution and paper comparison only."
+  },
+  "author_execution": {
+    "scope": "author_code_execution",
+    "capture_kind": "author_process",
+    "validation": "author_code_completed",
+    "step_id": "train",
+    "argv": [
+      "python",
+      "training.py",
+      "--lr",
+      "0.01",
+      "--weight_decay",
+      "0.0",
+      "--dataset",
+      "Chameleon",
+      "--net",
+      "GAT",
+      "--Original_ot",
+      "Original"
+    ],
+    "entrypoint": "training.py",
+    "entrypoint_sha256": "518ca343aabac33dda99ad1f4d03d24a9644f1762a2067e1c739786970c1af9b",
+    "device": "cuda",
+    "torch_version": "2.5.1+cu121",
+    "exit_code": 0,
+    "natural_return": true,
+    "optimizer_steps": 2049,
+    "elapsed_seconds": 1895.125,
+    "configured_runs": 10,
+    "individually_reported_test_scores": 10,
+    "test_accuracy": {
+      "mean": 63.4792,
+      "unit": "percent",
+      "reported_spread": 2.5388,
+      "source_statistic": "bootstrap_confidence_interval",
+      "source_lines": "training.py 325-331",
+      "confidence_level_percent": 95,
+      "bootstrap_samples": 1000,
+      "spread_definition": "Maximum absolute distance from the mean to either interval endpoint."
+    },
+    "dataset_provenance_verified": false
+  },
+  "automatic_comparison": {
+    "status": "unavailable",
+    "basis": "author_output",
+    "passed": false,
+    "matched_cells": 0,
+    "reason": "The quoted method row did not establish the requested traditional GAT (2) variant.",
+    "assessment_status": "blocked",
+    "verdict": "insufficient_evidence",
+    "conclusion_status": "verification_pending"
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "saved_markdown_matches_download": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "9d8914c8026711879d990372d5578b94d59231e1a7becddc5902333c74919529",
+    "zip_sha256": "a5210cde7e74111632d4fd014fa4f2a3a66f4e39ae10b1596572a1d1ce6af54b",
+    "zip_members": 7,
+    "markdown_in_zip_matches_download": true
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released",
+    "freed_bytes": 4977723949
+  },
+  "evidence_sha256": {
+    "source_freeze": "f683b93bd7735d87a9eb07c7e81325895aa7584cf50c53aa06752e5dd3b5e7c7",
+    "progress": "2038c08a4165a0bc03d064465cf39c44e9eac8c74a5d2037fe0c2a9378857c9f",
+    "result": "8e3608dbdd01c82f0d18d017494270cf5a7621b64f8e9dd3d01b693c08c7336c",
+    "author_execution_verification": "d78a54447152bbade3f75cf1c8cec40e47337d0e84db274c08a895b4e962bcb1",
+    "native_stdout": "2732dd10841b34599b3a4d29efea86e1c9f1d71b6f11dfd658bb04a8847b6fab",
+    "native_stderr": "efa7c3d65d07f3cd9fbd7f827600af863c77b5a1e75d0571334c8084d4862d0d",
+    "author_claim_comparison": "5400bbe92f7814f742fb02cd11ba60a6374998d06a5309112aeb82bcdf0d57d7",
+    "terminal_observation": "1b9252af0bd4c97e30abb038ba0f17f37ab5dbfd19db29e9c2250c317218232d",
+    "browser_acceptance_failure": "172506c09fcbde38a6dca7f5c4959ed527fed6bbf6766c0d4d7d17e99030d227",
+    "cleanup": "d87a3d974027c02c2bab95158af994888ccb19990ce73fca64dd71bd2e69952b"
+  }
+}
