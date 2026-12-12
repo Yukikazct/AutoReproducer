@@ -6,6 +6,7 @@ import re
 
 from src.base_agent import BaseAgent
 from src.author_series_bound import direct_series_bound
+from src.protocol_validation_labels import validation_label_conflict
 from src.discovered_repository_plan import (PlanEvidenceError, _canonical, _citations, _has_value,
     CPU_COMPATIBILITY_PINS, _PACKAGE_IMPORTS, _add_requested_files, _json_response,
     _planning_view, _references, _source_request_kinds, _source_request_progress, _steps, _digest,
@@ -177,6 +178,9 @@ def validate_experiment_protocol(payload, packet, workspace):
            citations, packet, workspace)
     actual_parameters = _effective_author_parameters(packet, steps[0], workspace)
     entry = steps[0]['entrypoint'].get('source_path')
+    conflict = validation_label_conflict(payload, packet['repository']['files'], entry, citations)
+    if conflict:
+        raise PlanEvidenceError(conflict)
     native_bound = direct_series_bound(packet['repository']['files'], entry, actual_parameters)
     if native_bound is not None:
         name, runs, line = native_bound
@@ -295,6 +299,8 @@ class ExperimentProtocolAgent(BaseAgent):
                 'Use explicit source relationships; a single invocation is insufficient for a paper mean over N runs. '
                 'Separate training termination from model selection: early stopping does not establish which '
                 'weights are evaluated. Trace the original criterion and checkpoint save/load or model retention. '
+                'If validation labels are replaced, trace the exact assignment target and the tensor read by '
+                'the evaluator. Claim restoration only if the saved labels actually return to that tensor. '
                 'program_detected_native_selections lists AST-resolved original branches supported by the runtime. '
                 'A listed snapshot_after_original_validation_result_assignment captures the matching model at that '
                 'original selection point; author_checkpoint_required=false means author checkpoint files are NOT '
