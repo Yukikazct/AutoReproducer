@@ -127,5 +127,56 @@
     "terminal_observation": "1b9252af0bd4c97e30abb038ba0f17f37ab5dbfd19db29e9c2250c317218232d",
     "browser_acceptance_failure": "172506c09fcbde38a6dca7f5c4959ed527fed6bbf6766c0d4d7d17e99030d227",
     "cleanup": "d87a3d974027c02c2bab95158af994888ccb19990ce73fca64dd71bd2e69952b"
+  },
+  "offline_replay_after_browser": {
+    "date": "2026-12-12",
+    "source_commit": "755ec1ca5877848df3b2da6ca5dc0c7c490a0ab4",
+    "input": "Original PDF, frozen repository, execution log and the final proposal of the initial browser session",
+    "new_model_calls": 0,
+    "new_training_runs": 0,
+    "independent_model_reloads": 0,
+    "author_claim_comparison_status": "partial",
+    "accepted_test_comparison": "reference_only",
+    "rejected_proposals": 1,
+    "paper_row": "GAT (2)",
+    "author_code_label": "GAT_Net",
+    "method_evidence": "source_bound_static",
+    "column_verified": true,
+    "paper_accuracy_percent": 64.31,
+    "author_accuracy_percent": 63.4792,
+    "difference_pp": -0.8308,
+    "accuracy_statistics_from_stdout": {
+      "count": 10,
+      "range_percent": [
+        56.24,
+        71.33
+      ],
+      "sample_std_pp": 4.3671817762335765,
+      "source": "train:stdout:16",
+      "observation_lines": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    "author_uncertainty": {
+      "kind": "bootstrap_confidence_interval",
+      "value": 2.5388,
+      "reported_unit": "percent",
+      "unit": "percentage_points",
+      "source": "train:stdout:16",
+      "confidence_level": 95
+    },
+    "score": null,
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "limitation": "Validation accuracy was not paired to the requested test cell. Printed observations do not replace independent evaluation."
   }
 }

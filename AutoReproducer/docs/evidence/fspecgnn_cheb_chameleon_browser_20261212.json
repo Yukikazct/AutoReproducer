@@ -167,5 +167,47 @@
     "cleanup": "4354df35f2146fa4243f5e55fe1a26ea4f41734e012f5adbff22ef3e46e46a3b",
     "strict_validation": "ce473721f0a1291d00be61577ce71e85ca5553f1f04ea4fb7015842e087ec3fa",
     "protocol_attempts": "6ab132161c035df903a8cf5594f754461d456d654c02c16e533bf853e397e188"
+  },
+  "offline_replay_after_browser": {
+    "date": "2026-12-12",
+    "source_commit": "755ec1ca5877848df3b2da6ca5dc0c7c490a0ab4",
+    "input": "Original PDF, frozen repository, execution log and the final proposal of the initial browser session",
+    "new_model_calls": 0,
+    "new_training_runs": 0,
+    "independent_model_reloads": 0,
+    "author_claim_comparison_status": "partial",
+    "accepted_test_comparison": "reference_only",
+    "rejected_proposals": 0,
+    "paper_row": "FSPECGNN(Cheb)",
+    "author_code_label": "Cheb_GAT",
+    "method_evidence": "source_bound_static",
+    "column_verified": true,
+    "paper_accuracy_percent": 33.09,
+    "author_accuracy_percent": 30.9906,
+    "difference_pp": -2.0994,
+    "accuracy_statistics_from_stdout": {
+      "count": 10,
+      "range_percent": [
+        17.099056603773587,
+        38.56132075471698
+      ],
+      "sample_std_pp": 8.166229830200121,
+      "source": "train_fspecgnn_cheb_chameleon:stdout:36",
+      "observation_lines": [
+        39
+      ]
+    },
+    "author_uncertainty": {
+      "kind": "bootstrap_confidence_interval",
+      "value": 5.013,
+      "reported_unit": "percent",
+      "unit": "percentage_points",
+      "source": "train_fspecgnn_cheb_chameleon:stdout:36",
+      "confidence_level": 95
+    },
+    "score": null,
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "limitation": "The directed graph specified by the paper is converted to an undirected graph in the original loader. The label pairing does not resolve this protocol conflict."
   }
 }

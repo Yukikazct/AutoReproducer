@@ -2701,6 +2701,24 @@
           "evidence": "docs/evidence/igb_validutil_cora_browser_round3_20261212.json"
         }
       ]
+    },
+    {
+      "id": "dssgnn",
+      "title": "A Unified Uncertainty Representation for Graph Neural Networks via Doubly-Spectral Stochastic Expansion",
+      "aliases": ["DSS-GNN"],
+      "source_ids": ["arxiv:2609.35703"],
+      "pdf_sha256": ["f658ce5aea6b899fed75a336c95e3c900b9060d57c9eb2fe68f232aea04a5b5e"],
+      "repository_url": "https://github.com/heraclixus/DSSGNN",
+      "repository_revision": "055a8f123faec7ab602f035514b5422993defad6",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "preflight_verified",
+          "experiment": "Ordinary browser comparison of DSS-GNN on Cornell. Table 1 mean-logit test accuracy is 85.11% with a standard deviation of 5.12 percentage points over 10 runs. Table 12 specifies P=1, regularization 0.01 and S=4. The Cornell experiment uses CPU and the corrected graph. The source replaces stored masks with stratified samples.",
+          "evidence": "https://github.com/heraclixus/DSSGNN/blob/055a8f123faec7ab602f035514b5422993defad6/scripts/run_best_configs_acc_ece.py"
+        }
+      ]
     }
   ]
 }
