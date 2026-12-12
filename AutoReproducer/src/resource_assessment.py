@@ -117,6 +117,11 @@ def _parser_options(nodes):
 
 def _argument_workload(nodes, step, path, source):
     flags, defaults, spellings, allow_abbrev, destinations = _parser_options(nodes)
+    # parse_known_args leaves unrecognized options in the remainder. A familiar
+    # spelling such as --steps does not override a declared --num-steps action.
+    accepts_unknown = any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                          and node.func.attr in ('parse_known_args', 'parse_known_intermixed_args')
+                          for node in nodes)
     specified = {}
     argv = step.get('argv', [])
     for i, token in enumerate(argv):
@@ -143,6 +148,9 @@ def _argument_workload(nodes, step, path, source):
                     equals, value = True, token[2:]
         key = flags.get(_option_spelling(flag))
         if key:
+            if accepts_unknown and flag not in spellings:
+                specified.setdefault(key, []).append(None)
+                continue
             if not equals:
                 value = argv[i + 1] if i + 1 < len(argv) else None
             specified.setdefault(key, []).append(value)
@@ -163,8 +171,26 @@ def _argument_workload(nodes, step, path, source):
 def _discard_reassigned_options(facts, nodes, destinations):
     """A parser default or explicit option can be replaced before the author's training loop."""
     namespaces, aliases, writes = set(), {}, set()
+    parsed_targets = set()
+    system_modules = {'sys'} | {alias.asname for node in nodes if isinstance(node, ast.Import)
+                               for alias in node.names if alias.name == 'sys' and alias.asname}
+
+    def system_argv(value):
+        return (isinstance(value, ast.Attribute) and value.attr == 'argv'
+                and isinstance(value.value, ast.Name) and value.value.id in system_modules)
+
+    def changes_argv(node):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            return system_argv(node.func.value) and node.func.attr in (
+                'append', 'clear', 'extend', 'insert', 'pop', 'remove', 'reverse', 'sort')
+        return (isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del))
+                and system_argv(node.value if isinstance(node, ast.Subscript) else node))
+
     parsers = {'parse_args', 'parse_known_args', 'parse_intermixed_args', 'parse_known_intermixed_args'}
     for node in nodes:
+        if changes_argv(node):
+            facts.clear()
+            return set()
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr in parsers and (node.args or node.keywords)):
             # Parsing a replacement vector or a prepopulated namespace breaks
@@ -194,19 +220,37 @@ def _discard_reassigned_options(facts, nodes, destinations):
                 target = target.elts[0]
             if isinstance(target, ast.Name):
                 namespaces.add(target.id)
-    pending = list(namespaces)
-    while pending:
-        extra = aliases.get(pending.pop(), set()) - namespaces
-        namespaces.update(extra)
-        pending.extend(extra)
+                parsed_targets.add(target)
+
+    def expand_aliases(names):
+        pending = list(names)
+        while pending:
+            extra = aliases.get(pending.pop(), set()) - names
+            names.update(extra)
+            pending.extend(extra)
+
+    parsed_names = namespaces.copy()
+    expand_aliases(namespaces)
+    mappings = set()
 
     def namespace(value):
         return isinstance(value, ast.Name) and value.id in namespaces
 
     def attributes(value):
-        return (isinstance(value, ast.Attribute) and value.attr == '__dict__' and namespace(value.value)
+        return (isinstance(value, ast.Name) and value.id in mappings
+                or isinstance(value, ast.Attribute) and value.attr == '__dict__' and namespace(value.value)
                 or isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
                 and value.func.id == 'vars' and len(value.args) == 1 and namespace(value.args[0]))
+
+    for node in nodes:
+        if (isinstance(node, ast.Name) and node.id in parsed_names and node not in parsed_targets
+                and isinstance(node.ctx, (ast.Store, ast.Del))):
+            facts.clear()
+            return set()
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and attributes(node.value):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            mappings.update(t.id for t in targets if isinstance(t, ast.Name))
+    expand_aliases(mappings)
 
     for node in nodes:
         if isinstance(node, ast.Attribute) and namespace(node.value) and isinstance(node.ctx, (ast.Store, ast.Del)):
