@@ -2626,6 +2626,25 @@
           "evidence": "https://github.com/SDS-Lab/QW_Loss/blob/fc14f4dd34475c6b1423b4bbed47666791e0b330/README.md"
         }
       ]
+    },
+    {
+      "id": "fspecgnn",
+      "title": "Full-Spectrum Graph Neural Networks: Expressive and Scalable",
+      "aliases": ["Full Spectrum Graph Neural Network: Expressive and Scalable"],
+      "source_ids": ["arxiv:2605.05759"],
+      "pdf_sha256": ["dbc06f1e03d1575e125ef92ce53dabac05999269cd043a5f711d5adc97e8a695"],
+      "repository_url": "https://github.com/xwangxshi/FSpecGNN",
+      "repository_revision": "193272dad5b1b4cdb6982af0e90fe96c687b7e07",
+      "status": "candidate",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "preflight_verified",
+          "experiment": "Page 8 Table 1, FSpecGNN(Cheb) on Chameleon, 33.09% mean accuracy. Heterophily/small/reproduce.md specifies Cheb_GAT and --semi_rnd. Ten native seeds, validation loss minimum, up to 1000 epochs. The bundled filtered data has 890 nodes in five classes. The command replaces the saved masks with 20 train, 22 validation and 848 test nodes per run.",
+          "data_sha256": "5a2d40701407188f1661d37a326484b49cc15251e0dedaa7bd380873dac80f21",
+          "evidence": "https://github.com/xwangxshi/FSpecGNN/blob/193272dad5b1b4cdb6982af0e90fe96c687b7e07/Heterophily/small/reproduce.md"
+        }
+      ]
     }
   ]
 }
