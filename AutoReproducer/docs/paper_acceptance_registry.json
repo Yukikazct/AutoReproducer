@@ -2645,6 +2645,25 @@
           "evidence": "https://github.com/xwangxshi/FSpecGNN/blob/193272dad5b1b4cdb6982af0e90fe96c687b7e07/Heterophily/small/reproduce.md"
         }
       ]
+    },
+    {
+      "id": "igb",
+      "title": "Rethinking the Setting of Semi-supervised Learning on Graphs",
+      "aliases": ["ValidUtil"],
+      "source_ids": ["arxiv:2205.14403"],
+      "pdf_sha256": ["ea21b97aa8703008859ea4079491d0b26adf12add6df035ebfba2305b1de9870"],
+      "repository_url": "https://github.com/THUDM/IGB",
+      "repository_revision": "0731be2b8f72f02205fb884a83c27c6be88aea54",
+      "status": "regression",
+      "retirement_reason": "Static screening informed the explicit public split and author code declaration fixes.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "static_review",
+          "experiment": "Table 2, GCN + ValidUtil Cora. 85.8% test accuracy, public split with 1,000 test nodes, ten runs in the original script.",
+          "evidence": "https://github.com/THUDM/IGB/blob/0731be2b8f72f02205fb884a83c27c6be88aea54/validutil/final_scripts.sh"
+        }
+      ]
     }
   ]
 }
