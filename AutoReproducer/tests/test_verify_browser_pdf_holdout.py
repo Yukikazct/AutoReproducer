@@ -697,14 +697,21 @@ def test_author_logs_cannot_replace_actual_independent_predictions(strict_comple
 @pytest.mark.parametrize('strict,matched', [(False, None), (True, True), (True, False)])
 def test_live_terminal_view_checks_actual_numeric_or_author_conclusion(strict, matched):
     labels = []
+    visible_matches = []
 
     class TerminalPage:
         def get_by_text(self, name, **kwargs):
             labels.append(name.pattern if isinstance(name, re.Pattern) else name)
+            if strict and name != '任务完成':
+                def filter_matches(*, visible):
+                    visible_matches.append(visible)
+                    return SimpleNamespace(first=SimpleNamespace(wait_for=lambda **kw: None))
+                return SimpleNamespace(filter=filter_matches)
             return SimpleNamespace(wait_for=lambda **kwargs: None)
 
     validation = {'is_reproduced': matched, 'training_observed': False}
     audit.verify_terminal_page(TerminalPage(), validation, strict)
+    assert visible_matches == ([True] if strict else [])
     if not strict:
         assert '代码运行已完成，论文指标比较尚未完成。' in labels
     elif matched:
