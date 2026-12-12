@@ -116,6 +116,25 @@ def test_setting_quotes_preserve_token_boundaries_and_short_device_names():
     assert list(out) == ['device'] and out['device']['value'] == 'cpu'
 
 
+@pytest.mark.parametrize(('citation', 'selected'), [
+    ('We used random seeds 1, 2, and 3.', 'random seeds 1, 2, and 3'),
+    ('Training used seed 1 or seed 2.', 'seed 2'),
+    ('Training used seeds 10–20.', 'seeds 10'),
+])
+def test_seed_list_cannot_be_reduced_to_one_fixed_training_seed(citation, selected):
+    refs = [{'id': 'p', 'source': 'pdf', 'quote': citation}]
+    evidence = setting_evidence({'seed': selected}, refs)['seed']
+    assert evidence['value'] == evidence['quote'] and evidence['quote'] in citation
+    data = _data()
+    row = data['validation']['author_claim_comparison']['comparisons'][0]
+    row['reference']['setting_evidence']['seed'] = {**evidence, 'value': 1}  # Earlier archive format
+    data['validation']['author_execution'][0]['runtime_settings']['seed'] = 42
+    factor = next(f for f in build_analysis(data, COMPLETED)['metrics'][0]['factors'] if f['field'] == 'seed')
+    assert factor['paper']['value'] == evidence['quote'] and factor['status'] == 'context_only'
+    refs[0]['quote'] += ' For the ablation we fixed seed 42.'
+    assert setting_evidence({'seed': 'seed 42'}, refs)['seed']['value'] == 42
+
+
 def test_paired_effect_uses_both_actual_holdout_seeds():
     data = {'study_sha256': 'hash', 'status': 'tested_no_gain',
             'selected_candidate': {'parameter': 'learning_rate', 'value': .5},
@@ -126,6 +145,75 @@ def test_paired_effect_uses_both_actual_holdout_seeds():
     altered = deepcopy(data)
     altered['confirmation'][1]['status'] = 'timed_out'
     assert paired_factor_effect(altered) is None
+
+
+def _variation_data():
+    # TDGNN-s / Wisconsin, Table 3. The author's stdout is a fraction and
+    # the PDF reports a percentage (docs/evidence/tdgnn_wisconsin_browser_20261204.json).
+    actual, paper = .8535294117647061, 85.47
+    data = _data(reference=paper, actual=actual, status='reference_only')
+    comparison = data['validation']['author_claim_comparison']
+    row = comparison['comparisons'][0]
+    row.update(difference=100 * actual - paper, difference_unit='percentage_points')
+    row['reference'].update(unit='percent', aggregation='mean', std=3.88, field_evidence={
+        'unit': {'status': 'verified', 'value': 'percent'},
+        'aggregation': {'status': 'verified', 'value': 'mean', 'quote': 'accuracy (%) ±stdev over 8 datasets'},
+        'runs': {'status': 'verified', 'value': 100}})
+    row['actual'].update(unit='fraction', aggregation='mean', field_evidence={
+        'runs': {'status': 'verified', 'value': 100}})
+    comparison['metric_records'][0].update(value=actual, unit='fraction', aggregation='mean', runs=100,
+        std=.037250257708456254, source='train:stdout', source_quote='Acc: 0.8535294117647061 Std: 0.037250257708456254')
+    return data
+
+
+def test_reported_variation_preserves_scales_and_does_not_promote_a_reference_comparison():
+    from src.assessment_report import assessment_lines
+
+    data = _variation_data()
+    result = build_analysis(data, COMPLETED)
+    metric = result['metrics'][0]
+    variation = metric['reported_variation']
+    assert metric['score'] is None and metric['comparability'] == 'reference_only'
+    assert variation['actual']['value'] == pytest.approx(3.7250257708456256)
+    assert variation['reference']['value'] == 3.88
+    assert variation['gap_in_observed_sd'] == pytest.approx(.117058823529 / 3.7250257708456256)
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': result}))
+    assert '本次作者输出的标准差为 3.725 个百分点' in text
+    assert '论文的标准差为 3.88 个百分点' in text
+    assert '100 次运行标准差的 0.03142 倍' in text
+
+
+@pytest.mark.parametrize('kind', ['bootstrap_confidence_interval', 'standard_error', 'unknown'])
+def test_confidence_widths_and_unknown_error_bars_are_never_run_standard_deviations(kind):
+    data = _variation_data()
+    comparison = data['validation']['author_claim_comparison']
+    record = comparison['metric_records'][0]
+    record.pop('std')
+    record.update(reported_uncertainty=.0037, uncertainty_kind=kind, confidence_level=95)
+    comparison['comparisons'][0]['actual']['std'] = .3  # Stale proposal cannot supply an observed SD.
+    variation = build_analysis(data, COMPLETED)['metrics'][0]['reported_variation']
+    assert variation['actual']['value'] == pytest.approx(.37)
+    assert variation['actual']['kind'] == ('unspecified' if kind == 'unknown' else kind)
+    assert ('confidence_level' in variation['actual']) is (kind == 'bootstrap_confidence_interval')
+    assert 'gap_in_observed_sd' not in variation
+
+
+@pytest.mark.parametrize('case', ['unit_unknown', 'mixed_split', 'interrupted', 'stale_mean', 'zero_sd'])
+def test_gap_relative_to_run_variation_needs_matching_means_units_and_positive_sd(case):
+    data = _variation_data()
+    comparison = data['validation']['author_claim_comparison']
+    row, record = comparison['comparisons'][0], comparison['metric_records'][0]
+    if case == 'unit_unknown':
+        row['reference']['field_evidence']['unit']['status'] = 'unknown'
+    elif case == 'mixed_split':
+        row['reference']['split'], row['actual']['split'] = 'test', 'train'
+    elif case == 'stale_mean':
+        record['value'] = .5
+    elif case == 'zero_sd':
+        record['std'] = 0.0
+    conclusion = {'execution': {'status': 'failed'}} if case == 'interrupted' else COMPLETED
+    variation = build_analysis(data, conclusion)['metrics'][0]['reported_variation']
+    assert 'gap_in_observed_sd' not in variation
 
 
 @pytest.mark.parametrize(('passes', 'status', 'expected', 'seeds', 'report_text'), [

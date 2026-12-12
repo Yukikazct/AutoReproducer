@@ -203,6 +203,21 @@ def _analysis_lines(analysis):
         series = row.get('repetitions')
         if series:
             lines += _series_lines(series)
+        variation = row.get('reported_variation') or {}
+        for key, label in (('reference', '论文'), ('actual', '本次作者输出')):
+            item = variation.get(key)
+            if item:
+                kind = {'standard_deviation': '标准差', 'standard_error': '标准误',
+                        'bootstrap_confidence_interval': 'bootstrap 置信区间的 ± 幅度',
+                        'confidence_interval': '置信区间的 ± 幅度',
+                        'unspecified': '± 幅度（统计口径待核对）'}[item['kind']]
+                level = f"{item['confidence_level']:g}% " if 'confidence_level' in item else ''
+                spread_unit = ' 个百分点' if item['unit'] == 'percentage_points' else (
+                    '' if item['unit'] == 'scalar' else ' ' + _text(item['unit']))
+                lines.append(f"  - {label}的{level}{kind}为 {item['value']:.5g}{spread_unit}。")
+        if 'gap_in_observed_sd' in variation:
+            lines.append(f"  - 两个均值的绝对差相当于本次 {variation['observed_runs']} 次运行标准差的 "
+                         f"{variation['gap_in_observed_sd']:.4g} 倍。")
         context = row.get('runtime_context') or {}
         if 'torch_cpu_seed' in context:
             seed = context['torch_cpu_seed']
@@ -280,6 +295,9 @@ def assessment_lines(view):
         if plan:
             lines.append(f"- 预算内候选 {plan['candidate_count']} 个，确认阶段预留 "
                          + (f"{plan['reserve_s']} 秒" if plan.get('reserve_s') is not None else '待估'))
+            if plan.get('candidate_count') and plan.get('confirmation_evaluation_s') is not None:
+                lines.append(f"- 上述预留按候选清单中耗时最长的一项估算，包含四次留出评估合计 "
+                             f"{plan['confirmation_evaluation_s']:g} 秒。实际入选后按其训练成本重新核算。")
             for candidate in plan.get('candidates', []):
                 lines.append(f"- {_text(candidate['parameter'])} = {_text(candidate['value'])}，"
                              f"预计 {candidate['estimate_s']} 秒")

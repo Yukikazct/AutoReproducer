@@ -50,6 +50,15 @@ def _measured_training_budget(plan, baseline_elapsed, candidate, winner):
     scale = max(1., baseline_elapsed / baseline_cost)
     candidate_cost = math.ceil(candidate['estimate_s'] * scale)
     winner_cost = winner['elapsed_s'] if winner else 0
+    if 'confirmation_evaluation_s' in plan:
+        if winner:
+            winner_cost = max(winner_cost, math.ceil(winner['candidate']['estimate_s'] * scale))
+        # A validation candidate can replace the current winner. Only one of
+        # them needs a second-seed run, followed by all four frozen evaluations.
+        reserve = (max(baseline_cost, baseline_elapsed) + max(candidate_cost, winner_cost)
+                   + plan['confirmation_evaluation_s'])
+        return candidate_cost, math.ceil(reserve)
+    # Older frozen plans retained only the combined worst-case reserve.
     planned_max = max(option['estimate_s'] for option in plan['candidates'])
     extra_baseline = max(0., baseline_elapsed - baseline_cost)
     extra_candidate = max(0., max(candidate_cost, winner_cost) - planned_max)
@@ -212,6 +221,9 @@ def _validate_candidates(service, profile, data, request, started, emit, *, adap
     if budget_error:
         raise ValueError(budget_error)
     reserve = adaptive['reserve_s'] if adaptive else CONFIRMATION_RESERVE_SECONDS
+    if adaptive and adaptive.get('candidates') and 'confirmation_evaluation_s' in adaptive:
+        cheapest = min(adaptive['candidates'], key=lambda item: item['estimate_s'])
+        _, reserve = _measured_training_budget(adaptive, adaptive['baseline_s'], cheapest, None)
     if study is None:
         study = Study(service, profile, data["run_dir"], started, budget, emit, **({'adaptive': adaptive} if adaptive else {}))
     result = {"mode": "validate", "optimized": False, "available": True, "requested": True,

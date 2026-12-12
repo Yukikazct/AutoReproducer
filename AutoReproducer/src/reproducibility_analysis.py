@@ -15,6 +15,8 @@ _SIGNALS = {
     'precision': r'\b(?:bf16|bfloat16|fp16|float16|fp32|float32|fp64|float64|mixed precision|single precision|double precision)\b',
     'preprocessing': r'\b(?:preprocess\w*|normali[sz]\w*|standardi[sz]\w*|resiz\w*|tokeniz\w*|augment\w*|resampl\w*)\b',
 }
+_SEED_LIST = re.compile(_SIGNALS['seed'] + r'(?:\s*(?:,\s*(?:(?:and|or)\s+)?|'
+                        r'(?:and|or|to|through)\s+|[-–—/])\s*(?:seeds?\s+)?\d+\b)+', re.I)
 
 
 def _map(value):
@@ -100,6 +102,17 @@ def setting_evidence(proposal, refs):
         pattern = ((r'(?<!\w)' if quote[0].isalnum() else '') + re.escape(quote)
                    + (r'(?!\w)' if quote[-1].isalnum() else ''))
         ref = next((row for row in refs if re.search(pattern, row['quote'])), None)
+        if ref and field == 'seed':
+            cited = ref['quote']
+            selected = list(re.finditer(pattern, cited))
+            lists = {seq[0] for seq in _SEED_LIST.finditer(cited) if any(
+                seq.start() < hit.end() and hit.start() < seq.end() for hit in selected)}
+            if lists:
+                if len(lists) == 1:
+                    sequence = lists.pop()
+                    evidence[field] = {'value': sequence, 'quote': sequence, 'source': ref['id'],
+                                       'basis': 'published' if ref['source'] == 'pdf' else 'declared_in_code'}
+                continue
         value = _literal_factor(field, quote) if ref else None
         if value is not None:
             evidence[field] = {'value': value, 'quote': quote, 'source': ref['id'],
@@ -140,10 +153,17 @@ def _factor(row, field, observed):
                          if proof.get('status') == 'verified' and value not in (None, '', 'unknown') else {})
         else:
             declared = _map(_map(node.get('setting_evidence')).get(field))
+            if field == 'seed' and isinstance(declared.get('quote'), str):
+                sequence = _SEED_LIST.search(declared['quote'])
+                if sequence:
+                    declared = {**declared, 'value': sequence[0]}  # Also correct legacy scalar summaries.
             sides.append(observed.get(field, declared) if side == 'actual' else declared)
     paper, actual = sides
     status = ('unknown' if not paper and not actual else 'paper_undocumented' if not paper else
               'run_unknown' if not actual else 'matched' if paper['value'] == actual['value'] else 'different')
+    if field == 'seed' and any(isinstance(side.get('value'), str) and _SEED_LIST.search(side['value'])
+                               for side in sides):
+        status = 'context_only'
     if status in ('matched', 'different'):
         if field == 'preprocessing' or actual.get('basis') == 'declared_in_code':
             status = 'context_only'
@@ -173,6 +193,76 @@ def _comparison_conflicts(row, record, factors):
     if _map(row.get('settings')).get('status') == 'different':
         conflicts.append('实验设置')
     return list(dict.fromkeys(conflicts))
+
+
+def _reported_variation(row, record, difference, difference_unit, comparable_run):
+    """Keep author summary statistics and paper uncertainties on their observed scales."""
+    details = {}
+    for side in ('reference', 'actual'):
+        node = _map(row.get(side))
+        fields = _map(node.get('field_evidence'))
+        unit_proof = _map(fields.get('unit'))
+        verified_unit = unit_proof.get('value') if unit_proof.get('status') == 'verified' else None
+        source = node if side == 'reference' else record
+        unit = verified_unit if side == 'reference' else record.get('unit') or verified_unit
+        if not unit or unit == 'unknown' or (verified_unit and unit != verified_unit):
+            continue
+        evidence = node.get('citations') if side == 'reference' else record.get('source')
+        if not evidence:
+            continue
+        kind = source.get('uncertainty_kind')
+        width = source.get('reported_uncertainty')
+        if kind in (None, 'standard_deviation') and _finite(source.get('std')):
+            width = source['std']
+            # Older summaries can store a bare ± quantity under "std". A
+            # labelled stdout line or cited caption distinguishes SD from CI/SEM.
+            quotes = [source.get('source_quote', ''), source.get('value_quote', '')]
+            quotes.extend(p['quote'] for p in fields.values() if isinstance(p, dict)
+                          and p.get('status') == 'verified' and isinstance(p.get('quote'), str))
+            explicit_sd = any(re.search(r'\b(?:std(?:dev)?|stdev|standard\s+deviations?)\b', q, re.I)
+                              for q in quotes if isinstance(q, str))
+            other_label = any(re.search(r'\b(?:ci|sem|stderr|confidence\s+interval|(?:standard|std)\s+error)\b',
+                                        q, re.I) for q in quotes if isinstance(q, str))
+            if kind or not other_label and (explicit_sd or side == 'actual' and source.get('uncertainty_source')):
+                kind = 'standard_deviation'
+        if not _finite(width) or width < 0:
+            continue
+        if kind not in ('standard_deviation', 'standard_error', 'confidence_interval', 'bootstrap_confidence_interval'):
+            kind = 'unspecified'
+        scaled = width * (100 if unit == 'fraction' else 1)
+        if not _finite(scaled):
+            continue
+        item = {'kind': kind, 'value': scaled, 'reported_unit': unit,
+                'unit': 'percentage_points' if unit in ('percent', 'fraction') else unit,
+                'source': deepcopy(evidence)}
+        level = source.get('confidence_level')
+        if kind in ('confidence_interval', 'bootstrap_confidence_interval') and _finite(level) and 0 < level < 100:
+            item['confidence_level'] = level
+        details[side] = item
+
+    actual = details.get('actual', {})
+    paper = _map(row.get('reference'))
+    paper_fields = _map(paper.get('field_evidence'))
+    paper_unit = _map(paper_fields.get('unit'))
+    paper_mean = _map(paper_fields.get('aggregation'))
+    paper_difference_unit = ('percentage_points' if paper_unit.get('value') in ('percent', 'fraction')
+                             else paper_unit.get('value'))
+    runs = record.get('runs')
+    paper_runs = _map(paper_fields.get('runs'))
+    if (comparable_run and row.get('status') in ('comparable', 'reference_only') and _finite(difference)
+            and actual.get('kind') == 'standard_deviation' and actual['value'] > 0
+            and actual['unit'] == difference_unit == paper_difference_unit and type(runs) is int and runs >= 2
+            and record.get('aggregation') == 'mean' and paper_mean.get('status') == 'verified'
+            and paper_mean.get('value') == 'mean' and paper_unit.get('status') == 'verified'
+            and paper_runs.get('status') == 'verified' and paper_runs.get('value') == runs
+            and _finite(record.get('value')) and _finite(paper.get('value'))):
+        actual_mean = record['value'] * (100 if actual['reported_unit'] == 'fraction' else 1)
+        paper_mean_value = paper['value'] * (100 if paper_unit.get('value') == 'fraction' else 1)
+        if math.isclose(actual_mean - paper_mean_value, difference, rel_tol=1e-9, abs_tol=1e-12):
+            ratio = abs(difference) / actual['value']
+            if math.isfinite(ratio):
+                details.update(gap_in_observed_sd=ratio, observed_runs=runs)
+    return details
 
 
 def _metric(row, record, data, tolerance, eligible):
@@ -211,6 +301,7 @@ def _metric(row, record, data, tolerance, eligible):
             'dataset': dataset, 'scope': scope,
             'runtime_context': {key: observed[key] for key in ('torch_cpu_seed', 'parameter_dtypes') if key in observed},
             'difference': delta, 'relative_difference': relative, 'difference_unit': unit,
+            'reported_variation': _reported_variation(row, record, delta, unit, comparable_run),
             'direction': direction, 'shortfall': shortfall if status == 'comparable' else None,
             'reference_shortfall': shortfall if status == 'reference_only' else None,
             'comparability': status, 'score': score, 'evidence_issue': row.get('evidence_issue'),

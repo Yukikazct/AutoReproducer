@@ -474,8 +474,9 @@ def budget_candidates(result, profile, baseline, budget, outcome):
         for value in values:
             if value != original:
                 multiplier = max(1, value / original) if key == 'batch_time' else 1
-                reserve = math.ceil(baseline * (1 + multiplier) + 4 * evaluation)
-                options.append({'parameter': key, 'value': value, 'estimate_s': math.ceil(baseline * multiplier),
+                estimate = math.ceil(baseline * multiplier)
+                reserve = math.ceil(baseline + estimate + 4 * evaluation)
+                options.append({'parameter': key, 'value': value, 'estimate_s': estimate,
                                 'reserve_s': reserve, 'distance': abs(math.log(value / original))})
     options.sort(key=lambda row: (row['estimate_s'], row['distance'], row['parameter'], row['value']))
     accepted, estimated, reserve = [], baseline, 0
@@ -487,7 +488,8 @@ def budget_candidates(result, profile, baseline, budget, outcome):
             reserve = proposed
             if len(accepted) == result['options']['max_candidates']:
                 break
-    outcome.update(baseline_s=baseline, reserve_s=reserve, candidates=accepted, candidate_count=len(accepted),
+    outcome.update(baseline_s=baseline, reserve_s=reserve, confirmation_evaluation_s=4 * evaluation,
+                   candidates=accepted, candidate_count=len(accepted),
                    status='ready' if accepted else 'budget_insufficient',
                    reason='候选按预计用时和参数变动幅度排序，已预留第二种子训练及两种子的留出评估。'
                    if accepted else '预算无法同时容纳基线、一个候选和完整的留出确认。')
