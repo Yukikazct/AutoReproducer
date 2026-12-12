@@ -16,14 +16,23 @@ _RESTORED = re.compile(
 _TRUE_SELECTION = re.compile(
     rf'\b(?:on|using|with|against|uses?)\s+(?:the\s+)?{_TRUE}\s+{_VAL}'
     r'|(?:使用|依据|基于|采用)(?:原始|真实)验证(?:集)?(?:的)?标签', re.I)
+_LABEL_CONTEXT = re.compile(rf'\b{_VAL}|\bpseudo[ _-]?labels?\b|验证(?:集)?标签|伪标签', re.I)
+_IMPLICIT_RESTORATION = re.compile(
+    rf'\b(?:restor(?:e[sd]?|ing)|revert(?:s|ed|ing)?|reset(?:s|ting)?)\s+'
+    rf'(?:back\s+)?(?:to\s+)?(?:the\s+)?{_TRUE}\s+labels?\b'
+    r'|(?:恢复|还原|切换)(?:成|到|为|了)?(?:原始|真实|真正的)标签', re.I)
 _UNCERTAIN = re.compile(
     r"\b(?:not|no|never|without|cannot|fails?|failed|attempts?|attempted|tries|tried|intended|would|may|might)\b"
     r"|n['’]t\b|未|没有|不|尝试|试图|无法|失败|可能|并非", re.I)
 
 
 def _claims(text, criterion):
+    label_context = _LABEL_CONTEXT.search(text)
     for clause in re.split(r'[;!?\n。；！？]|\.(?=\s|$)', text):
-        if not _UNCERTAIN.search(clause) and (_RESTORED.search(clause) or criterion and _TRUE_SELECTION.search(clause)):
+        if _UNCERTAIN.search(clause):
+            continue
+        if (_RESTORED.search(clause) or criterion and _TRUE_SELECTION.search(clause)
+                or label_context and _IMPLICIT_RESTORATION.search(clause)):
             return True
     return False
 
@@ -196,12 +205,13 @@ def validation_label_conflict(payload, files, entry, citations):
     selection = payload['model_selection']
     if selection['policy'] != 'best_validation' or entry not in files:
         return None
-    claims = [field for field, text in (('training.description', payload['training']['description']),
-                                        ('model_selection.criterion', selection['criterion']))
-              if _claims(text, field == 'model_selection.criterion')]
+    fields = (('dataset', 'split'), ('dataset', 'preprocessing'), ('training', 'description'),
+              ('model_selection', 'criterion'), ('model_selection', 'evaluation_weights'))
+    claims = [f'{section}.{field}' for section, field in fields
+              if _claims(payload[section][field], field == 'criterion')]
     if not claims:
         return None
-    refs = [citations[key] for field in ('training', 'model_selection', 'implementation')
+    refs = [citations[key] for field in ('dataset', 'training', 'model_selection', 'implementation')
             for key in payload[field]['citations']]
     try:
         found = _cited_loop(files, entry, refs)
@@ -213,7 +223,8 @@ def validation_label_conflict(payload, files, entry, citations):
     return (f"Correct {', '.join(claims)} against the selected author source {path}. "
             f"Line {replace.lineno} assigns {ast.unparse(replace)}. Line {restore.lineno} assigns "
             f"{ast.unparse(restore)} to a different target before evaluation at line {evaluate.lineno}. "
-            f"The validation loss at line {loss.lineno} reads the label tensor used for selection at line "
-            f"{selection.lineno}. There is no demonstrated restoration of the original validation labels. "
-            "Describe the replacement labels (pseudo-labels where evidenced) and selection criterion accurately. "
+            f"The validation loss at line {loss.lineno} reads {ast.unparse(_target(replace).value)} for selection "
+            f"at line {selection.lineno}. The saved labels were never written back to {ast.unparse(_target(replace))}. "
+            "Describe how validation uses replacement labels (pseudo-labels where evidenced). Remove every claim "
+            "of restored true labels from dataset.split, dataset.preprocessing, training and model_selection. "
             "Preserve the author code and use conflict or insufficient if paper alignment cannot be established.")

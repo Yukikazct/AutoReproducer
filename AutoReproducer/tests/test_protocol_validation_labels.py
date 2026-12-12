@@ -49,13 +49,38 @@ DESCRIPTION = 'Train on validation pseudo-labels, then restore the true validati
 CRITERION = 'Lowest validation loss on the true validation labels, after restoring true val labels.'
 
 
-def conflict(source=SOURCE, entry=ENTRY, description=DESCRIPTION, criterion=CRITERION):
+def conflict(source=SOURCE, entry=ENTRY, description=DESCRIPTION, criterion=CRITERION, **dataset):
     files = {'nested/train.py': {'text': entry}, 'nested/epochs.py': {'text': source}}
     refs = {k: {'source': 'repository', 'path': k, 'quote': v['text']} for k, v in files.items()}
-    protocol = {'model_selection': {'criterion': criterion, 'policy': 'best_validation', 'citations': ['nested/epochs.py']},
+    protocol = {'dataset': {'split': 'public', 'preprocessing': 'normalize', 'citations': ['nested/train.py'], **dataset},
+                'model_selection': {'criterion': criterion, 'policy': 'best_validation', 'evaluation_weights': 'selected',
+                                    'citations': ['nested/epochs.py']},
                 'training': {'description': description, 'citations': ['nested/epochs.py']},
                 'implementation': {'citations': ['nested/train.py']}}
     return validation_label_conflict(protocol, files, 'nested/train.py', refs)
+
+
+@pytest.mark.parametrize('field', ['split', 'preprocessing'])
+@pytest.mark.parametrize('text', [
+    'Fixed split; validation labels overwritten by pseudo_label_list/labels.pt during training, restored to true labels for evaluation.',
+    'Validation labels replaced by the bundled pseudo-label list during training, restored to true labels for evaluation',
+    'Use pseudo-labels for training; revert to the original labels at validation.',
+    '训练时替换验证集标签，评估时恢复为真实标签。',
+])
+def test_dataset_clause_alone_cannot_claim_restoration(field, text):
+    result = conflict(description='Train on pseudo-labels.', criterion='Minimum validation loss.', **{field: text})
+    assert f'Correct dataset.{field} against' in result
+    assert 'never written back to graph.y[graph.val_mask]' in result
+
+
+@pytest.mark.parametrize('text', [
+    'Validation labels overwritten during training, never restored to true labels for evaluation.',
+    'Uses pseudo-labels during training and validation. Restores the selected model weights.',
+    'Validation labels are overwritten by pseudo-labels from teacher.pt during training.',
+    '使用伪标签，评估前未恢复为真实标签。',
+])
+def test_dataset_clause_without_an_affirmative_restoration_claim_stays_valid(text):
+    assert conflict(description='Train normally.', criterion='Minimum validation loss.', split=text) is None
 
 
 @pytest.mark.parametrize('description,criterion,field', [
