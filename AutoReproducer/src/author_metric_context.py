@@ -400,6 +400,11 @@ def _named_source_states(tree):
                 right = scan(node.orelse, environment, prints, returns)
                 environment = {name: _merge_measurement(left.get(name, _UNKNOWN), right.get(name, _UNKNOWN))
                                for name in left.keys() | right.keys()}
+            elif (isinstance(node, ast.With) and len(node.items) == 1 and node.items[0].optional_vars is None
+                  and isinstance(context := node.items[0].context_expr, ast.Call)
+                  and not context.args and not context.keywords and len(parts := _attribute(context.func)) == 2
+                  and libraries.get(parts[0]) == 'torch' and parts[1] == 'no_grad'):
+                environment = scan(node.body, environment, prints, returns)
             elif isinstance(node, (ast.With, ast.Try, ast.Global, ast.Nonlocal)):
                 # These control-flow/alias effects are deliberately unsupported.
                 environment = {name: _UNKNOWN for name in environment}
@@ -637,6 +642,21 @@ def _same_interval_column(body, variable, collection, column, aliases):
                  and _attribute(call.keywords[0].value) == ['object']))
 
 
+def _unique_printers(tree, aliases, known, quotes):
+    builtins = {'print', 'range', 'str'}
+    for node in ast.walk(tree):
+        if node in known:
+            continue
+        if (isinstance(node, ast.Name) and node.id in builtins and not isinstance(node.ctx, ast.Load)
+                or isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in builtins
+                or isinstance(node, ast.alias) and (node.asname or node.name) in builtins):
+            return False
+        template = _print_template(node, aliases)
+        if template and any(template[0].fullmatch(quote) for quote in quotes):
+            return False
+    return True
+
+
 def _scaled_interval_unit(record, tree, states, aliases, lines, step_id, printer, index, definition):
     """Bind the author summary to the exact numbered observations, never to a value range."""
     if (record.get('unit') or not record.get('split') or record.get('aggregation') != 'mean'
@@ -692,18 +712,9 @@ def _scaled_interval_unit(record, tree, states, aliases, lines, step_id, printer
     evidence = _observed_scaled_mean(record, sample, lines[:end - 1], specs[index - 1])
     if not evidence:
         return
-    builtins = {'print', 'range', 'str'}
-    for node in ast.walk(tree):
-        if node is printer or node is sample_printer:
-            continue
-        if (isinstance(node, ast.Name) and node.id in builtins and not isinstance(node.ctx, ast.Load)
-                or isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in builtins
-                or isinstance(node, ast.alias) and (node.asname or node.name) in builtins):
-            return
-        template = _print_template(node, aliases)
-        if template and (template[0].fullmatch(record['source_quote']) or any(
-                template[0].fullmatch(r['source_quote']) for r in evidence['observations'])):
-            return
+    quotes = [record['source_quote'], *(r['source_quote'] for r in evidence['observations'])]
+    if not _unique_printers(tree, aliases, (printer, sample_printer), quotes):
+        return
     record['unit'] = 'percent'
     record['unit_source'] = dict(record['uncertainty_source'], kind='scaled_mean_of_printed_runs',
         append_line=append_line, observation_line=sample_printer.lineno, definition_line=assignment.lineno,
@@ -759,6 +770,48 @@ def _annotate_tensor_sd(records, tree, output_lines, path, source_sha256):
                        'source_quote': output_lines[index].strip(), **citations[0]})
 
 
+def _bootstrap_half_width(value, numpy_aliases, seaborn_aliases):
+    """Recognize max(abs(ci(bootstrap(values), level) - values.mean())) on one operand."""
+    if (not isinstance(value, ast.Call) or len(value.args) != 1 or value.keywords
+            or _attribute(value.func) not in [[alias, 'max'] for alias in numpy_aliases]):
+        return None
+    absolute = value.args[0]
+    numpy = _attribute(value.func)[0]
+    if (not isinstance(absolute, ast.Call) or len(absolute.args) != 1 or absolute.keywords
+            or _attribute(absolute.func) != [numpy, 'abs']):
+        return None
+    difference = absolute.args[0]
+    if not isinstance(difference, ast.BinOp) or not isinstance(difference.op, ast.Sub):
+        return None
+    call, center = difference.left, difference.right
+    if (not isinstance(center, ast.Call) or not isinstance(center.func, ast.Attribute)
+            or center.func.attr != 'mean' or center.args or center.keywords
+            or not isinstance(call, ast.Call) or call.keywords
+            or _attribute(call.func) not in [[alias, 'utils', 'ci'] for alias in seaborn_aliases]
+            or len(call.args) != 2 or not isinstance(call.args[1], ast.Constant)
+            or type(call.args[1].value) not in (int, float) or not 0 < call.args[1].value < 100):
+        return None
+    bootstrap, level = call.args
+    operand = center.func.value
+    if (not isinstance(bootstrap, ast.Call) or len(bootstrap.args) != 1
+            or _attribute(bootstrap.func) != [_attribute(call.func)[0], 'algorithms', 'bootstrap']
+            or ast.dump(bootstrap.args[0]) != ast.dump(operand)):
+        return None
+    for option in bootstrap.keywords:
+        if option.arg == 'func' and _attribute(option.value) == [numpy, 'mean']:
+            continue
+        if (option.arg == 'n_boot' and isinstance(option.value, ast.Constant)
+                and type(option.value.value) is int and option.value.value > 0):
+            continue
+        return None
+    if isinstance(operand, ast.Name):
+        return level.value, operand
+    if (isinstance(operand, ast.Call) and not operand.keywords and len(operand.args) == 1
+            and isinstance(operand.args[0], ast.Name)
+            and _attribute(operand.func) in ([numpy, 'array'], [numpy, 'asarray'])):
+        return level.value, operand
+
+
 def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(), step_id=None):
     """Keep observed values; CI half-widths must not masquerade as SD.
 
@@ -775,6 +828,8 @@ def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(),
     nodes = list(_module_nodes(tree))
     aliases = {alias.asname or alias.name for node in nodes if isinstance(node, ast.Import)
                for alias in node.names if alias.name == 'seaborn'}
+    aliases -= {parts[0] for node in nodes if isinstance(node, (ast.Name, ast.Attribute))
+                and not isinstance(node.ctx, ast.Load) and (parts := _attribute(node))}
     numpy_aliases, states = _annotate_named_summaries(result, tree, path, source_sha256)
     if output_lines and step_id:
         from src.author_metric_table import terminal_metric_table
@@ -784,44 +839,11 @@ def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(),
     _annotate_summary_std(result, tree, numpy_aliases, path, source_sha256)
     definitions = {}
     for node in nodes:
-        if not isinstance(node, ast.Assign) or len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
+        if not isinstance(node, ast.Assign) or not all(isinstance(t, ast.Name) for t in node.targets):
             continue
-        confidence = []
-        value = node.value
-        # A CI can also be used to derive other statistics. Only the observed
-        # max(abs(ci(bootstrap(values), level) - values.mean())) recipe proves
-        # this printed quantity is the interval half-width around the mean.
-        if (not isinstance(value, ast.Call) or len(value.args) != 1 or value.keywords
-                or len(_attribute(value.func)) != 2
-                or _attribute(value.func)[-1:] != ['max'] or _attribute(value.func)[0] not in numpy_aliases):
-            definitions[node.targets[0].id] = None
-            continue
-        absolute = value.args[0]
-        if (not isinstance(absolute, ast.Call) or len(absolute.args) != 1 or absolute.keywords
-                or _attribute(absolute.func) != [_attribute(value.func)[0], 'abs']):
-            definitions[node.targets[0].id] = None
-            continue
-        difference = absolute.args[0]
-        if not isinstance(difference, ast.BinOp) or not isinstance(difference.op, ast.Sub):
-            definitions[node.targets[0].id] = None
-            continue
-        center = difference.right
-        if (not isinstance(center, ast.Call) or not isinstance(center.func, ast.Attribute)
-                or not isinstance(center.func.value, ast.Name) or center.func.attr != 'mean'
-                or center.args or center.keywords):
-            definitions[node.targets[0].id] = None
-            continue
-        for call in [difference.left]:
-            if (isinstance(call, ast.Call) and _attribute(call.func)[-2:] == ['utils', 'ci']
-                    and _attribute(call.func)[:1] and _attribute(call.func)[0] in aliases
-                    and len(call.args) == 2 and isinstance(call.args[1], ast.Constant)
-                    and type(call.args[1].value) in (int, float) and 0 < call.args[1].value < 100
-                    and isinstance(call.args[0], ast.Call)
-                    and _attribute(call.args[0].func) == [_attribute(call.func)[0], 'algorithms', 'bootstrap']
-                    and call.args[0].args and isinstance(call.args[0].args[0], ast.Name)
-                    and call.args[0].args[0].id == center.func.value.id):
-                confidence.append(call.args[1].value)
-        definitions[node.targets[0].id] = (confidence[0], node.lineno, center.func.value.id) if len(confidence) == 1 else None
+        ci = _bootstrap_half_width(node.value, numpy_aliases, aliases)
+        for target in node.targets:
+            definitions[target.id] = (ci[0], node.lineno, ci[1]) if ci else None
     for node in nodes:
         if (not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != 'print'
                 or len(node.args) != 1 or not isinstance(node.args[0], ast.JoinedStr)):
@@ -860,6 +882,14 @@ def annotate_uncertainty(records, text, path, source_sha256, *, output_lines=(),
                 record['confidence_level'] = definition[0]
                 record['uncertainty_source'] = {'path': path, 'source_sha256': source_sha256,
                     'definition_line': definition[1], 'print_line': node.lineno}
-                _scaled_interval_unit(record, tree, states, numpy_aliases, output_lines, step_id,
-                                      node, index, definition)
+                operand = definition[2]
+                if isinstance(operand, ast.Name):
+                    _scaled_interval_unit(record, tree, states, numpy_aliases, output_lines, step_id,
+                                          node, index, (*definition[:2], operand.id))
+                elif (step_id and output_lines and len(fields) == 2
+                      and all(isinstance(_times_hundred(f), ast.Name) for f in fields)
+                      and _unique_printers(tree, numpy_aliases, (node,), [record['source_quote']])):
+                    from src.author_explicit_series import bind_explicit_series
+                    bind_explicit_series(record, tree, states, output_lines, node, operand,
+                                         _times_hundred(fields[0]).id)
     return result
