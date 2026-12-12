@@ -296,6 +296,11 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             or not 1 <= len(reported["label"].strip()) <= 200
             or any(c in reported["label"] for c in "\r\n\x00")):
         raise ValueError("Capture requires the literal author accuracy label and unit")
+    if series and 'loop_counter' in scope:
+        from src.selection_summary import selection_mean_unit
+        unit = selection_mean_unit(tree, container, selection, scope['selection'], reported['label'])
+        if unit:
+            reported['unit'] = unit
     if not isinstance(capture.get("citations"), list) or not capture["citations"]:
         raise ValueError("Capture requires source citations")
     for name, item in packet["repository"]["files"].items():

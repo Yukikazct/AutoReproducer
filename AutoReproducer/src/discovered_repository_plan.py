@@ -1891,7 +1891,9 @@ Available reviewed pins:
         "the identical test_indices selector supplied in forward_args; only labels are indexed again."
         " reported_metric.label must identify the author's final test summary, not an epoch-wise "
         "best-so-far display. Preserve any literal whitespace needed to distinguish the aggregate "
-        "summary from individual run lines; do not invent output labels."
+        "summary from individual run lines; do not invent output labels. Derive reported_metric.unit "
+        "from the exact printed expression. An unscaled mean of fractions stays a fraction even if "
+        "the paper reports percentages. A mean multiplied by 100 prints a percentage."
     ) + "\n\nComplete PDF and bounded source packet with selectable original spans:\n" + _canonical(_planning_view(packet))
 
 
