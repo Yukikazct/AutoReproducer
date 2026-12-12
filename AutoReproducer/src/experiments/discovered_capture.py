@@ -199,15 +199,68 @@ def cpu_tensor(value):
     return value.detach().clone()
 
 
-def expected_test_count(contract, index, labels):
+def sampled_partition(namespace, result, caller, rule):
+    """Preserve the actual direct sampler return before later training can alter it."""
+    if result is not namespace.get('data') or result is not caller.get('data'):
+        raise ValueError('Original split sampler must return the actual data object')
+    arguments = {'full': rule['mode'] == 'full', 'train_rate': rule['train_fraction'],
+                 'val_rate': rule['validation_fraction'], 'seed': namespace['seed']}
+    if not arguments['full']:
+        arguments['semi_rnd'] = True
+    for key, expected in arguments.items():
+        value = resolve_author_value(caller, {'name': 'args', 'attributes': [key]})
+        if type(value) is not type(expected) or value != expected:
+            raise ValueError('Observed native split argument differs from the selected entrypoint: ' + key)
+    fields = {key: namespace[key] for key in ('seed', 'num_classes', 'percls_trn', 'val_lb')}
+    if any(type(value) is not int for value in fields.values()):
+        raise ValueError('Original sampler needs integer seed, class count and split quotas')
+    for field in ('y', 'train_mask', 'val_mask', 'test_mask'):
+        value = resolve_author_value(namespace, {'name': 'data', 'attributes': [field]})
+        if not isinstance(value, torch.Tensor) or value.ndim != 1:
+            raise ValueError('Original seeded split needs one-dimensional labels and masks')
+        fields[field] = normalize_author_labels(value)[0] if field == 'y' else value.detach().cpu().clone()
+    return fields
+
+
+def _verify_seeded_partition(rule, index, labels, census, indices, partition):
+    seed = rule['seeds'][index]
+    quota = round(rule['train_fraction'] * len(labels) / len(census))
+    valid = round(rule['validation_fraction'] * len(labels))
+    actual = {'seed': seed, 'num_classes': len(census), 'percls_trn': quota, 'val_lb': valid}
+    if (not isinstance(partition, dict) or any(type(partition.get(key)) is not int or partition[key] != value
+            for key, value in actual.items()) or not torch.equal(partition['y'], labels)
+            or not isinstance(indices, torch.Tensor) or indices.dtype != torch.bool
+            or not torch.equal(partition['test_mask'], indices.detach().cpu())):
+        raise ValueError('Original sampler arguments, ordered labels or test mask differ from the frozen run')
+    # Advance a private generator exactly as the source does. A short class
+    # consumes no random draw, but equality still calls choice without replacement.
+    rng = np.random.RandomState(seed)
+    train = np.zeros(len(labels), dtype=bool)
+    values = labels.numpy()
+    for category in range(len(census)):
+        members = np.flatnonzero(values == category)
+        chosen = members if len(members) < quota else rng.choice(members, quota, replace=False)
+        train[chosen] = True
+    validation = np.zeros_like(train)
+    validation[rng.choice(np.flatnonzero(~train), valid, replace=False)] = True
+    for field, expected in (('train_mask', train), ('val_mask', validation), ('test_mask', ~(train | validation))):
+        if partition[field].dtype != torch.bool or not torch.equal(partition[field], torch.from_numpy(expected)):
+            raise ValueError('Independent seeded partition differs from the original ' + field)
+
+
+def expected_test_count(contract, index, labels, indices=None, partition=None):
     specification = contract['expected_test_samples']
     if not isinstance(specification, dict):
         return specification[index], None
-    classes, counts = torch.unique(labels.detach().cpu(), sorted=True, return_counts=True)
+    labels = labels.detach().cpu()
+    classes, counts = torch.unique(labels, sorted=True, return_counts=True)
     if not torch.equal(classes, torch.arange(len(classes), dtype=classes.dtype)):
         raise ValueError('Source-derived class split requires complete labels numbered from zero')
     census = counts.tolist()
-    return expected_from_census(specification, census), census
+    expected = expected_from_census(specification, census)
+    if 'seeds' in specification:
+        _verify_seeded_partition(specification, index, labels, census, indices, partition)
+    return expected, census
 
 
 def flatten(value, tensors):

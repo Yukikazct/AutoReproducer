@@ -364,6 +364,10 @@ def _planning_view(packet):
         if entry.get("dataset_evidence"):
             entry["dataset_evidence"].pop("text")
     view["evidence_excerpts"] = _planning_excerpts(packet)
+    from src.split_counts import seeded_split_hint
+    split = seeded_split_hint(packet, view['evidence_excerpts'])
+    if split:
+        view['program_detected_seeded_split'] = split
     from src.native_loop import discover_native_selections
     view['program_detected_native_selections'] = discover_native_selections(packet['repository']['files'])
     if packet.get('author_execution_only') is True:
@@ -1612,13 +1616,16 @@ def validate_plan(payload, packet, workspace):
         check_capture_partition(capture, effective_parameters, refs, selected_datasets)
     except ValueError as exc:
         raise PlanEvidenceError(str(exc)) from exc
-    if (capture.get('kind') == 'torch_classification_series'
-            and isinstance(capture.get('expected_test_samples'), dict)):
-        from src.split_counts import compile_split_rule
+    if capture.get('kind') == 'torch_classification_series':
+        from src.split_counts import compile_command_split, seeded_split_hint
+        samples = capture.get('expected_test_samples')
         train = next(step for step in accepted['steps'] if step['kind'] == 'train')
-        mode = _effective_author_parameters(packet, train, workspace).get('split', {}).get('value')
-        capture['expected_test_samples'] = compile_split_rule(capture['expected_test_samples'],
-            packet['repository']['files'], selected_mode=mode, references=refs)
+        if isinstance(samples, dict):
+            capture['expected_test_samples'] = compile_command_split(samples, packet, train, workspace, capture, refs)
+        elif hint := seeded_split_hint(packet, train=train, workspace=workspace):
+            raise PlanEvidenceError('The selected command computes test membership from all labels and per-run seeds. '
+                                    'Use the following original capture fields and cite all required evidence IDs: '
+                                    + _canonical(hint))
     counts = ["expected_optimizer_steps", "expected_test_samples"]
     if capture.get("kind") == "torch_classification_series":
         counts.append("expected_runs")
@@ -1811,6 +1818,13 @@ Available reviewed pins:
         " If counts are computed by the original stratified per-class training and global validation "
         "remainder algorithm, use expected_test_samples:{kind:'stratified_remainder',mode:'dense|sparse',"
         "rate_source:{path,function},sampler_source:{path,function}}. Cite both complete original functions. "
+        "A guarded __main__ entrypoint with full/semi_rnd rates and seeded NumPy RandomState.choice "
+        "uses mode:'full' or 'semi_rnd', rate_source:{path:entry_script,function:'__main__'} and "
+        "sampler_source:{path:imported_file,function:actual_sampler}. If program_detected_seeded_split "
+        "exists, copy its expected_test_samples object, expected_runs, labels, test_indices and scope. "
+        "Extend scope with the original validation selection if applicable. Include citations for ALL its "
+        "required_evidence_ids in capture.citations, covering the original parser, rate branch, quotas, "
+        "seed sequence, loop, sampler dispatch, sampler and mask helper. Never supply seeds or fractions. "
         "The program compiles their exact algorithm and selected command mode, then independently derives "
         "the count from all original labels in every run. Do not invent literal counts or fractions. "
         " Capture selectors are author identifiers, {name:'identifier',keys:['literal_dictionary_key',0]}, "
@@ -2150,6 +2164,12 @@ def _bounded_audit(value):
 def _planning_diagnostics(payload, packet, workspace, primary):
     """Collect independent schema/evidence errors in one pre-training repair."""
     problems = [f"{type(primary).__name__}: {primary}"]
+    if packet.get('experiment_protocol'):
+        from src.split_counts import seeded_split_hint
+        hint = seeded_split_hint(packet)
+        if hint:
+            problems.append('The original command supports this seeded split. Use its source-backed capture '
+                            'fields and cite all required evidence IDs: ' + _canonical(hint))
     if not isinstance(payload, dict) or payload.get("unsupported"):
         return problems
     try:
