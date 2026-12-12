@@ -387,6 +387,8 @@ class ReportViewModel:
                    recorded, deepcopy(_map(recovery.get('usage'))), collaboration, experiment,
                    deepcopy(_map(data.get('resource_assessment'))), build_analysis(data, conclusion),
                    {'plan': deepcopy(study.get('study') or optimization.get('resource_plan')),
+                    'baseline_elapsed_s': optimization.get('baseline_elapsed_s'),
+                    'budget_checks': deepcopy(optimization.get('budget_checks') or []),
                     'status': optimization.get('status'), 'reason': optimization.get('reason')}
                    if study or _map(_map(data.get('resource_assessment')).get('options')).get('mode') == 'explore' else {})
 

@@ -113,3 +113,29 @@ def test_dataset_plan_compiles_archive_hashes_from_actual_bytes(tmp_path):
     result = planner._datasets([dataset], citations, packet, workspace)
     assert result[0]['extraction']['archive_sha256'] == digest
     assert result[0]['extraction']['files']['new_data/train.txt']['bytes'] == 5
+    snapshot = {**fixture['snapshot'], 'resolved_sha': packet['repository']['revision']}
+    sources = prepare_plan_datasets(tmp_path, workspace, {'datasets': result}, snapshot,
+                                    offline=True)['sources']
+    assert planner._datasets([dataset], citations, packet, workspace, prepared_sources=sources) == result
+    with pytest.raises(ValueError, match='overwrite'):
+        planner._datasets([dataset], citations, packet, workspace)
+    (workspace / 'new_data/train.txt').write_bytes(b'0 0 0')
+    with pytest.raises(ValueError, match='Prepared ZIP'):
+        planner._datasets([dataset], citations, packet, workspace, prepared_sources=sources)
+
+
+def test_pinned_download_can_only_be_rechecked_against_the_original_receipt(tmp_path):
+    url, payload = 'https://example.org/original', b'input'
+    sha = hashlib.sha256(payload).hexdigest()
+    packet = {'file_inventory': {}}
+    citations = {'ref': {'source': 'repository', 'quote': f'{url} {sha} 5 bytes'}}
+    data = {'kind': 'https', 'target': 'input.bin', 'url': url, 'sha256': sha, 'bytes': 5, 'citations': ['ref']}
+    original = planner._datasets([data], citations, packet, tmp_path)
+    prepared = [{**data, 'verified': True}]
+    (tmp_path / 'input.bin').write_bytes(payload)
+    assert planner._datasets([data], citations, packet, tmp_path, prepared_sources=prepared) == original
+    with pytest.raises(ValueError, match='overwrite'):
+        planner._datasets([data], citations, packet, tmp_path)
+    (tmp_path / 'input.bin').write_bytes(b'other')
+    with pytest.raises(ValueError, match='HTTPS data'):
+        planner._datasets([data], citations, packet, tmp_path, prepared_sources=prepared)

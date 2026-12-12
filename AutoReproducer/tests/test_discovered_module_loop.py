@@ -154,6 +154,36 @@ def test_every_native_iteration_finishes_but_best_weights_are_evaluated(tmp_path
     assert (fixture['workspace'] / 'train.py').read_text('utf-8') == SOURCE
 
 
+def test_validation_snapshot_preserves_shared_nonleaf_cache_without_touching_author_graph(tmp_path):
+    def mutate(fixture):
+        use_module_loop(fixture)
+        workspace = fixture['workspace']
+        changes = {
+            'author_model.py': ('        return self.linear(features)',
+                                '''        if hasattr(self, 'cache'):
+            assert self.cache['last'][0] is self.last_output
+            if torch.is_grad_enabled():
+                assert self.last_output.grad_fn is not None
+        self.last_output = self.linear(features)
+        self.cache = {'last': [self.last_output]}
+        return self.last_output'''),
+            'train.py': ('    results.append(selected_test)',
+                         '''    assert model.last_output is output and output.grad_fn is not None
+    results.append(selected_test)'''),
+        }
+        for name, (old, new) in changes.items():
+            path = workspace / name
+            source = path.read_text('utf-8').replace(old, new)
+            path.write_text(source, encoding='utf-8')
+            fixture['snapshot']['files'][name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            next(c for c in fixture['proposal']['citations'] if c.get('path') == name)['quote'] = source
+
+    fixture, plan, spec_hash, execution = run_series(tmp_path, 'cpu', mutate)
+    result = verify_capture(plan, fixture['workspace'], execution, spec_hash)
+    assert [r['accuracy'] for r in result['independent_metrics']['runs']] == [1., 1., 1.]
+    assert all(r['validation_selection']['optimizer_steps'] < r['optimizer_steps'] for r in result['capture']['runs'])
+
+
 @pytest.mark.parametrize('mutate', [
     lambda scope: scope.update(loop_counter='idx+1'),
     lambda scope: scope['selection'].update(validation_metric='test_accuracy'),

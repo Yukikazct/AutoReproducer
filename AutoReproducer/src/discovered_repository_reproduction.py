@@ -1033,7 +1033,7 @@ class DiscoveredRepositoryReproduction:
                     raise ValueError("落盘来源包与冻结的实验依据不一致")
                 if not execution_only:
                     from src.strict_validation import assert_strict_plan
-                    assert_strict_plan(plan, packet, workspace)
+                    assert_strict_plan(plan, packet, workspace, prepared_sources=data['dataset_provenance']['sources'])
             assessment = data.get('resource_assessment') or {}
             if (assessment.get('options', {}).get('mode') == 'explore'
                     and assessment.get('spec_sha256') != data['spec_sha256']):
@@ -1117,7 +1117,8 @@ class DiscoveredRepositoryReproduction:
                         if digest(path) != recovered['sha256'] or path.stat().st_size != recovered['bytes']:
                             raise ValueError('自动恢复的作者输入在执行期间发生变化')
                     if not execution_only:
-                        assert_strict_plan(plan, stored_packet, workspace)
+                        assert_strict_plan(plan, stored_packet, workspace,
+                                           prepared_sources=data['dataset_provenance']['sources'])
                     for dataset in data["dataset_provenance"]["sources"]:
                         for name, record in dataset.get('extracted_files', {}).items():
                             path = workspace_path(workspace, name, 'frozen archive data', must_exist=True, forbid_git=True)
@@ -1529,7 +1530,8 @@ class DiscoveredRepositoryReproduction:
             verify_frozen_inputs()
             if not execution_only:
                 from src.strict_validation import verify_strict_execution
-                validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'])
+                validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'],
+                                                     prepared_sources=data['dataset_provenance']['sources'])
                 validation['dataset_provenance_verified'] = data['dataset_provenance']['verified']
                 data['strict_validation'].update(status='verified', result=validation['status'])
                 data['validation'] = validation

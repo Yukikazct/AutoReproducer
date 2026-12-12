@@ -45,8 +45,12 @@ def repository_probe(runner, workspace, directory, plan, snapshot, dataset, envi
     spec = assessment['spec_sha256']
     directory.mkdir(exist_ok=False)
     timeout = min(120, assessment['options']['budget_seconds'])
+    # Avoid timing the next repetition's setup as an update of the first run.
+    estimate = assessment.get('estimate', {})
+    single_run = estimate.get('steps_per_run') or estimate.get('max_steps_per_run')
+    requested = min(8, single_run) if single_run and single_run >= 3 else 8
     observation = {'status': 'running', 'source_spec_sha256': spec, 'step': plan['steps'][0]['id'],
-                   'steps_requested': 8, 'deadline_seconds': timeout}
+                   'steps_requested': requested, 'deadline_seconds': timeout}
     assessment['probe'] = observation
     try:
         _measure_prefix(runner, workspace, directory, plan, snapshot, dataset, environment, assessment, emit, observation)

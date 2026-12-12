@@ -42,6 +42,30 @@ def artifact_names(index):
     return [f"run_{index:03d}_{suffix}" for suffix in ("model.pt", "tensors.pt")]
 
 
+def snapshot_model(model):
+    """Copy the selected weights and cached forward values without copying autograd."""
+    # A module can retain intermediate outputs even during model.eval().
+    # PyTorch refuses deepcopy on those non-leaves. Pre-fill only their
+    # entries in the memo so repeated references stay shared in the copy.
+    memo, visited = {}, set()
+
+    def visit(value):
+        if id(value) in visited:
+            return
+        visited.add(id(value))
+        if type(value) is torch.Tensor and not value.is_leaf:
+            memo[id(value)] = value.detach().clone()
+        elif type(value) in (tuple, list, dict):
+            for item in value.values() if type(value) is dict else value:
+                visit(item)
+
+    for module in model.modules():
+        for name, value in vars(module).items():
+            if name not in {'_parameters', '_modules'}:
+                visit(value)
+    return deepcopy(model, memo)
+
+
 def model_source(model, script, config):
     implementation = getattr(getattr(type(model), "forward", None), "__code__", None)
     built_in = type(model).__module__.startswith("torch.nn.")
@@ -56,7 +80,7 @@ def model_source(model, script, config):
 
 
 @preserve_rng()
-def capture_return(namespace, index, observers, script, config, retained=None):
+def capture_return(namespace, index, observers, script, config, retained=None, partition=None):
     contract = config["capture"]
     model = retained['model'] if retained is not None else resolve_author_value(namespace, contract['model'])
     if not isinstance(model, torch.nn.Module):
@@ -95,10 +119,16 @@ def capture_return(namespace, index, observers, script, config, retained=None):
     raw_indices = retained['indices'] if retained is not None else (None if contract['test_indices'] is None
         else resolve_author_value(namespace, contract['test_indices']))
     indices = None if raw_indices is None else author_integer_tensor(raw_indices)
-    expected, census = _support.expected_test_count(contract, index, labels)
+    expected, census = _support.expected_test_count(contract, index, labels, indices, partition)
+    if partition is not None:
+        for field in ('train_mask', 'val_mask', 'test_mask'):
+            value = resolve_author_value(namespace, {'name': 'data', 'attributes': [field]})
+            if (not isinstance(value, torch.Tensor) or value.dtype != torch.bool
+                    or not torch.equal(partition[field], value.detach().cpu())):
+                raise ValueError('Original split mask changed during native training: ' + field)
     # Snapshot the model: observing a natural return must not change the
     # author's module mode, device or subsequent native program behavior.
-    model = deepcopy(model).eval()
+    model = snapshot_model(model).eval()
     with torch.no_grad():
         original = model(*inputs)
         selected, selected_labels = select(original, labels, indices, expected, contract.get('output_alignment', 'full_dataset'))
@@ -126,6 +156,7 @@ def capture_return(namespace, index, observers, script, config, retained=None):
         torch.jit.save(traced, str(ROOT / model_file))
         torch.save({"inputs": tuple(tensors), 'input_layouts': layouts, "labels": labels,
                     'raw_labels': saved_raw_labels, 'label_normalization': label_metadata, "test_indices": indices,
+                    **({'sampled_partition': partition} if partition is not None else {}),
                     "outputs": outputs.detach()}, ROOT / tensor_file)
     for key, _ in relevant:
         del observers[key]
@@ -139,6 +170,8 @@ def capture_return(namespace, index, observers, script, config, retained=None):
               "files_sha256": {name: sha(ROOT / name) for name in artifact_names(index)}}
     if census is not None:
         record['split_census'] = census
+    if partition is not None:
+        record.update(split_seed=partition['seed'], split_masks_verified=True)
     if retained is not None:
         record['validation_selection'] = {'source': contract['scope']['selection'],
                 'accuracy': retained['accuracy'], 'optimizer_steps': retained['optimizer_steps']}
@@ -175,6 +208,10 @@ def capture(config):
         if function_selection:
             loop = resolve_function_selection(scope_path.read_text('utf-8'), contract['scope'])
     observers, runs, return_instructions = {}, [], {}
+    samples = contract['expected_test_samples']
+    sampler = samples['sampler_source'] if isinstance(samples, dict) and 'seeds' in samples else None
+    sampler_path = (WORKSPACE / sampler['path']).resolve(strict=True) if sampler else None
+    partition = None
     total_updates = 0
     loop_state = {'pending': False, 'retained': None, 'frame': None}
 
@@ -191,7 +228,17 @@ def capture(config):
         total_updates += 1
 
     def profile(frame, event, result):
+        nonlocal partition
         code = frame.f_code
+        if (sampler and event == 'return' and code.co_name == sampler['function']
+                and Path(code.co_filename).resolve() == sampler_path):
+            caller = frame.f_back
+            if (partition is not None or caller is None or caller.f_code.co_name != target.name
+                    or caller.f_code.co_firstlineno != first_line
+                    or Path(caller.f_code.co_filename).resolve() != scope_path):
+                raise ValueError('Original seeded sampler must return exactly once per native run')
+            partition = _support.sampled_partition(frame.f_locals, result, caller.f_locals, samples)
+            return
         if (event != "return" or code.co_name != target.name or code.co_firstlineno != first_line
                 or Path(code.co_filename).resolve() != scope_path):
             return
@@ -209,7 +256,8 @@ def capture(config):
         if function_selection and loop_state['retained'] is None:
             raise ValueError('Complete native function returned without an original validation-selected model')
         runs.append(capture_return(namespace, len(runs), observers, script, config,
-                                   retained=loop_state['retained'] if function_selection else None))
+                                   retained=loop_state['retained'] if function_selection else None, partition=partition))
+        partition = None
         if function_selection:
             loop_state.update(retained=None, pending=False, frame=None)
 
@@ -239,7 +287,7 @@ def capture(config):
         value /= 100 if contract['scope']['selection']['result_unit'] == 'percent' else 1
         if not 0 <= value <= 1:
             raise ValueError('Author selected accuracy has inconsistent units')
-        loop_state['retained'] = {'model': deepcopy(model), 'parameter_ids': ids,
+        loop_state['retained'] = {'model': snapshot_model(model), 'parameter_ids': ids,
             'parameters_changed': changed, 'optimizer_steps': sum(item['steps'] for item in relevant),
             'accuracy': value,
             'inputs': deepcopy(tuple(resolve_author_value(namespace, key) for key in contract['forward_args'])),
@@ -336,7 +384,9 @@ def evaluate(config):
                 raise ValueError("Native series artifact changed before fresh evaluation")
         tensors = torch.load(ROOT / tensor_file, map_location="cpu", weights_only=True)
         label_metadata = _support.verify_label_normalization(tensors, captured)
-        expected_samples, census = _support.expected_test_count(contract, index, tensors['labels'])
+        partition = tensors.get('sampled_partition')
+        expected_samples, census = _support.expected_test_count(contract, index, tensors['labels'],
+                                                               tensors['test_indices'], partition)
         if census is not None and census != captured.get('split_census'):
             raise ValueError('Independent complete-label census differs from training')
         model = torch.jit.load(str(ROOT / model_file), map_location="cpu").eval()
@@ -361,6 +411,8 @@ def evaluate(config):
             runs[-1]['label_normalization'] = label_metadata
         if census is not None:
             runs[-1]['split_census'] = census
+        if partition is not None:
+            runs[-1].update(split_seed=partition['seed'], split_masks_verified=True)
         print(f"INDEPENDENT_NATIVE_RUN_EVALUATED index={index} accuracy={accuracy}", flush=True)
     check_sources(config)
     write("independent_metrics.json", {"version": 1, "pass": True, "spec_sha256": config["spec_sha256"],

@@ -437,7 +437,8 @@ def verify_strict_completion(result, pdf_hash, expected_repo):
     # Replays source/AST bindings, complete required process records, model and
     # tensor hashes, all run receipts and the frozen numerical rule; no training
     # or model calls are performed here.
-    replayed = verify_strict_execution(plan, packet, workspace, data['execution'], digest)
+    replayed = verify_strict_execution(plan, packet, workspace, data['execution'], digest,
+        prepared_sources=(data.get('dataset_provenance') or {}).get('sources', ()))
     assert all(validation.get(key) == value for key, value in replayed.items()), 'Strict validation differs from artifact replay'
     assert strict.get('binding') == replayed['strict_plan_verification'], 'Strict request receipt lost its source binding'
     assert data['execution'].get('strict_execution_verification') == validation
@@ -897,9 +898,12 @@ def verify_terminal_page(page, validation, strict_validation=False, *, result_da
             page.get_by_text(workflow['label'], exact=True).wait_for(timeout=30000)
     if strict_validation:
         if validation['is_reproduced']:
-            page.get_by_text('完整实验已完成，论文数值验收通过。', exact=True).wait_for(timeout=30000)
+            conclusion = page.get_by_text('完整实验已完成，论文数值验收通过。', exact=True)
         else:
-            page.get_by_text(re.compile(re.escape('选定论文实验已完成，独立评估数值未达到固定参考：'))).wait_for(timeout=30000)
+            conclusion = page.get_by_text(re.compile(re.escape('选定论文实验已完成，独立评估数值未达到固定参考：')))
+        # A Streamlit rerender may display both the progress card and the final
+        # result briefly. Require a visible copy of the exact verified outcome.
+        conclusion.filter(visible=True).first.wait_for(timeout=30000)
     elif (validation.get('reproduction_assessment') or {}).get('status') == 'completed':
         assessment = validation['reproduction_assessment']
         labels = {'reproduced': 'AI 判断复现成功', 'partially_reproduced': 'AI 判断部分复现',

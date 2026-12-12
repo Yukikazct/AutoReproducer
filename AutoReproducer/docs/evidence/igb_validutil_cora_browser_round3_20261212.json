@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-12",
+  "paper_id": "igb",
+  "source": "real_browser_pdf_upload",
+  "browser_trial": 3,
+  "unused_candidate_at_submission": false,
+  "acceptance_passed": false,
+  "product_commit": "ea6fe5ba986981318cf35bf7a09d0b8a0919a000",
+  "product_sha256": "a651c14669bb0eb5ff235d9f815b71fb692039e885cd3fe3b1016977b31ffa38",
+  "registry_sha256": "d27e56280f157bbdf99180dc66f7eb41ea28d628c4dd4d44ce0abf7f6cf9bff7",
+  "frozen_product_files_rechecked_after_run": 236,
+  "session_id": "20261212_213052",
+  "submitted_at_utc": "2026-12-12T13:30:38.655139+00:00",
+  "pdf_sha256": "ea21b97aa8703008859ea4079491d0b26adf12add6df035ebfba2305b1de9870",
+  "author_repository": {
+    "url": "https://github.com/THUDM/IGB",
+    "revision": "0731be2b8f72f02205fb884a83c27c6be88aea54"
+  },
+  "experiment_request": {
+    "method": "GCN + ValidUtil",
+    "dataset": "Cora",
+    "table": "2"
+  },
+  "source_repair": false,
+  "state": "ERROR",
+  "post_run_review": "The protocol also claimed that evaluation restored the true validation labels. In every captured run, all 500 validation entries matched the pseudo-labels and seven differed from the public labels. Line 77 of validutil/train_eval.py writes to the graph object and leaves data.y unchanged.",
+  "accepted_protocol": {
+    "attempt": 3,
+    "page": 3,
+    "reference_accuracy_percent": 85.8,
+    "runs": 10,
+    "protocol_sha256": "f7df26db8ce1746a4cdf83ffaf8d20559929056cbeaba2940d8b340da1f57b0a"
+  },
+  "strict_outcome": {
+    "requested": true,
+    "status": "failed",
+    "terminal_browser_outcome": "execution_failed",
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "failure_phase": "finish_execution",
+    "reason": "The author printed a fraction to three decimals. The final summary field declared percent, so the checker divided 0.856 by 100 and rejected the comparison with 0.8561.",
+    "independent_model_reloads": 10,
+    "independent_test_predictions": 10000
+  },
+  "author_execution": {
+    "device": "cpu",
+    "exit_code": 0,
+    "optimizer_steps": 2000,
+    "selection": "minimum validation loss",
+    "elapsed_seconds": 57.578,
+    "reported_accuracy_fraction": 0.856,
+    "reported_std_fraction": 0.003,
+    "author_source": "validutil/train_eval.py",
+    "source_lines": [
+      110,
+      139
+    ],
+    "source_sha256": "402d1cbfb318331717439d0d3a3aca64341367cfaad8081c65b73b7a232519a3",
+    "selection_result_unit": "fraction",
+    "declared_summary_unit": "percent",
+    "summary_interpreted_as_fraction": 0.00856
+  },
+  "automatic_comparison": {
+    "status": "unavailable",
+    "passed": false,
+    "reason": "The final summary unit check failed before paper comparison."
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "ebac67096735231903516c16db039d537e3f3b766d3063fdfd55a4a5b1d82233",
+    "zip_sha256": "0d4af81b83762d62ab0456e00a208c2c5304d1683330a2283cdf7bf11ec950db",
+    "markdown_in_zip_matches_download": true,
+    "zip_members": 7,
+    "zip_manifest_members_verified": 6
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released",
+    "freed_bytes": 1450772806
+  },
+  "evidence_sha256": {
+    "source_freeze": "68c8c876f4b2dd1d6919daeaedf4dd601c1d058f978876448244539eaf67ecf7",
+    "progress": "88d90f8723942a65bec8dda7f3e97d6d5e35292fb30063c3c7907e5ab59f4061",
+    "result": "0ebc26936100245939251ebcaff636174a1e26561e3782fb4c0d8c4f8d73ceba",
+    "experiment_spec": "5c38c8e5a0bb072afee467c7ff37aa7304310caa326185ef8b5ab73ed5ad98e6",
+    "execution": "3e6959b7cc27c1f2997c2b7aff35d66cddd409ebaa7ddddfcccbd8f228e11749",
+    "cleanup": "a8b6d12b1efc8e91f05d31108acfa3f5f453632d80f2d0a693367db431476059",
+    "capture": "c1f65e081f3bfd6fe881ef79ef6ede8bff439606950e5db9cdd6808cd1f9e8be",
+    "independent_metrics": "4f3b522b6c595ae6bea6afe39b7bd9c98cc9e98301d54db89955222c3979f522",
+    "native_stdout": "f75fa4314cc6db7476a093d76ca9023c63db756f2af41cff7d616e38e5cdb84a",
+    "evaluation_stdout": "828761864a314be4ad281d094162998325a095b5bbfc75cb0b81afbdb4c942bc"
+  },
+  "independent_evaluation": {
+    "exit_code": 0,
+    "device": "cpu",
+    "elapsed_seconds": 4.375,
+    "fresh_process": true,
+    "artifacts_rehashed": 20,
+    "models": 10,
+    "test_nodes_per_model": 1000,
+    "accuracy_fractions": [
+      0.85,
+      0.857,
+      0.857,
+      0.858,
+      0.857,
+      0.856,
+      0.86,
+      0.855,
+      0.857,
+      0.854
+    ],
+    "mean_accuracy_percent": 85.61,
+    "all_predictions_match": true,
+    "numpy_torch_crosscheck": true,
+    "matches_author_summary_at_printed_precision": true
+  }
+}

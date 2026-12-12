@@ -42,6 +42,13 @@ _NAMED_SUMMARY_RE = re.compile(
     r'\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])(?!\s*[:=])\s*(?P<percent>%)?', re.I)
 _BARE_UNCERTAINTY_RE = re.compile(
     r'(?:±|\+/?-|\\pm(?![A-Za-z]))\s*(?P<value>' + NUMBER_PATTERN + r')(?![\w.])', re.I)
+# A unit between the reduction and its value belongs to that metric. Require
+# the complete label so "test quad acc" cannot replace plain test accuracy.
+_SPLIT_PERCENT_SUMMARY = re.compile(
+    r'^\s*(?P<split>test|eval|evaluation|validation|valid|val|train|training)\s+'
+    r'(?P<name>' + _METRIC_LABEL + r')\s+(?P<aggregation>mean|average|avg|median)\s*'
+    r'\(\s*(?P<percent>%)\s*\)\s*[:=]\s*(?P<value>' + NUMBER_PATTERN + r')'
+    r'(?=\s*%?\s*(?:(?:±|\+/?-)\s*' + NUMBER_PATTERN + r'\s*%?)?\s*$)', re.I)
 _FINAL_SPACE_METRIC = re.compile(
     r'\s*Final\s+(?P<split>train|test|validation)\s+(?P<name>' + _METRIC_LABEL + r')\s+'
     r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
@@ -436,6 +443,8 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                 line = label[1] + ' ' + scalar['value']
         previous_end = 0
         named_summaries = list(_NAMED_SUMMARY_RE.finditer(line))
+        if percent_summary := _SPLIT_PERCENT_SUMMARY.match(line):
+            named_summaries.append(percent_summary)
         summaries = [*named_summaries, *(match for match in _SUMMARY_RE.finditer(line)
             if not any(named.start() <= match.start() < named.end() for named in named_summaries))]
         matches = [(match, True) for match in summaries]
@@ -443,7 +452,7 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                     if not any(summary.start() <= match.start() < summary.end() for summary in summaries)]
         matches.sort(key=lambda item: item[0].start())
         for index, (match, summary) in enumerate(matches):
-            named_summary = match.re is _NAMED_SUMMARY_RE
+            named_summary = match.re in (_NAMED_SUMMARY_RE, _SPLIT_PERCENT_SUMMARY)
             # 脚本自印的论文参考值不能覆盖真实测量。
             prefix = re.split(r"[,;，；|]", line[previous_end:match.start()])[-1]
             previous_end = match.end()

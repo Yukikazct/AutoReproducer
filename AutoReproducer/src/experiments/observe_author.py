@@ -63,11 +63,16 @@ for item in step.get('output_directories', []):
 updates = 0
 parameter_context = set()
 observed_optimizers = set()
+torch_seeds = set()
 
 
 def after_step(optimizer, args, kwargs):
     global updates
     updates += 1
+    # The default CPU generator is readable without advancing its state.
+    # Two distinct values suffice to rule out a single seed for this command.
+    if len(torch_seeds) < 2:
+        torch_seeds.add(torch.initial_seed())
     if id(optimizer) not in observed_optimizers:
         observed_optimizers.add(id(optimizer))
         parameter_context.update((parameter.device.type, str(parameter.dtype).removeprefix('torch.'))
@@ -152,6 +157,8 @@ finally:
 devices = sorted({device for device, _ in parameter_context})
 # Parameter dtype is not evidence of the operation precision under AMP/TF32.
 runtime_settings = {'device': devices[0]} if len(devices) == 1 else {}
+if torch_seeds:
+    runtime_settings['torch_cpu_seed'] = next(iter(torch_seeds)) if len(torch_seeds) == 1 else 'multiple'
 receipt = {'spec_sha256': config['spec_sha256'], 'step': step,
            'natural_return': True, 'optimizer_steps': updates,
            'runtime_settings': runtime_settings, 'parameter_dtypes': sorted({dtype for _, dtype in parameter_context}),

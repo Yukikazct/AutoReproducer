@@ -61,6 +61,21 @@ def test_verified_single_update_is_timed_even_when_full_workload_is_unknown(tmp_
     assert '0.030–0.060 秒' in report and '声明的轮数上限' in report and 'entry.py:12' in report
 
 
+def test_budget_uses_the_same_explicit_command_as_the_training_loop(tmp_path):
+    script = SCRIPT.replace('args = parser.parse_args()', """parser.add_argument('--lr', type=float, default=0.1)
+parser.add_argument('--seed', type=int, default=42)
+args = parser.parse_args()""")
+    plan, packet = freeze(tmp_path, script)
+    plan['steps'][0]['argv'] += ['--lr=.01', '--epochs', '40', '--seed=17']
+    result = assess(tmp_path, plan, packet)
+    assert result['estimate']['steps_per_epoch'] == 1
+    assert result['estimate']['max_steps_per_run'] == 40
+    assert result['estimate']['steps_per_run'] is None
+    assert '命令指定 --epochs 40' in '\n'.join(assessment_lines({'resource_assessment': result}))
+    plan['steps'][0]['argv'] += ['--epochs=25']
+    assert assess(tmp_path, plan, packet)['estimate']['steps_per_epoch'] is None
+
+
 @pytest.mark.parametrize(('old', 'new'), [
     ('    optimizer.step()', '    if epoch % 2:\n        optimizer.step()'),
     ('    optimizer.step()', '    optimizer.step()\n    optimizer.step()'),

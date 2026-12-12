@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_on": "2026-12-03",
+  "updated_on": "2026-12-12",
   "policy": "Paper identity spans aliases and PDF versions. Trial outcomes never imply independent numerical verification.",
   "papers": [
     {
@@ -2608,6 +2608,153 @@
         }
       ],
       "retirement_reason": "The first strict browser attempt exposed an argv citation mismatch. The recorded trial is now used to investigate protocol grounding and table pairing."
+    },
+    {
+      "id": "qw-loss",
+      "title": "A Quasi-Wasserstein Loss for Learning Graph Neural Networks",
+      "aliases": ["QW Loss"],
+      "source_ids": ["arxiv:2310.11762", "doi:10.1145/3589334.3645586"],
+      "pdf_sha256": ["e436f9760f82b9fc23ea24d77ba43153ce7a0823e4e65090519047d02d9e320d"],
+      "repository_url": "https://github.com/SDS-Lab/QW_Loss",
+      "repository_revision": "fc14f4dd34475c6b1423b4bbed47666791e0b330",
+      "status": "regression",
+      "retirement_reason": "The first browser trial exposed a mismatch between the requested traditional GAT variant and the quoted paper row.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "preflight_verified",
+          "experiment": "Table 2, traditional GAT (2) on Chameleon, 64.31% mean accuracy. The README gives the Original command. The author entrypoint defaults to ten runs.",
+          "evidence": "https://github.com/SDS-Lab/QW_Loss/blob/fc14f4dd34475c6b1423b4bbed47666791e0b330/README.md"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "author_completed_comparison_unavailable",
+          "frozen_commit": "031776e435aadd3cbcf3ea9e274ba47812c666c6",
+          "experiment": "The original GAT command finished ten Chameleon runs and 2,049 optimizer updates. The browser could not verify the Table 2 row. Strict verification was not requested. No model was independently reloaded.",
+          "evidence": "docs/evidence/qw_loss_gat_chameleon_browser_20261212.json"
+        }
+      ]
+    },
+    {
+      "id": "fspecgnn",
+      "title": "Full-Spectrum Graph Neural Networks: Expressive and Scalable",
+      "aliases": ["Full Spectrum Graph Neural Network: Expressive and Scalable"],
+      "source_ids": ["arxiv:2605.05759"],
+      "pdf_sha256": ["dbc06f1e03d1575e125ef92ce53dabac05999269cd043a5f711d5adc97e8a695"],
+      "repository_url": "https://github.com/xwangxshi/FSpecGNN",
+      "repository_revision": "193272dad5b1b4cdb6982af0e90fe96c687b7e07",
+      "status": "regression",
+      "retirement_reason": "The first strict browser trial exposed a graph direction conflict between the paper and the Chameleon loader.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "preflight_verified",
+          "experiment": "Page 8 Table 1, FSpecGNN(Cheb) on Chameleon, 33.09% mean accuracy. Heterophily/small/reproduce.md specifies Cheb_GAT and --semi_rnd. Ten native seeds, validation loss minimum, up to 1000 epochs. The bundled filtered data has 890 nodes in five classes. The command replaces the saved masks with 20 train, 22 validation and 848 test nodes per run.",
+          "data_sha256": "5a2d40701407188f1661d37a326484b49cc15251e0dedaa7bd380873dac80f21",
+          "evidence": "https://github.com/xwangxshi/FSpecGNN/blob/193272dad5b1b4cdb6982af0e90fe96c687b7e07/Heterophily/small/reproduce.md"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_protocol_conflict_author_completed",
+          "frozen_commit": "13974344ede6da08d33e48a74b076b798f610dd4",
+          "experiment": "The paper specifies a directed graph. The Chameleon loader adds reverse edges. The author command completed ten runs and 2,086 optimizer updates. The browser could not verify the Table 1 comparison. No model was independently reloaded.",
+          "evidence": "docs/evidence/fspecgnn_cheb_chameleon_browser_20261212.json"
+        }
+      ]
+    },
+    {
+      "id": "igb",
+      "title": "Rethinking the Setting of Semi-supervised Learning on Graphs",
+      "aliases": ["ValidUtil"],
+      "source_ids": ["arxiv:2205.14403"],
+      "pdf_sha256": ["ea21b97aa8703008859ea4079491d0b26adf12add6df035ebfba2305b1de9870"],
+      "repository_url": "https://github.com/THUDM/IGB",
+      "repository_revision": "0731be2b8f72f02205fb884a83c27c6be88aea54",
+      "status": "regression",
+      "retirement_reason": "Static screening informed the explicit public split and author code declaration fixes.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "static_review",
+          "experiment": "Table 2, GCN + ValidUtil Cora. 85.8% test accuracy, public split with 1,000 test nodes, ten runs in the original script.",
+          "evidence": "https://github.com/THUDM/IGB/blob/0731be2b8f72f02205fb884a83c27c6be88aea54/validutil/final_scripts.sh"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_protocol_unavailable_author_fallback_completed",
+          "frozen_commit": "4b987e73dbf75dfb3473ba0219aca35907577a02",
+          "experiment": "The first browser regression encountered a mirrored Markdown copy of Table 2 and truncated protocol responses. The original ten-run GCN + ValidUtil command finished 2,000 optimizer updates on Cora. The browser could not verify the paper comparison. No model was independently reloaded.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_plan_rejected_author_completed_comparison_unavailable",
+          "frozen_commit": "49f18be1d2c24282302168474dcc614b3302c784",
+          "experiment": "The second browser regression accepted the Table 2 protocol but rejected the loader declaration. The original GCN + ValidUtil command completed 2,000 updates. The comparison could not verify the Cora cell. No model was independently reloaded.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round2_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_summary_unit_failed_after_independent_evaluation",
+          "frozen_commit": "ea6fe5ba986981318cf35bf7a09d0b8a0919a000",
+          "experiment": "In the third browser regression, a separate process reloaded ten models and evaluated 1,000 Cora test nodes per model. Mean accuracy was 85.61%. The final summary incorrectly declared the author's fraction 0.856 as a percentage. Strict acceptance failed before paper comparison.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round3_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_browser_reproduced_post_run_protocol_conflict",
+          "frozen_commit": "66af6095348348712c47e130e570da69ce617de9",
+          "experiment": "The fourth browser regression reported reproduced after ten independent model reloads and 85.61% accuracy on 1,000 Cora test nodes per model. A subsequent review found that the protocol incorrectly claimed restoration of true validation labels. Seven of the 500 validation labels differed from the public labels in every run. This trial remains regression evidence.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round4_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_label_conflict_correction_truncated_author_fallback",
+          "frozen_commit": "e3d028a7e5caad0ceba22dac14e836b90402ad14",
+          "experiment": "The fifth run rejected the unsupported claim of restored validation labels. The next response was truncated. Only author execution completed.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round5_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "strict_verified_reference_met_after_report_reconnect",
+          "frozen_commit": "b37580e963be4420787dbae468385402317249f0",
+          "experiment": "The sixth run correctly recorded validation selection using the bundled pseudo-labels. A second process reloaded ten selected models and verified 8,561 correct predictions out of 10,000 against original test labels. Mean accuracy was 85.61% versus Table 2 at 85.8%. The browser verifier initially matched two identical status labels. Reconnecting the same run verified the conclusion, downloads and history.",
+          "evidence": "docs/evidence/igb_validutil_cora_browser_round6_20261212.json"
+        }
+      ]
+    },
+    {
+      "id": "dssgnn",
+      "title": "A Unified Uncertainty Representation for Graph Neural Networks via Doubly-Spectral Stochastic Expansion",
+      "aliases": ["DSS-GNN"],
+      "source_ids": ["arxiv:2609.35703"],
+      "pdf_sha256": ["f658ce5aea6b899fed75a336c95e3c900b9060d57c9eb2fe68f232aea04a5b5e"],
+      "repository_url": "https://github.com/heraclixus/DSSGNN",
+      "repository_revision": "055a8f123faec7ab602f035514b5422993defad6",
+      "status": "regression",
+      "retirement_reason": "The initial browser trial used CUDA despite the paper reporting CPU for Cornell. A later CPU run is a regression check.",
+      "history": [
+        {
+          "date": "2026-12-12",
+          "outcome": "preflight_verified",
+          "experiment": "Ordinary browser comparison of DSS-GNN on Cornell. Table 1 mean-logit test accuracy is 85.11% with a standard deviation of 5.12 percentage points over 10 runs. Table 12 specifies P=1, regularization 0.01 and S=4. The Cornell experiment uses CPU and the corrected graph. The source replaces stored masks with stratified samples.",
+          "evidence": "https://github.com/heraclixus/DSSGNN/blob/055a8f123faec7ab602f035514b5422993defad6/scripts/run_best_configs_acc_ece.py"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "cuda_execution_failed",
+          "frozen_commit": "e3be844cb4ba591e3475e9d73e5a36c30f0b2ff6",
+          "experiment": "Table 1 DSS-GNN, Cornell. Only one run returned a score before the CUDA runtime failed. No mean or validated comparison was available.",
+          "evidence": "docs/evidence/dssgnn_cornell_browser_20261212.json"
+        },
+        {
+          "date": "2026-12-12",
+          "outcome": "cpu_author_completed_comparison_unavailable",
+          "frozen_commit": "e2d5bfe26e4ffd8b6dbbb9e0b8ec5fa0fc93b636",
+          "experiment": "CPU regression completed 10 Cornell runs and 3131 optimizer updates. The author printed 86.81% versus 85.11% in Table 1. The browser missed the test mean and rejected invalid excerpt IDs. An offline parser replay recovered the mean. The paper comparison remains unverified.",
+          "evidence": "docs/evidence/dssgnn_cornell_cpu_browser_20261212.json"
+        }
+      ]
     }
   ]
 }

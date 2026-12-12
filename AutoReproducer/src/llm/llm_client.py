@@ -190,6 +190,20 @@ class LLMClient:
         """Whether this thread confirmed a recoverable provider cutoff for this task."""
         return getattr(self._planner_retry, "identity", None) == (self.base_url, self.model, task)
 
+    def continue_protocol_correction(self) -> bool:
+        """Keep a proven cutoff workaround within this protocol's existing correction budget."""
+        identity = (self.base_url, self.model, 'experiment_protocol')
+        if (getattr(self._planner_retry, 'completed_correction', None) != identity
+                or self.last_protocol_transport.get('finish_reason') != 'stop'):
+            return False
+        self._planner_retry.identity = identity
+        return True
+
+    def clear_protocol_correction(self):
+        for field in ('identity', 'completed_correction'):
+            if getattr(self._planner_retry, field, None) == (self.base_url, self.model, 'experiment_protocol'):
+                setattr(self._planner_retry, field, None)
+
     @property
     def last_comparison_transport(self):
         """Measured provider metadata for this thread's latest comparison request."""
@@ -205,12 +219,15 @@ class LLMClient:
         return dict(getattr(self._planner_retry, "paper_batch_transport", {}))
 
     def enable_partial_comparison_retry(self, error: json.JSONDecodeError) -> bool:
-        """Apply a proven cutoff to the comparison caller's existing JSON correction."""
-        identity = (self.base_url, self.model, "author_claim_comparison")
-        pending = getattr(self._planner_retry, "partial_comparison", None)
+        return self.enable_partial_json_retry("author_claim_comparison", error)
+
+    def enable_partial_json_retry(self, task: str, error: json.JSONDecodeError) -> bool:
+        """Apply this request's measured cutoff to the caller's existing JSON correction."""
+        identity = (self.base_url, self.model, task)
+        pending = getattr(self._planner_retry, "partial_json", None)
         if pending is None or not isinstance(error, json.JSONDecodeError):
             return False
-        self._planner_retry.partial_comparison = None
+        self._planner_retry.partial_json = None
         if pending != (identity, hashlib.sha256(error.doc.encode("utf-8", errors="surrogatepass")).digest()):
             return False
         # The standard decoder points at the opening quote of an unterminated
@@ -228,9 +245,10 @@ class LLMClient:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
         transport = {}
         self._planner_retry.protocol_transport = transport if task == "experiment_protocol" else {}
+        self._planner_retry.completed_correction = None
         self._planner_retry.paper_batch_transport = transport if task == "paper_reader_batch" else {}
         self._planner_retry.comparison_transport = {}
-        self._planner_retry.partial_comparison = None
+        self._planner_retry.partial_json = None
         if not self.base_url:
             return ("[LLM API Error: 未配置 base_url——请传入 base_url 参数或"
                     "设置环境变量 LLM_BASE_URL]")
@@ -260,6 +278,8 @@ class LLMClient:
         retry_identity = (self.base_url, self.model, task)
         if self.has_reasoning_cutoff_retry(task):
             payload["thinking"] = {"type": "disabled"}
+            if task == 'experiment_protocol':
+                self._planner_retry.completed_correction = retry_identity
         if task in {"experiment_protocol", "paper_reader_batch"}:
             transport.update(output_token_limit=payload["max_tokens"],
                              thinking_disabled=payload.get("thinking") == {"type": "disabled"})
@@ -297,10 +317,11 @@ class LLMClient:
                         transport["visible_content_chars"] = len(message["content"])
                 else:
                     self._planner_retry.comparison_transport = measured
-                if (task == "author_claim_comparison" and official_cutoff and isinstance(content, str) and content.lstrip().startswith("{")
+                if (task in {"author_claim_comparison", "experiment_protocol"} and official_cutoff
+                        and isinstance(content, str) and content.lstrip().startswith("{")
                         and type(reasoning) is int and type(completion) is int
                         and 0 < reasoning < completion <= self.max_tokens and 2 * reasoning > completion):
-                    self._planner_retry.partial_comparison = (
+                    self._planner_retry.partial_json = (
                         retry_identity, hashlib.sha256(content.strip().encode("utf-8", errors="surrogatepass")).digest())
             if (official_cutoff and not content.strip() and message.get("reasoning_content")
                     and task in {"experiment_protocol", "discovered_repository_plan",

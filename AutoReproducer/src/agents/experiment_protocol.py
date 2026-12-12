@@ -6,6 +6,7 @@ import re
 
 from src.base_agent import BaseAgent
 from src.author_series_bound import direct_series_bound
+from src.protocol_validation_labels import validation_label_conflict
 from src.discovered_repository_plan import (PlanEvidenceError, _canonical, _citations, _has_value,
     CPU_COMPATIBILITY_PINS, _PACKAGE_IMPORTS, _add_requested_files, _json_response,
     _planning_view, _references, _source_request_kinds, _source_request_progress, _steps, _digest,
@@ -177,6 +178,9 @@ def validate_experiment_protocol(payload, packet, workspace):
            citations, packet, workspace)
     actual_parameters = _effective_author_parameters(packet, steps[0], workspace)
     entry = steps[0]['entrypoint'].get('source_path')
+    conflict = validation_label_conflict(payload, packet['repository']['files'], entry, citations)
+    if conflict:
+        raise PlanEvidenceError(conflict)
     native_bound = direct_series_bound(packet['repository']['files'], entry, actual_parameters)
     if native_bound is not None:
         name, runs, line = native_bound
@@ -188,9 +192,16 @@ def validate_experiment_protocol(payload, packet, workspace):
         if bound.get('partition') and count != declaration['value']:
             raise PlanEvidenceError(f"Paper repetition count {count} conflicts with the selected author's "
                 f"{name}={declaration['value']} from {bound['path']} ({bound['sha256']}).")
+    unbound = [p['name'] for p in training['parameters'] if p['name'] not in actual_parameters]
+    if unbound:
+        names = ', '.join(sorted(actual_parameters)) or '(none)'
+        raise PlanEvidenceError('Selected experiment parameter conflicts with its actual author command/default: '
+                                + ', '.join(unbound) + '. Bindable training.parameters names for this command: '
+                                + names + '. Keep hard-coded optimizer arguments in training.description with '
+                                'their source in training.citations. Retain every applicable CLI/config value.')
     for parameter in training['parameters']:
-        actual = actual_parameters.get(parameter['name'])
-        if actual is None or actual['value'] != parameter['value']:
+        actual = actual_parameters[parameter['name']]
+        if actual['value'] != parameter['value']:
             raise PlanEvidenceError('Selected experiment parameter conflicts with its actual author command/default: '
                                     + parameter['name'])
     alignment = payload['alignment']
@@ -247,6 +258,14 @@ class ExperimentProtocolAgent(BaseAgent):
         self.attempts = []
 
     def run(self, packet, workspace):
+        try:
+            return self._select_protocol(packet, workspace)
+        finally:
+            clear = getattr(self.llm, 'clear_protocol_correction', None)
+            if callable(clear):
+                clear()
+
+    def _select_protocol(self, packet, workspace):
         self.attempts = []
         if self.llm is None or getattr(self.llm, 'mock_mode', False):
             raise PlanEvidenceError('Experiment protocol selection requires a real model')
@@ -288,6 +307,11 @@ class ExperimentProtocolAgent(BaseAgent):
                 'Use explicit source relationships; a single invocation is insufficient for a paper mean over N runs. '
                 'Separate training termination from model selection: early stopping does not establish which '
                 'weights are evaluated. Trace the original criterion and checkpoint save/load or model retention. '
+                'If validation labels are replaced, trace the exact assignment target and the tensor read by '
+                'the evaluator. Writing graph[mask] = saved after replacing graph.y[mask] does not restore '
+                'graph.y[mask]. If the evaluator still reads the pseudo-labels, describe that consistently in '
+                'dataset.split, dataset.preprocessing, training.description and model_selection. Never infer '
+                'that evaluation uses true labels just because a copy of the original labels was saved. '
                 'program_detected_native_selections lists AST-resolved original branches supported by the runtime. '
                 'A listed snapshot_after_original_validation_result_assignment captures the matching model at that '
                 'original selection point; author_checkpoint_required=false means author checkpoint files are NOT '
@@ -331,7 +355,10 @@ class ExperimentProtocolAgent(BaseAgent):
                 'each at most 8 paths; a mixed request consumes both budgets. Do not invent unseen contents. '
                 'The program follows exact pinned local imports automatically within the total source '
                 'file/byte bounds; these deterministic reads do not spend model request rounds. '
-                'Training parameters should use actual author CLI/config names. '
+                'training.parameters accepts only bindable author CLI/config names. Keep hard-coded optimizer '
+                'arguments and the optimizer class in training.description with their exact training.citations. '
+                'For example, a literal lr=0.01 inside an optimizer constructor alone creates no lr option. '
+                'If the constructor reads args.lr, include the effective lr parameter instead. '
                 'For an explicitly supplied command-line value, cite the selected original launcher line containing '
                 'that flag AND value; an argparse default for the same flag is not evidence for an override. '
                 'Use the applicable argparse default only when the selected original command omits that flag. '
@@ -367,6 +394,12 @@ class ExperimentProtocolAgent(BaseAgent):
                 'When a kind is exhausted, do not request that kind again; return a complete protocol '
                 'or an evidence-linked insufficient/conflict judgment from the already-read sources.\n'
                 + 'Protocol evidence:\n' + _canonical(_planning_view(packet)))
+            if self.attempts and self.attempts[-1]['status'] in ('sources_read', 'validation_failed'):
+                # A structurally valid answer may still need corrections to its
+                # evidence. Avoid spending the last attempt on the same cutoff.
+                resume = getattr(self.llm, 'continue_protocol_correction', None)
+                if callable(resume) and resume() is True:
+                    self.attempts[-1]['correction_transport'] = 'preserve_protocol_cutoff_retry'
             response = self.llm.chat(prompt, system_prompt=self.system_prompt, temperature=0,
                                      task='experiment_protocol')
             record = {'attempt': len(self.attempts) + 1, 'prompt_chars': len(prompt),
@@ -421,6 +454,11 @@ class ExperimentProtocolAgent(BaseAgent):
                     exc.planning_evidence['attempts'] = deepcopy(self.attempts)
                     raise
                 failures.append(feedback)
+                if (phase == 'parse' and len(failures) < _SCHEMA_FAILURE_LIMIT
+                        and isinstance(exc.__cause__, json.JSONDecodeError)):
+                    enable_retry = getattr(self.llm, 'enable_partial_json_retry', None)
+                    if callable(enable_retry) and enable_retry('experiment_protocol', exc.__cause__) is True:
+                        record['correction_transport'] = 'disable_thinking_after_truncated_json'
         raise PlanEvidenceError('No evidence-bound experiment protocol: ' + feedback,
             planning_evidence={'stage':'experiment_protocol','schema_failures':failures,
                                'source_requests':requests,

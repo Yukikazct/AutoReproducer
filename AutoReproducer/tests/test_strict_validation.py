@@ -77,6 +77,50 @@ def test_valid_review_and_protocol_are_rechecked_without_model_calls(strict_plan
     assert (packet, plan) == original
 
 
+@pytest.mark.parametrize('change', [None, 'extra', 'altered', 'missing', 'loader', 'plan'])
+def test_replay_recompiles_the_loader_and_only_accepts_its_verified_files(tmp_path, change):
+    from test_author_loader_pipeline import with_loader
+    fixture = make_experiment(tmp_path)
+    with_loader(fixture)
+    workspace = fixture['workspace']
+    packet = planner.build_evidence_packet(fixture['pdf'], workspace, fixture['snapshot'])
+    packet['author_execution_only'] = False
+    raw = fixture_protocol(fixture['proposal'], planner._planning_view(packet))
+    packet['experiment_protocol'] = validate_experiment_protocol(raw, packet, workspace)
+    plan = planner.propose_plan(PlannedLLM(fixture['proposal']), packet, workspace)
+    loader = plan['datasets'][0]
+    assert assert_strict_plan(plan, packet, workspace)['status'] == 'verified'
+    if change == 'plan':
+        unreviewed = planner.validate_plan(fixture['proposal'], packet, workspace)
+        unreviewed['datasets'][0]['arguments']['normalize_features'] = True
+        rehash(unreviewed)
+        reviewed = planner.review_plan(PlannedLLM(fixture['proposal']), unreviewed, packet, workspace)
+        with pytest.raises(ValueError, match='no longer matches'):
+            assert_strict_plan(reviewed, packet, workspace)
+        return
+    root = workspace / loader['root']
+    root.mkdir(parents=True)
+    path = root / 'original'
+    path.write_bytes(b'abc')
+    sources = [{'kind': 'author_loader', 'loader': deepcopy(loader), 'verified': True,
+                'files': {path.relative_to(workspace).as_posix(): {'bytes': 3, 'sha256': planner._digest(b'abc')}}}]
+    with pytest.raises(ValueError, match='fresh directory'):
+        assert_strict_plan(plan, packet, workspace)
+    if change == 'extra':
+        (root / 'other').write_bytes(b'bad')
+    elif change == 'altered':
+        path.write_bytes(b'bad')
+    elif change == 'missing':
+        path.unlink()
+    elif change == 'loader':
+        sources[0]['loader']['name'] = 'Other'
+    if change:
+        with pytest.raises(ValueError, match='Prepared'):
+            assert_strict_plan(plan, packet, workspace, prepared_sources=sources)
+    else:
+        assert assert_strict_plan(plan, packet, workspace, prepared_sources=sources)['status'] == 'verified'
+
+
 def test_replay_retains_validated_unused_dependency_audit(tmp_path):
     fixture = make_experiment(tmp_path)
     packet = planner.build_evidence_packet(fixture['pdf'], fixture['workspace'], fixture['snapshot'])

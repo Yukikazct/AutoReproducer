@@ -37,9 +37,12 @@ def study_harness(tmp_path,monkeypatch):
             events.append(("train",label,reserve_s))
             if state.get('interrupt_at')==label:
                 raise state.get('exception',KeyboardInterrupt)('stopped')
+            if label in state.get('remaining_after', {}):
+                state['remaining'] = state['remaining_after'][label]
             metrics={"psnr":state["candidate_value"] if candidate else 30.}
             return {"label":label,"candidate":candidate,"status":"completed","metrics":metrics,
-                    "validation":{"metrics_comparison":{"actual":metrics}},"elapsed_s":.1}
+                    "validation":{"metrics_comparison":{"actual":metrics}},
+                    "elapsed_s": state.get('elapsed', {}).get(label, .1)}
         def holdout(self,label):
             assert self.selection_closed
             assert any(e[1]=="candidate_2022" for e in events)
@@ -84,12 +87,72 @@ def test_adaptive_study_uses_the_measured_shortlist_without_an_llm(study_harness
     assert len(result["trials"]) == 1
 
 
+@pytest.mark.parametrize(('slow_trial', 'elapsed', 'remaining', 'phase', 'reserve', 'training_count'), [
+    ('baseline_2021', 30, 90, 'candidate_training', 85, 1),
+    ('candidate_1_2021', 35, 60, 'confirmation_training', 70, 2),
+])
+def test_full_trial_time_can_narrow_search_and_preserve_paired_confirmation(
+        study_harness, slow_trial, elapsed, remaining, phase, reserve, training_count):
+    _, state, events = study_harness
+    state.update(elapsed={slow_trial: elapsed}, remaining_after={slow_trial: remaining})
+    decision = {'baseline_s': 10, 'reserve_s': 45, 'candidates': [
+        {'parameter': 'learning_rate', 'value': .0002, 'estimate_s': 10}]}
+    result = validate_candidates(SimpleNamespace(llm=None), method_profile('siren_camera_quick'),
+                                 {'run_dir': str(state['run_dir'])}, {'budget_seconds': 180},
+                                 time.monotonic(), lambda e: None, adaptive=decision)
+    assert result['status'] == 'budget_insufficient' and not result['optimized']
+    assert result['resource_plan'] == decision and result['baseline'] == {'psnr': 30.}
+    check = result['budget_checks'][-1]
+    assert check['phase'] == phase and check['reserve_s'] == reserve and not check['admitted']
+    assert len(events) == training_count and all(event[0] == 'train' for event in events)
+    assert result['confirmation_training'] == result['confirmation'] == []
+
+
 def test_winning_validation_score_is_not_enough(study_harness):
     run,state,events=study_harness
     state["holdout_candidate"]=30.01
     result=run()
     assert not result["optimized"]
     assert result["status"]=="tested_no_gain"
+
+
+@pytest.mark.parametrize(('remaining', 'confirmed'), [(45, True), (43, False)])
+def test_pruned_expensive_candidate_does_not_set_a_cheaper_winners_confirm_budget(
+        study_harness, remaining, confirmed):
+    from src.resource_assessment import budget_candidates
+
+    _, state, events = study_harness
+    profile = {'parameters': {'batch_time': 10}, 'search_space': {'batch_time': [5, 40]}}
+    assessment = {'options': {'max_candidates': 2}, 'probe': {'evaluation_s': 3}}
+    plan = budget_candidates(assessment, profile, 10, 180, {})
+    assert [c['estimate_s'] for c in plan['candidates']] == [10, 40]
+    assert plan['reserve_s'] == 74
+    state.update(elapsed={'baseline_2021': 10, 'candidate_1_2021': 10},
+                 remaining_after={'baseline_2021': 60, 'candidate_1_2021': remaining})
+    result = validate_candidates(SimpleNamespace(llm=None), method_profile('siren_camera_quick'),
+                                 {'run_dir': str(state['run_dir'])}, {'budget_seconds': 180},
+                                 time.monotonic(), lambda e: None, adaptive=plan)
+    checks = result['budget_checks']
+    assert [(check['reserve_s'], check['admitted']) for check in checks] == [
+        (44, True), (74, False), (44, confirmed)]
+    assert result['status'] == ('validated_gain' if confirmed else 'budget_insufficient')
+    assert len([event for event in events if event[0] == 'holdout']) == (4 if confirmed else 0)
+
+
+def test_short_trial_cannot_spend_the_launch_margin_for_an_existing_winner(study_harness):
+    from src.resource_assessment import budget_candidates
+
+    _, state, events = study_harness
+    profile = method_profile('siren_camera_quick')
+    plan = budget_candidates({'options': {'max_candidates': 2}, 'probe': {}}, profile, 2, 60, {})
+    state['remaining_after'] = {'candidate_1_2021': plan['reserve_s'] + 4}
+    result = validate_candidates(SimpleNamespace(llm=None), profile, {'run_dir': str(state['run_dir'])},
+                                 {'budget_seconds': 60}, time.monotonic(), lambda e: None, adaptive=plan)
+    assert [row['admitted'] for row in result['budget_checks']] == [True, False, True]
+    assert result['budget_checks'][1]['estimate_s'] == 5 and plan['candidates'][1]['estimate_s'] == 2
+    assert [row[1] for row in events if row[0] == 'train'] == [
+        'baseline_2021', 'candidate_1_2021', 'baseline_2022', 'candidate_2022']
+    assert result['status'] == 'validated_gain'
 
 
 def test_no_validation_improvement_never_opens_holdout(study_harness):

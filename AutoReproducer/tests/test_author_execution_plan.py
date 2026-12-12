@@ -653,6 +653,7 @@ def test_full_service_observes_original_training_and_never_claims_paper_reproduc
     assert data['repository_executed'] is True
     assert validation['status'] == 'author_code_completed' and validation['is_reproduced'] is None
     assert validation['author_execution'][0]['optimizer_steps'] == 40
+    assert validation['author_execution'][0]['runtime_settings']['torch_cpu_seed'] == 7
     assert validation['completion_checks']['all_required_author_commands_returned'] is True
     assert validation['completion_checks']['owned_processes_finished'] is True
     assert validation.get('native_environment_verified') is not True

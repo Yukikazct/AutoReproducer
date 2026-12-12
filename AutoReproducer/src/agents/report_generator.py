@@ -513,9 +513,17 @@ def _runtime_dataset_lines(evidence):
         benchmark = source.get('benchmark_reference_audit')
         if benchmark:
             for field, label in [('raw_files_match', '固定 GCN 基准 raw 文件'),
-                                 ('public_masks_match', '固定 GCN 基准公开划分 mask')]:
+                                 ('public_masks_match', '固定 GCN 基准公开划分 mask'),
+                                 ('processed_tensors_match', '固定基准节点特征与标签'),
+                                 ('topology_match', '固定基准逐边拓扑')]:
                 state = benchmark.get(field)
                 lines.append(f"- **{label}**: " + {True: '一致', False: '存在差异', None: '未知'}.get(state, '未知'))
+            lines.append('- 基准使用原节点顺序和双向边。核验对象为构造器返回前的原生图。')
+            choices = [item.get('native_options') or {} for item in observations]
+            if any(option.get('reorder') or option.get('reverse_edge') is False for option in choices):
+                lines.append('- 作者构造器选用了不同的节点排序或边方向，比较结果反映其与默认基准的差异。')
+            if any(option.get('getitem_transform') for option in choices):
+                lines.append('- 作者配置了取样时执行的变换，变换后的训练输入需要另行核验。')
             if benchmark.get('reference_url'):
                 lines.append('- **GCN 基准版本**: ' + _markdown_text(benchmark['reference_url']))
         reference = source.get('canonical_reference_audit')

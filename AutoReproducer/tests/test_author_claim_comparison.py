@@ -656,6 +656,37 @@ def _replace_comparison_table(sources, header, row, caption='Test accuracy (%) i
     return fixture, packet, records, payload
 
 
+@pytest.mark.parametrize('paper, actual, direction, within, met', [
+    (100.0, .95, 'higher', True, True),
+    (80.0, .76, 'higher', True, True),
+    (60.0, .63, 'lower', True, True),
+    (60.0, .630001, 'lower', False, False),
+    (60.0, .630001, 'higher', False, True),
+    (80.0, .759999, 'higher', False, False),
+    (80.0, .759999, 'lower', False, True),
+    (0.0, 0, 'lower', True, True),
+    (0.0, .001, 'lower', False, False),
+    (0.0, .001, 'higher', False, True),
+])
+def test_comparison_and_score_share_the_inclusive_boundary(sources, paper, actual, direction, within, met):
+    from src.reproducibility_analysis import analysis_config, build_analysis
+
+    fixture, packet, records, payload = _replace_comparison_table(
+        sources, 'Method SignGrid OtherGrid', f'Signal Linear test {paper} 98.0')
+    payload['comparisons'][0]['reference']['value'] = paper
+    payload['comparisons'][0]['direction'] = direction
+    record = next(row for row in records if row['split'] == 'test')
+    record['value'] = actual
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records)
+    assert rows[0]['within_tolerance'] is within
+    assert rows[0]['meets_reference'] is met
+    comparison = {'metric_records': [record], 'comparisons': rows}
+    data = {'reproducibility_analysis_config': analysis_config(),
+            'validation': {'author_claim_comparison': comparison}}
+    analysis = build_analysis(data, {'execution': {'status': 'completed'}})
+    assert analysis['metrics'][0]['score'] == (100 if within else 0)
+
+
 def test_complete_multilevel_header_is_bound_to_hashed_page(sources):
     header = 'SignGrid OtherGrid\nMethod\nFixed Random Fixed Random'
     fixture, packet, records, payload = _replace_comparison_table(sources, header,

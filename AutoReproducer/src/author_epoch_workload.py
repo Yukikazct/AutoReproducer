@@ -1,5 +1,6 @@
 """Recognize a fixed optimizer update in a frozen, single-script epoch loop."""
 import ast
+import math
 from pathlib import PurePosixPath
 
 from src.discovered_repository_plan import _author_imports, _read_source
@@ -108,14 +109,59 @@ def _optimizer_update(tree, nodes, parents):
     return call if not call.args and not call.keywords and isinstance(parents[call], ast.Expr) else None
 
 
-def _epoch_cap(tree, nodes, parents, loop):
+def _scalar_option(tree, parser, flag, typ):
+    calls = [stmt.value for stmt in tree.body if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+             and ast.unparse(stmt.value.func) == parser + '.add_argument' and len(stmt.value.args) == 1
+             and isinstance(stmt.value.args[0], ast.Constant) and stmt.value.args[0].value == '--' + flag]
+    call = _single(calls)
+    if call:
+        kw = {item.arg: item.value for item in call.keywords}
+        value = kw.get('default')
+        if (set(kw) <= {'type', 'default', 'help'} and isinstance(kw.get('type'), ast.Name)
+                and kw['type'].id == typ.__name__ and isinstance(value, ast.Constant)
+                and type(value.value) is typ and not _bindings(ast.walk(tree), typ.__name__)):
+            return value.value, call.lineno
+
+
+def _training_arguments(argv, epoch_flag, tree, parser):
+    """Bind only the scalar options verified on the author's parser and training loop."""
+    values = {}
+    epoch_args = []
+    index = 2
+    while index < len(argv):
+        start = index
+        flag, equals, token = argv[index].partition('=')
+        name = flag.removeprefix('--')
+        if flag != '--' + name or name not in {'lr', 'seed', epoch_flag} or name in values:
+            return None
+        converter = float if name == 'lr' else int
+        if name != epoch_flag and not _scalar_option(tree, parser, name, converter):
+            return None
+        if not equals:
+            index += 1
+            if index == len(argv):
+                return None
+            token = argv[index]
+        try:
+            values[name] = converter(token)
+            if name == 'lr' and not math.isfinite(values[name]):
+                return None
+        except ValueError:
+            return None
+        index += 1
+        if name == epoch_flag:
+            epoch_args.extend(argv[start:index])
+    return {'command_overrides': values, 'epoch_argv': epoch_args}
+
+
+def _epoch_cap(tree, nodes, parents, loop, argv):
     iterator = loop.iter
     if (not isinstance(iterator, ast.Call) or ast.unparse(iterator.func) != 'range' or _bindings(nodes, 'range')
             or iterator.keywords or len(iterator.args) != 1):
         return None
     bound = iterator.args[0]
     if isinstance(bound, ast.Constant) and type(bound.value) is int and bound.value > 0:
-        return bound.value, bound.lineno
+        return (bound.value, bound.lineno, {}) if len(argv) == 2 else None
     if (not isinstance(bound, ast.Attribute) or bound.attr not in {'epochs', 'num_epochs', 'max_epochs'}
             or not isinstance(bound.value, ast.Name)):
         return None
@@ -161,7 +207,12 @@ def _epoch_cap(tree, nodes, parents, loop):
     if (set(kw) <= {'type', 'default', 'help'} and ast.unparse(kw.get('type', ast.Constant(None))) == 'int'
             and not _bindings(nodes, 'int') and isinstance(default, ast.Constant)
             and type(default.value) is int and default.value > 0):
-        return default.value, declaration.lineno
+        command = _training_arguments(argv, bound.attr, tree, parser)
+        if command is None:
+            return None
+        count = command['command_overrides'].get(bound.attr, default.value)
+        if count > 0:
+            return count, declaration.lineno, command
 
 
 def author_epoch_workload(step, packet, workspace):
@@ -169,8 +220,11 @@ def author_epoch_workload(step, packet, workspace):
     entry = step.get('entrypoint') or {}
     path = entry.get('source_path')
     target = entry.get('target')
+    argv = step.get('argv')
     if (entry.get('kind') != 'script' or not isinstance(target, str)
-            or step.get('argv') != ['python', target] or path != (PurePosixPath(step.get('cwd', '.')) / target).as_posix()):
+            or not isinstance(argv, list) or argv[:2] != ['python', target]
+            or not all(isinstance(token, str) for token in argv)
+            or path != (PurePosixPath(step.get('cwd', '.')) / target).as_posix()):
         return None
     source = _frozen_text(packet, workspace, path)
     if not source:
@@ -221,10 +275,10 @@ def author_epoch_workload(step, packet, workspace):
     if any(not isinstance(stmt, ast.If) or stmt.orelse or len(stmt.body) != 1
            or not isinstance(stmt.body[0], ast.Break) for stmt in prefix):
         return None
-    cap = _epoch_cap(tree, nodes, parents, loop)
+    cap = _epoch_cap(tree, nodes, parents, loop, argv)
     imports = _checked_imports(packet, workspace, step) if cap else None
     if imports:
         return cap[0], {'kind': 'frozen_epoch_loop', 'path': path, 'sha256': source['sha256'],
                         'line': loop.lineno, 'epoch_limit_line': cap[1], 'train_call_line': call.lineno,
                         'optimizer_step_line': update.lineno, 'stop_guard_lines': [s.lineno for s in prefix],
-                        'checked_sources': imports}
+                        'checked_sources': imports, **cap[2]}

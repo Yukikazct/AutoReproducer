@@ -634,7 +634,8 @@ def test_strict_audit_replays_real_artifact_verifier_and_preserves_numeric_concl
     assert validation['is_reproduced'] is matched
     assert validation['paper_metrics_verified'] is True
     replay.assert_called_once_with(plan, {'original_source': 'fixture'}, Path(data['repository']['path']),
-                                   data['execution'], data['spec_sha256'])
+                                   data['execution'], data['spec_sha256'],
+                                   prepared_sources=(data.get('dataset_provenance') or {}).get('sources', ()))
     expected = 'strict_verified_reference_met' if matched else 'strict_verified_reference_not_met'
     assert audit.terminal_outcome(result) == expected
 
@@ -696,14 +697,21 @@ def test_author_logs_cannot_replace_actual_independent_predictions(strict_comple
 @pytest.mark.parametrize('strict,matched', [(False, None), (True, True), (True, False)])
 def test_live_terminal_view_checks_actual_numeric_or_author_conclusion(strict, matched):
     labels = []
+    visible_matches = []
 
     class TerminalPage:
         def get_by_text(self, name, **kwargs):
             labels.append(name.pattern if isinstance(name, re.Pattern) else name)
+            if strict and name != '任务完成':
+                def filter_matches(*, visible):
+                    visible_matches.append(visible)
+                    return SimpleNamespace(first=SimpleNamespace(wait_for=lambda **kw: None))
+                return SimpleNamespace(filter=filter_matches)
             return SimpleNamespace(wait_for=lambda **kwargs: None)
 
     validation = {'is_reproduced': matched, 'training_observed': False}
     audit.verify_terminal_page(TerminalPage(), validation, strict)
+    assert visible_matches == ([True] if strict else [])
     if not strict:
         assert '代码运行已完成，论文指标比较尚未完成。' in labels
     elif matched:

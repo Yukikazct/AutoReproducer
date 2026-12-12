@@ -1,0 +1,45 @@
+name: Windows desktop installer
+
+on:
+  pull_request:
+    paths:
+      - 'packaging/windows/**'
+      - 'AutoReproducer/requirements.txt'
+      - '.github/workflows/windows-desktop.yml'
+  workflow_dispatch:
+    inputs:
+      run_cpu:
+        description: Run full Neural ODE CPU paper and report export
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-install:
+    runs-on: windows-2022
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build offline x64 installer
+        run: python packaging/windows/build.py --version 0.1.0.0 --cache "$env:RUNNER_TEMP\ar-cache" --output "$env:RUNNER_TEMP\ar-dist"
+      - name: Install, launch, upgrade, and uninstall
+        run: python packaging/windows/smoke.py "$env:RUNNER_TEMP\ar-dist\AutoReproducerSetup.exe" --work "$env:RUNNER_TEMP\ar-smoke" --registered
+      - name: Run installed CPU paper and export report
+        if: inputs.run_cpu
+        run: python packaging/windows/paper_acceptance.py "$env:RUNNER_TEMP\ar-dist\AutoReproducerSetup.exe" --work "$env:RUNNER_TEMP\ar-paper"
+      - name: Verify missing GPU and insufficient disk diagnostics
+        if: inputs.run_cpu
+        run: python packaging/windows/limits_acceptance.py --package "$env:RUNNER_TEMP\ar-paper\程序\package" --work "$env:RUNNER_TEMP\ar-limits"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoReproducer-Windows-x64
+          path: |
+            ${{ runner.temp }}/ar-dist/AutoReproducerSetup.exe*
+            ${{ runner.temp }}/ar-smoke/windows-smoke.json
+            ${{ runner.temp }}/ar-paper/windows-cpu-paper.json
+            ${{ runner.temp }}/ar-limits/windows-resource-failures.json

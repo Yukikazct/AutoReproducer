@@ -8,6 +8,27 @@ from src.author_claim_comparison import collect_author_metrics
 from src.runtime_metrics import METRICS_MARKER, parse_runtime_metrics
 
 
+def test_percent_before_value_selects_primary_summary_and_keeps_validation_separate():
+    lines = ['run_10  quad acc: 0.9149', 'test acc mean (%) = 86.81 ± 4.83',
+             'val acc mean (%) = 90.81 ± 3.67', 'test quad acc mean (%) = 77.70 ± 1.23']
+    rows, errors = parse_runtime_metrics('\n'.join(lines), preserve_contexts=True)
+    assert not errors
+    by_split = {row['split']: row for row in rows}
+    assert by_split['validation']['value'] == 90.81
+    test = by_split['test']
+    assert (test['value'], test['aggregation'], test['unit']) == (86.81, 'mean', 'percent')
+    assert test['source_quote'] == lines[1] and test['source'] == 'stdout:2'
+    assert test['reported_uncertainty'] == 4.83 and test['uncertainty_kind'] == 'unknown'
+    assert 'std' not in test and 'runs' not in test
+    assert parse_runtime_metrics('\n'.join(lines))[0] == [test]
+
+
+@pytest.mark.parametrize('line', ['paper test acc mean (%) = 99', 'test quad acc mean (%) = 96',
+                                  'test acc mean (%) = 3ms', 'test acc mean (%) = 92 (target)'])
+def test_percentage_header_does_not_flatten_references_or_qualified_labels(line):
+    assert parse_runtime_metrics(line) == ([], [])
+
+
 DGC_OUTPUT = """Test accuracy: 0.8320, train time: 0.0572s
 Test accuracy: 0.8330, train time: 0.0572s
 Dataset: cora Test accuracy of 10 runs: mean 0.83280, std 0.00040

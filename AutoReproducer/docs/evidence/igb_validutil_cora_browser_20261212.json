@@ -1,0 +1,170 @@
+{
+  "date": "2026-12-12",
+  "paper_id": "igb",
+  "source": "real_browser_pdf_upload",
+  "browser_trial": 1,
+  "acceptance_passed": false,
+  "product_commit": "4b987e73dbf75dfb3473ba0219aca35907577a02",
+  "product_sha256": "318d746b7ad1fdc4c8d6f77bb03560bfdd4ffe6c90b979d714fd9b2ca53bc851",
+  "registry_sha256": "d27e56280f157bbdf99180dc66f7eb41ea28d628c4dd4d44ce0abf7f6cf9bff7",
+  "frozen_at_utc": "2026-12-12T13:00:44.833842+00:00",
+  "frozen_product_files_rechecked_after_run": 235,
+  "unused_candidate_at_submission": false,
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2205.14403",
+    "sha256": "ea21b97aa8703008859ea4079491d0b26adf12add6df035ebfba2305b1de9870",
+    "pages": 7
+  },
+  "author_repository": {
+    "url": "https://github.com/THUDM/IGB",
+    "revision": "0731be2b8f72f02205fb884a83c27c6be88aea54",
+    "archive_sha256": "ec93afaa1f65422dd05ed371431cba48e912456b33a7db82c3dc2395e2529f5b"
+  },
+  "session_id": "20261212_210155",
+  "submitted_at_utc": "2026-12-12T13:01:40.931389+00:00",
+  "model": "deepseek-flash",
+  "experiment_request": {
+    "method": "GCN + ValidUtil",
+    "dataset": "Cora",
+    "table": "2"
+  },
+  "preregistered_target": {
+    "page": 3,
+    "page_sha256": "ce66d37aa7207b310337c95fb0cda9ea22f451a9b0f3a4addf1e4338c95bbfb3",
+    "test_accuracy_percent": 85.8
+  },
+  "source_repair": false,
+  "intelligent_recovery_mode": "off",
+  "state": "COMPLETED",
+  "strict_outcome": {
+    "requested": true,
+    "status": "unavailable",
+    "failure_kind": "model_structure_error",
+    "terminal_browser_outcome": "strict_unavailable",
+    "protocol_attempts": [
+      {
+        "attempt": 1,
+        "status": "sources_read",
+        "finish_reason": "stop"
+      },
+      {
+        "attempt": 2,
+        "status": "parse_failed",
+        "finish_reason": "length"
+      },
+      {
+        "attempt": 3,
+        "status": "validation_failed",
+        "finish_reason": "stop"
+      },
+      {
+        "attempt": 4,
+        "status": "parse_failed",
+        "finish_reason": "length"
+      }
+    ],
+    "independent_model_reloads": 0,
+    "independent_test_predictions": 0,
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "reason": "Attempts 2 and 4 reached the response length limit without a valid protocol. Attempt 3 rejected the Table 2 caption because the extracted page repeated the same caption in a mirrored Markdown view.",
+    "table_evidence": {
+      "page": 3,
+      "page_sha256": "ce66d37aa7207b310337c95fb0cda9ea22f451a9b0f3a4addf1e4338c95bbfb3",
+      "caption_offsets_in_extracted_text": [
+        3405,
+        4190
+      ],
+      "views": [
+        "original_page_text",
+        "mirrored_markdown_table"
+      ],
+      "same_caption_and_cells": true
+    }
+  },
+  "author_execution": {
+    "scope": "author_code_execution",
+    "capture_kind": "author_process",
+    "validation": "author_code_completed",
+    "step_id": "gcn_validutil_cora",
+    "argv": [
+      "python",
+      "gcn.py",
+      "--dataset=Cora",
+      "--lr",
+      "0.005",
+      "--hidden",
+      "32",
+      "--dropout",
+      "0.1",
+      "--weight_decay",
+      "0.0001",
+      "--runs",
+      "10"
+    ],
+    "entrypoint": "validutil/gcn.py",
+    "entrypoint_sha256": "4de096bc3413cb98941012ead6bff84c49ac47c2a098e72b8e564a354fc76d6a",
+    "device": "cuda",
+    "torch_version": "2.5.1+cu121",
+    "exit_code": 0,
+    "natural_return": true,
+    "optimizer_steps": 2000,
+    "elapsed_seconds": 278.89,
+    "configured_runs": 10,
+    "individually_reported_test_scores": 0,
+    "test_accuracy": {
+      "mean": 0.859,
+      "unit": "fraction",
+      "reported_spread": 0.003,
+      "source_statistic": "sample_standard_deviation",
+      "source_lines": "validutil/train_eval.py 108-111"
+    },
+    "dataset_provenance_verified": false,
+    "dependency_repair": {
+      "installed": "scipy==1.14.1",
+      "original_command_rerun": true
+    },
+    "run_evidence": "The original command requested ten runs. The author script printed only aggregate test accuracy."
+  },
+  "automatic_comparison": {
+    "status": "unavailable",
+    "basis": "author_output",
+    "passed": false,
+    "matched_cells": 0,
+    "reason": "The comparison could not bind the executed method and dataset to the requested Table 2 entry.",
+    "assessment_status": "blocked",
+    "verdict": "insufficient_evidence",
+    "conclusion_status": "verification_pending"
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "saved_markdown_matches_download": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "3a339d5bf35bf9a1dc946e3d82189569d6255590db91da96ecc99b4ba1b2dbac",
+    "zip_sha256": "a3dde5d7312964d337235bde4aa4b2713e48a2ee069f479d92ded172dfdf2441",
+    "zip_members": 7,
+    "markdown_in_zip_matches_download": true
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released",
+    "freed_bytes": 4848986510
+  },
+  "evidence_sha256": {
+    "source_freeze": "486f5af115d6116115fb92217a9dc598cbe9f1895e7b9fff9b8e01f2682a4e93",
+    "progress": "914eb7adb01d541da3f2044322582564d54bd696cab3ee60e575e07c2d3a28b6",
+    "result": "d37b73b7277e19151f6f55b6be58037f2ec6b8f8ed91c34b3a3c513ee286cae2",
+    "author_execution_verification": "019468a61296cee16dad0d4e95fd8164e3ff2b2f0481a3da696105045104f3a6",
+    "native_stdout": "ff00df8a90ff17f1e76321919a81498958685c13afff6bc2ed5418baf415ba2a",
+    "native_stderr": "f29bc31405fed292cd7ec9c5a0f8be9bf87a209b719a3454e995fe442496aeea",
+    "author_claim_comparison": "4605a18407417aaa8c6d971d681fe1da09c27158286862b552e66591d4da2e3d",
+    "terminal_observation": "8a7156435ed6548c3484e1c610060cc8a57778c4aca2d9cac7efda7cf9dab86a",
+    "browser_acceptance_failure": "efc31591e745b4b5e0303a087a9bf8aecd59f3a7cee4067c1f0623ec17d4e315",
+    "cleanup": "6b52aca750d52f56a72c150277ef3200c1ff6aad120ec8133c5c6427e08aa3f2",
+    "strict_validation": "897cf4885e21e3d7a43bba772ba20d0671792bf3b9b30e9c3bcadc98b5867fd3",
+    "protocol_attempts": "22d8ac7a4427d46fd33ed8cc017398a2498ff5cba126c824cd50742a99ff8992"
+  }
+}

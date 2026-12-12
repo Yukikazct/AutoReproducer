@@ -29,7 +29,7 @@ SERIES_CAPTURE_SCHEMA = {
     "scope": "{path, function, selection?} for one complete native run per unique top-level function's natural return, optionally retaining weights at an original validation selection; OR {path, function?:'unique top-level function containing the repetition loop', loop_counter:'original identifier (including _) ', selection:{validation_metric:'original identifier OR fixed storage path selector',comparison:'lt|le|gt|ge',best_metric,result,result_unit:'fraction|percent'}} for an original repetition loop",
     "forward_args": ["author_local_or_global_tensor_tree_or_scalar_selector"],
     "expected_runs": "positive_source_cited_integer",
-    "expected_test_samples": "ordered source-cited integer list OR {kind:'stratified_remainder',mode:'dense|sparse',rate_source:{path,function},sampler_source:{path,function}}; the complete original split functions must be cited, fractions are compiled from their source",
+    "expected_test_samples": "ordered source-cited integer list OR {kind:'stratified_remainder',mode:'dense|sparse|full|semi_rnd',rate_source:{path,function},sampler_source:{path,function}}. For a guarded full/semi_rnd split use rate_source.function='__main__'. Cite all original split code. Fractions and seeds are source-derived.",
     "expected_optimizer_steps": "source_cited_per_run_maximum_optimizer_steps",
     "completion": {"kind": "author_epoch_counter", "epoch_counter": "original_local_identifier",
                    "epoch_offset": 1, "updates_per_epoch": 1},
@@ -229,18 +229,18 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
                                   or any(type(n) is not int or not 0 < n <= 10000000 for n in samples)))):
             raise ValueError("Native series requires one complete prospective test count for every run")
         if derived:
-            from src.split_counts import compile_split_rule
-            from src.discovered_repository_plan import _effective_author_parameters
+            from src.split_counts import compile_command_split
             if not selected_steps or not selected_citations:
                 raise ValueError('Derived test counts need the validated author command and original citations')
             train = next(step for step in selected_steps if step['kind'] == 'train')
-            mode = _effective_author_parameters(packet, train, workspace).get('split', {}).get('value')
             citations = {item['id']: item for item in selected_citations}
             refs = [citations[key] for key in capture['citations']]
-            original = {key: value for key, value in samples.items() if key not in {'train_fraction', 'validation_fraction'}}
-            compiled = compile_split_rule(original, packet['repository']['files'], selected_mode=mode, references=refs)
-            if samples != compiled:
-                raise ValueError('Derived test-count fractions differ from pinned author source')
+            original = {key: value for key, value in samples.items()
+                        if key not in {'train_fraction', 'validation_fraction', 'seeds'}}
+            compiled = compile_command_split(original, packet, train, workspace, capture, refs)
+            if samples != original and json.dumps(samples, sort_keys=True) != json.dumps(compiled, sort_keys=True):
+                raise ValueError('Derived test-count fractions or seeds differ from pinned author source')
+            capture['expected_test_samples'] = compiled
         scope = capture["scope"]
         if (not isinstance(scope, dict) or not isinstance(scope.get('path'), str)
                 or scope.get('path') not in packet["repository"]["files"]
@@ -296,6 +296,11 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             or not 1 <= len(reported["label"].strip()) <= 200
             or any(c in reported["label"] for c in "\r\n\x00")):
         raise ValueError("Capture requires the literal author accuracy label and unit")
+    if series and 'loop_counter' in scope:
+        from src.selection_summary import selection_mean_unit
+        unit = selection_mean_unit(tree, container, selection, scope['selection'], reported['label'])
+        if unit:
+            reported['unit'] = unit
     if not isinstance(capture.get("citations"), list) or not capture["citations"]:
         raise ValueError("Capture requires source citations")
     for name, item in packet["repository"]["files"].items():
@@ -570,8 +575,13 @@ def verify_series_receipts(contract, root, capture, metrics):
             from src.split_counts import expected_from_census
             census = run.get('split_census')
             expected_samples = expected_from_census(samples, census)
-            if evaluated.get('split_census') != census or run.get('total_samples') != sum(census):
+            if (evaluated.get('split_census') != census or run.get('total_samples') != sum(census)
+                    or expected_from_census(samples, evaluated['split_census']) != expected_samples):
                 raise ValueError('Complete label census differs between training and independent evaluation')
+            if 'seeds' in samples and any(row.get('split_masks_verified') is not True
+                    or type(row.get('split_seed')) is not int or row['split_seed'] != samples['seeds'][index]
+                    for row in (run, evaluated)):
+                raise ValueError('Seeded partition evidence differs between training and independent evaluation')
         else:
             expected_samples = samples[index]
         if (run.get("index") != index or evaluated.get("index") != index

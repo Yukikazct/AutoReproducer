@@ -156,6 +156,66 @@ def test_actual_native_dgl_cora_binds_all_files_and_split_metadata(native_cora):
     assert record['source_url'] == DGL_S3_REPO + 'dataset/cora_v2.zip'
     result = audit_runtime_datasets({'datasets': [declaration]}, [{'native_datasets': output['records']}], workspace)
     assert result['verified'] and result['benchmark_inputs_verified']
+    benchmark = result['sources'][0]['benchmark_reference_audit']
+    assert benchmark['processed_tensors_match'] is True and benchmark['topology_match'] is True
+
+
+def test_old_native_receipt_preserves_partial_evidence_and_transforms_are_explained():
+    from src.runtime_dataset_reference import audit_dgl_benchmark
+    from src.agents.report_generator import _runtime_dataset_lines
+
+    record = json.loads((Path(__file__).parents[1] / 'docs/evidence/dgl_cora_observation_20261016.json')
+                        .read_text(encoding='utf-8'))['observation']
+    source = {'kind': 'author_runtime', 'verified': True, 'loader': record['declaration'], 'observations': [record]}
+    source['benchmark_reference_audit'] = check = audit_dgl_benchmark(source)
+    assert check['status'] == 'partial' and check['topology_match'] is None
+    assert check['raw_files_match'] and check['public_masks_match'] and check['processed_tensors_match']
+    record['native_options'] = {'reverse_edge': False, 'reorder': False, 'getitem_transform': True}
+    report = '\n'.join(_runtime_dataset_lines({'sources': [source]}))
+    assert '固定基准逐边拓扑**: 未知' in report and '取样时执行的变换' in report and '边方向' in report
+
+
+def test_native_cache_with_altered_training_inputs_preserves_the_source_but_fails_benchmark(tmp_path, native_cora):
+    import shutil
+
+    workspace, declaration, output = native_cora
+    root = tmp_path / 'altered'
+    shutil.copytree(output['records'][0]['root'], root)
+    program = '''import json,runpy,sys
+from pathlib import Path
+sys.path[:0]=[sys.argv[1],sys.argv[2]]
+import dgl
+from src.experiments.observe_datasets import DatasetObserver
+workspace,root=map(Path,sys.argv[3:5])
+path,=root.rglob('*.bin')
+graphs,metadata=dgl.load_graphs(str(path))
+original,=graphs
+src,dst=original.edges()
+dst[0]=(int(dst[0])+1)%original.num_nodes()
+changed=dgl.graph((src,dst),num_nodes=original.num_nodes())
+changed.ndata.update(dict(original.ndata))
+changed.ndata['feat'][0,0]+=1
+changed.ndata['label'][0]=(int(changed.ndata['label'][0])+1)%7
+dgl.save_graphs(str(path),[changed],metadata)
+observer=DatasetObserver([json.loads(sys.argv[5])],workspace,lambda:0)
+try:
+    runpy.run_path(str(workspace/'data_loader.py'),init_globals={'DATA_ROOT':root})
+    print('RECORDS='+json.dumps(observer.finish()))
+finally:
+    observer.close()
+'''
+    completed = subprocess.run([os.environ['AUTOREPRO_TEST_DGL_PYTHON'], '-I', '-X', 'utf8', '-c', program,
+        os.environ['AUTOREPRO_TEST_DGL_DEPS'], str(Path.cwd()), str(workspace), str(root), json.dumps(declaration)],
+        env={**os.environ, 'DGLBACKEND': 'pytorch', 'DGL_REPO': DGL_S3_REPO},
+        capture_output=True, text=True, encoding='utf-8', timeout=120, check=True)
+    records = json.loads(next(line[8:] for line in completed.stdout.splitlines() if line.startswith('RECORDS=')))
+    assert records[0]['num_edges'] == output['records'][0]['num_edges']
+    result = audit_runtime_datasets({'datasets': [declaration]}, [{'native_datasets': records}], workspace)
+    assert result['verified'] and not result['benchmark_inputs_verified']
+    check = result['sources'][0]['benchmark_reference_audit']
+    assert check['status'] == 'mismatch' and check['raw_files_match'] and check['public_masks_match']
+    assert check['processed_tensors_match'] is False and check['topology_match'] is False
+    assert {item['field'] for item in check['processed_mismatches']} == {'feat', 'label', 'edge_index'}
 
 
 def test_public_split_check_rejects_a_different_mask_with_the_same_size(native_cora):
