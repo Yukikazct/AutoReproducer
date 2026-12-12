@@ -61,6 +61,21 @@ def test_compile_actual_cli_selected_call_root_and_original_transform(tmp_path, 
     assert 'url' not in result and 'sha256' not in result  # Actual downloaded bytes freeze later.
 
 
+def test_original_explicit_public_split_preserves_author_call(tmp_path):
+    loader = LOADER.replace('Planetoid(path, name)', 'Planetoid(path, name, split="public")')
+    result = compiled(tmp_path, loader=loader)
+    assert result['split'] == 'public' and 'split="public"' in result['definition']
+    assert result['source_sha256'] == hashlib.sha256(loader.encode()).hexdigest()
+
+
+@pytest.mark.parametrize('options', ["split='geom-gcn'", "split='full'", "split=get_split()",
+                                     "split='public', pre_transform=custom", "**options"])
+def test_only_public_split_is_supported(tmp_path, options):
+    loader = LOADER.replace('Planetoid(path, name)', f'Planetoid(path, name, {options})')
+    with pytest.raises(AuthorLoaderUnsupported):
+        compiled(tmp_path, loader=loader)
+
+
 def test_literal_alias_and_original_defaults_are_resolved(tmp_path):
     result = compiled(tmp_path, entry=ENTRY.replace('dataset = load(args.dataset, args.normalize_features)',
         "selected_name = 'Cora'\n    dataset = load(selected_name)"))

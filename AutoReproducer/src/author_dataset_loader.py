@@ -194,7 +194,8 @@ def _review_wrapper(source, tree, aliases, source_path, workspace, train, argume
             if name == 'torch_geometric.datasets.Planetoid':
                 supplied = dict(zip(('root', 'name'), values))
                 if (len(values) > 2 or supplied.keys() & keywords.keys()
-                        or set(keywords) - {'root', 'name', 'transform'} or configuration):
+                        or set(keywords) - {'root', 'name', 'transform', 'split'}
+                        or keywords.get('split', 'public') != 'public' or configuration):
                     raise AuthorLoaderUnsupported('Original Planetoid loading needs one fixed public constructor')
                 supplied.update(keywords)
                 root, name = supplied.get('root'), supplied.get('name')
@@ -693,8 +694,11 @@ def _compile_author_loader(declaration, files, workspace, train, effective, *, w
             if name == 'torch_geometric.transforms.NormalizeFeatures' and not values and not node.keywords:
                 return ('NormalizeFeatures',)
             if name == 'torch_geometric.datasets.Planetoid':
-                if configuration or len(values) != 2 or node.keywords:
-                    raise AuthorLoaderUnsupported('Reviewed Planetoid call needs only original root and dataset name')
+                public = (len(node.keywords) == 1 and node.keywords[0].arg == 'split'
+                          and isinstance(node.keywords[0].value, ast.Constant)
+                          and node.keywords[0].value.value == 'public')
+                if configuration or len(values) != 2 or (node.keywords and not public):
+                    raise AuthorLoaderUnsupported('Reviewed Planetoid call requires original root, name and public split')
                 root, data_name = values
                 if data_name not in {'Cora', 'CiteSeer', 'PubMed'} or not isinstance(root, str):
                     raise AuthorLoaderUnsupported('Dataset is outside the reviewed public Planetoid inputs')
