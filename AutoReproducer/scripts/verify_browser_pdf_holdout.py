@@ -437,7 +437,8 @@ def verify_strict_completion(result, pdf_hash, expected_repo):
     # Replays source/AST bindings, complete required process records, model and
     # tensor hashes, all run receipts and the frozen numerical rule; no training
     # or model calls are performed here.
-    replayed = verify_strict_execution(plan, packet, workspace, data['execution'], digest)
+    replayed = verify_strict_execution(plan, packet, workspace, data['execution'], digest,
+        prepared_sources=(data.get('dataset_provenance') or {}).get('sources', ()))
     assert all(validation.get(key) == value for key, value in replayed.items()), 'Strict validation differs from artifact replay'
     assert strict.get('binding') == replayed['strict_plan_verification'], 'Strict request receipt lost its source binding'
     assert data['execution'].get('strict_execution_verification') == validation

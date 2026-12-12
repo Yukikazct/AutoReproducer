@@ -634,7 +634,8 @@ def test_strict_audit_replays_real_artifact_verifier_and_preserves_numeric_concl
     assert validation['is_reproduced'] is matched
     assert validation['paper_metrics_verified'] is True
     replay.assert_called_once_with(plan, {'original_source': 'fixture'}, Path(data['repository']['path']),
-                                   data['execution'], data['spec_sha256'])
+                                   data['execution'], data['spec_sha256'],
+                                   prepared_sources=(data.get('dataset_provenance') or {}).get('sources', ()))
     expected = 'strict_verified_reference_met' if matched else 'strict_verified_reference_not_met'
     assert audit.terminal_outcome(result) == expected
 
