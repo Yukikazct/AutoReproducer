@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-02",
+  "paper_id": "lwgcn",
+  "input": "real_browser_pdf_upload",
+  "dataset": "Texas",
+  "method": "Table 2 Texas ablation without model selection (train_DIS.sh)",
+  "pdf_sha256": "008da3ca78844341fc29eaa656d39e3e32f2d283da4ece7862e8e6097108b684",
+  "frozen_commit": "831706655fde29bbd61d39632ea620bc0c609648",
+  "source_freeze_sha256": "117784d3311a8b540d7227f08803b16ddd1ea462585c4a1ae6fbffe27ad855c8",
+  "registry_sha256": "1c956a563260ebe72fdc630ecec4fb74d68532643edcdee06a10cf6942e0f24f",
+  "author_repository": {
+    "url": "https://github.com/EnyanDai/LWGCN",
+    "revision": "90dc18349f6d9fb7e1e8057edc2352491dafacfb",
+    "archive_sha256": "b21ba53b4ff2dedc0d4dea41c046bc9ae8dd9408da0115f60381401490175233"
+  },
+  "run_id": "repository_7a798f5e9aa542f2ba71366d6269733a",
+  "terminal": {
+    "state": "COMPLETED",
+    "run_status": "completed",
+    "validation": "author_code_completed",
+    "execution": "completed",
+    "comparison": "reference_only",
+    "independent": "unavailable",
+    "strict_requested": false,
+    "strict_status": "not_requested",
+    "environment_status": "released",
+    "cleanup_checks_passed": true,
+    "result_and_report_archive_sha256": "c3324adffc0d42dad035096097cd3afaa410a4e673f90b42aea8ef3bae0e4f53"
+  },
+  "author_execution": {
+    "script": "train_DIS.sh:1",
+    "step": "train_lw_gcn_no_model_selection_texas",
+    "exit_code": 0,
+    "source_file_sha256": {
+      "train_DIS.sh": "7d48deb8244dc132c0c91ab9198e2927003bd11a3b92eed23e9a47d1cc555e0b",
+      "train_DIS.py": "a28cc7c2f7c045c16619c6d1af3b2ee926d2aff02954d6c7a542232c1d860085",
+      "utils.py": "0c3e421b2b320cfcadd03ba3b7c1a739c25530159296cb5b39201c188e169836"
+    },
+    "stdout_sha256": "b33bdce9c63d8dcfaa43080a0b9ca87cb4f08ee4a52cf084c2f340734c56d7d6",
+    "stderr_sha256": "ff90228e23217fdde198c9f1a5492fac97edf033ec72a181f1740c85608b935d",
+    "optimizer_steps": 8000,
+    "per_split_test_accuracy_fraction": [
+      0.8649,
+      0.9189,
+      0.8649,
+      0.7838,
+      0.8378,
+      0.9459,
+      0.8108,
+      0.8378,
+      0.8649,
+      0.8919
+    ],
+    "summary_stdout_line": 52,
+    "printed_mean_fraction": 0.8622,
+    "printed_population_std_fraction": 0.0459
+  },
+  "browser_report": {
+    "audited_outcome": "ordinary_completed",
+    "selected_test_accuracy_fraction": 0.8919,
+    "selected_split": 10,
+    "original_difference_percentage_points": 3.29,
+    "reconnect_preserved_comparison": true,
+    "report_markdown_sha256": "2bca4a5c3ebd70be4219bb2521cc8f75909e8417fd0801af7f2797dc623057c1",
+    "downloaded_zip_sha256": "b0abb8523c69d89a03a4cdddac8001f5679f6ca5bac493daa762b9730dccb62f",
+    "manifest_verified_payload_count": 6,
+    "acceptance_receipt_sha256": "dc0bf16ebec6faf54be0c8d730b4617fadacbdfdcf251a3cfac823d4f16c9f9b"
+  },
+  "archived_output_replay": {
+    "scope": "Replayed the original stdout, frozen author sources and stored extraction proposal through the repaired comparison code. The metric records and comparison rows match the saved replay.",
+    "comparison_code_commit": "e0cc3224752672766d71cd3767c09720b09971f5",
+    "comparison_status": "reference_only",
+    "paper_table": 2,
+    "paper_method": "LW-GCN \\G",
+    "paper_reference_accuracy_percent": 85.9,
+    "paper_reference_std_percentage_points": 5.6,
+    "measured_mean_percent": 86.22,
+    "measured_population_std_percentage_points": 4.59,
+    "difference_percentage_points": 0.32,
+    "within_tolerance": null,
+    "reference_column_verified_by_product": false,
+    "replay_sha256": "807bb2dde522820d34bc5165bcec280d5eb504396c26cd71b6af27852d4e5640"
+  }
+}

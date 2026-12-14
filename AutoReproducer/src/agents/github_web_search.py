@@ -52,7 +52,7 @@ def parse_repository_results(content, *, limit=5):
             continue
         if not isinstance(items, list):
             continue
-        for item in items[:100]:
+        for rank, item in enumerate(items[:100], 1):
             if not isinstance(item, dict) or item.get('public') is False:
                 continue
             repo = item.get('repo') or {}
@@ -71,7 +71,7 @@ def parse_repository_results(content, *, limit=5):
             description = item.get('hl_trunc_description')
             description = unescape(re.sub(r'<[^>]*>', '', description))[:2000] if isinstance(description, str) else ''
             stars = item.get('followers')
-            rows.append({'full_name': full_name, 'name': name, 'description': description,
+            rows.append({'full_name': full_name, 'name': name, 'description': description, 'search_rank': rank,
                          'stargazers_count': stars if type(stars) is int and stars >= 0 else 0})
             if len(rows) >= limit:
                 return rows

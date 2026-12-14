@@ -97,6 +97,9 @@ def rebase_compatibility(config, original, candidate, effective_sources):
             texts = _paired_nodes(original, candidate, name, repair['source_sha256'], effective_sources)
             if repair.get('kind') == 'numpy_ragged_summary':
                 updated = {**repair, 'calls': [_relocate_expression(call, *texts) for call in repair['calls']]}
+                if 'scalar_columns' in repair:
+                    updated['scalar_columns'] = [_relocate_expression(column, *texts)
+                                                 for column in repair['scalar_columns']]
             else:
                 updated = _relocate_expression(repair, *texts)
             updated['source_sha256'] = effective_sources[name]

@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-12",
+  "source": "real_browser_pdf_upload",
+  "session_id": "20261212_215714",
+  "paper_id": "igb",
+  "product_commit": "e3d028a7e5caad0ceba22dac14e836b90402ad14",
+  "product_sha256": "54b368c0a1b26b737b83ce70a5d69559a06c93bef6d484771441825b5cc734f1",
+  "post_run_product_sha256": "54b368c0a1b26b737b83ce70a5d69559a06c93bef6d484771441825b5cc734f1",
+  "frozen_product_files_rechecked_after_run": 238,
+  "registry_sha256": "8e72bc58d7e184d4cf92c9cbbbe688113981c704625a70cfa8c175fdaa44479a",
+  "unused_candidate_at_submission": false,
+  "frozen_at_utc": "2026-12-12T13:56:14.045868+00:00",
+  "pdf_sha256": "ea21b97aa8703008859ea4079491d0b26adf12add6df035ebfba2305b1de9870",
+  "author_repository": {
+    "url": "https://github.com/THUDM/IGB",
+    "revision": "0731be2b8f72f02205fb884a83c27c6be88aea54",
+    "archive_sha256": "ec93afaa1f65422dd05ed371431cba48e912456b33a7db82c3dc2395e2529f5b"
+  },
+  "experiment_request": {
+    "method": "GCN + ValidUtil",
+    "dataset": "Cora",
+    "table": "2"
+  },
+  "state": "COMPLETED",
+  "status": "author_code_completed",
+  "is_reproduced": null,
+  "strict_validation_requested": true,
+  "paper_metrics_verified": false,
+  "browser_acceptance_passed": false,
+  "device": "cuda",
+  "author_command": [
+    "python",
+    "gcn.py",
+    "--dataset=Cora",
+    "--lr",
+    "0.005",
+    "--hidden",
+    "32",
+    "--dropout",
+    "0.1",
+    "--weight_decay",
+    "0.0001",
+    "--runs",
+    "10"
+  ],
+  "exit_code": 0,
+  "execution_elapsed_seconds": 169.5,
+  "verified_optimizer_updates": [
+    2000
+  ],
+  "original_comparison_status": "unavailable",
+  "independent_model_reloads": 0,
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released"
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "saved_markdown_matches_download": true,
+    "zip_and_markdown_bytes_identical": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "8f3abc58ddf3ae9221499db8fe5968ed1223852c825b89ccd9caecf3df3d08e7",
+    "zip_sha256": "f3e7851fbe180494a1bf013c134d97de5f0f6f6518b899ad50a67f162c9c203a"
+  },
+  "artifact_sha256": {
+    "progress": "e1068bcccc7c7e68e90492f021f6847c9303abb39c65d304dcb289d04c51675a",
+    "result": "f38f571bffb7e87fb1a784e3255387d7d509340344901e72ea9c9fb434eda1ec",
+    "cleanup": "8cfee7f923564d0d6d6df142dcbdeead04cacedea4ab7c9ddc5398ce2b74dd84",
+    "stdout": "0851b690d18a6bb335ff0043af3e4754760717cafdcaeaf04b6038ca546f9781",
+    "stderr": "2f143952eddc0472c7bd6a6517eb0d86dc7954ecf242db38581430ecbacbf0de"
+  },
+  "protocol_attempts": [
+    {
+      "attempt": 1,
+      "status": "sources_read",
+      "finish_reason": "stop",
+      "thinking_disabled": false
+    },
+    {
+      "attempt": 2,
+      "status": "parse_failed",
+      "finish_reason": "length",
+      "thinking_disabled": false
+    },
+    {
+      "attempt": 3,
+      "status": "validation_failed",
+      "finish_reason": "stop",
+      "thinking_disabled": true
+    },
+    {
+      "attempt": 4,
+      "status": "parse_failed",
+      "finish_reason": "length",
+      "thinking_disabled": false
+    }
+  ],
+  "limitation": "Validation rejected a claim of restored validation labels. The next correction reverted to thinking, reached the token limit and returned no JSON. The fallback trained on CUDA with no independent evaluation.",
+  "author_test_accuracy_fraction": 0.859
+}

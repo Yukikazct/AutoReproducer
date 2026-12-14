@@ -132,6 +132,23 @@ for requirement in requirements:
     if requirement['specifier'] and not SpecifierSet(requirement['specifier']).contains(dist.version, prereleases=True):
         raise RuntimeError('cached version does not satisfy fixed requirement: ' + name + '==' + dist.version)
     module_name = requirement['module']
+    if requirement.get('distribution_spelling_only'):
+        # Distribution identifiers are case-insensitive; Python imports are
+        # case-sensitive. Only use the distribution's own casing when this
+        # name is an estimate, never to repair a source-supplied import.
+        candidates = set((dist.read_text('top_level.txt') or '').splitlines())
+        for file in dist.files or ():
+            if len(file.parts) == 2 and file.name == '__init__.py':
+                candidates.add(file.parts[0])
+            elif len(file.parts) == 1 and file.suffix == '.py':
+                candidates.add(file.stem)
+        matching = sorted(candidate for candidate in candidates if candidate.isidentifier()
+                          and candidate.casefold() == module_name.casefold())
+        if len(matching) > 1:
+            raise RuntimeError('ambiguous import casing in distribution metadata: ' + name)
+        if matching:
+            module_name = matching[0]
+            requirement['module'] = module_name
     module = importlib.import_module(module_name)
     locations = ([getattr(module, '__file__', None)] if getattr(module, '__file__', None)
                  else list(getattr(module, '__path__', ())))

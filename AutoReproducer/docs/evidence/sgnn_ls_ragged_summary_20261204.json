@@ -1,0 +1,210 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "sgnn-ls",
+  "scope": "Post-failure regression of the six unchanged original terminal statements using the real completed training outputs. The archived browser result remains failed. No training or model calls were repeated.",
+  "original_browser_run": {
+    "tag": "sgnn02",
+    "run_id": "repository_82efba04c80b491a83e905614575275f",
+    "paper_sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+    "repository": {
+      "url": "https://github.com/Reynard1ng/SGNN-LS-release",
+      "revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126"
+    },
+    "source_path": "training.py",
+    "source_sha256": "59a023194e3f107cb01c80ede4445954ec2c208d50706650f55623057eeda288",
+    "spec_sha256": "1f33766af4e61fc3796d6c404886a437c1ed057342eef4e83af1bf72566405cd",
+    "argv": [
+      "python",
+      "training.py",
+      "--dataset",
+      "Cora",
+      "--net",
+      "LSGPR",
+      "--device",
+      "0",
+      "--lr",
+      "0.05",
+      "--prop_lr",
+      "0.05",
+      "--weight_decay",
+      "0.0005",
+      "--prop_wd",
+      "0.0005",
+      "--dropout",
+      "0.8",
+      "--alpha",
+      "0.9",
+      "--hidden",
+      "64",
+      "--K",
+      "10",
+      "--ec",
+      "3"
+    ],
+    "exit_code": 1,
+    "failure_line": 238,
+    "exception": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (10, 3) + inhomogeneous part.",
+    "stdout_sha256": "96b010b491a13bd7b1b7229dd0719de06fa96f6b1f08a3612176f4602c78106e",
+    "stderr_sha256": "e2a49004f7528bccddee053585ab27f1ba98b0d6cea3ad70e74a2ed4aa1bfab5",
+    "historical_repair_sha256": "a5922bade62d3e95384aed9cc2f14ff75961d2dec5237d8eaca8b4ba96037078"
+  },
+  "schema": {
+    "rows": 10,
+    "columns": [
+      {
+        "kind": "scalar"
+      },
+      {
+        "kind": "scalar"
+      },
+      {
+        "kind": "array",
+        "shape": [
+          11
+        ],
+        "dtype": "float32"
+      }
+    ]
+  },
+  "original_reductions": [
+    {
+      "line": 235,
+      "column": 37,
+      "operation": "mean",
+      "original_expression": "np.mean(results, axis=0)"
+    },
+    {
+      "line": 236,
+      "column": 27,
+      "operation": "var",
+      "original_expression": "np.var(results, axis=0)"
+    }
+  ],
+  "added_projection": [
+    {
+      "line": 238,
+      "column": 11,
+      "scalar_index": 0,
+      "original_expression": "np.asarray(results)[:,0]"
+    }
+  ],
+  "regression_inputs": {
+    "epochs_observed": 2075,
+    "selected_columns": [
+      "run",
+      "epochs",
+      "first_epoch_at_highest_validation_accuracy",
+      "validation_accuracy",
+      "test_accuracy",
+      "author_printed_test_accuracy"
+    ],
+    "records": [
+      [
+        1,
+        207,
+        126,
+        0.8892988929889298,
+        0.8866995073891626,
+        "0.8867"
+      ],
+      [
+        2,
+        208,
+        11,
+        0.9206642066420664,
+        0.8866995073891626,
+        "0.8867"
+      ],
+      [
+        3,
+        205,
+        202,
+        0.8911439114391144,
+        0.8702791461412152,
+        "0.8703"
+      ],
+      [
+        4,
+        205,
+        197,
+        0.8911439114391144,
+        0.8555008210180624,
+        "0.8555"
+      ],
+      [
+        5,
+        215,
+        148,
+        0.8763837638376384,
+        0.8850574712643678,
+        "0.8851"
+      ],
+      [
+        6,
+        210,
+        17,
+        0.8911439114391144,
+        0.8998357963875205,
+        "0.8998"
+      ],
+      [
+        7,
+        202,
+        7,
+        0.8966789667896679,
+        0.90311986863711,
+        "0.9031"
+      ],
+      [
+        8,
+        212,
+        144,
+        0.8726937269372693,
+        0.8981937602627258,
+        "0.8982"
+      ],
+      [
+        9,
+        207,
+        70,
+        0.8856088560885609,
+        0.8653530377668309,
+        "0.8654"
+      ],
+      [
+        10,
+        204,
+        176,
+        0.8708487084870848,
+        0.9113300492610837,
+        "0.9113"
+      ]
+    ],
+    "vector_provenance": "11-element float32 filter vectors reconstructed to the precision printed by the author. The original summary discards their mean, and test/validation scores retain the full precision of the recorded epochs."
+  },
+  "regression_output": {
+    "numpy": "1.26.4",
+    "seaborn": "0.13.2",
+    "source_lines": [
+      235,
+      236,
+      238,
+      239,
+      242,
+      243
+    ],
+    "old_repair_reproduced_original_line_238_error": true,
+    "source_bytes_unchanged": true,
+    "stdout": [
+      "LSGPR on dataset Cora, in 10 repeated experiment:",
+      "test acc mean = 88.6207 ± 1.0837  \t val acc mean = 88.8561"
+    ],
+    "mean_test_percent": 88.62068965517243,
+    "mean_val_percent": 88.8560885608856,
+    "test_population_sd_points_internal_unprinted": 1.6970266593614145,
+    "printed_bootstrap_95_percent_ci_half_width_points": 1.0837438423645263,
+    "bootstrap": "Original unseeded seaborn bootstrap, n_boot=1000. The measured half-width may vary between invocations.",
+    "independent_paper_metrics_verified": false,
+    "unchanged_pinned_source_files": 37
+  }
+}

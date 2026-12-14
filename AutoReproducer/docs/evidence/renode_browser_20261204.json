@@ -1,0 +1,380 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "renode",
+  "paper": "Topology-Imbalance Learning for Semi-Supervised Node Classification",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2110.04099",
+    "sha256": "bc84250fc7002205e1a8b846aea79c9d315e4fe3aced988d574bef7c7338c2f1",
+    "pages": 17
+  },
+  "repository": {
+    "url": "https://github.com/victorchen96/ReNode",
+    "revision": "feffff6f2b502e5eb8440c6b30410dc01903e3df"
+  },
+  "original_browser_trial": {
+    "tag": "renode_issue27_20261204",
+    "progress": "progress_1796368771618.jsonl",
+    "frozen_at": "2026-12-04T07:15:24.412065+00:00",
+    "product_commit": "7ddfee6ef902f471d26066e54e6b1ec40ce9dbbd",
+    "paper_freeze": {
+      "independent": true,
+      "paper_id": "renode",
+      "pdf_sha256": "bc84250fc7002205e1a8b846aea79c9d315e4fe3aced988d574bef7c7338c2f1",
+      "source_sha256": "4ccc7e95095515d63c70c3d33fa0244734c5736765db444ed68a387aa8148f7d",
+      "registry_sha256": "6af310b2b3fe21615ff5581f3f62bb61b3353f89bfdc5e4c99625cf18e7fddf5"
+    },
+    "submitted_at": "2026-12-04T07:19:31.595872+00:00",
+    "experiment_request": {
+      "method": "SGC with ReNode, pure topology imbalance (Table 1, weighted F1 and macro F1)",
+      "dataset": "Cora"
+    },
+    "author_execution_only": true,
+    "strict_validation_requested": false,
+    "source_repair_requested": false,
+    "required_comparison": true,
+    "terminal": {
+      "reported_outcome": "ordinary_completed",
+      "backend_strict_request": false,
+      "strict_validation_required": false,
+      "evidence_audited": false
+    },
+    "verifier_failure": {
+      "error": "作者输出中未识别到可比较的数值指标；代码运行结果不受影响。",
+      "type": "AssertionError"
+    },
+    "validation": {
+      "status": "author_code_completed",
+      "execution_status": "author_code_completed",
+      "result_level": "author_code_completed",
+      "training_observed": true,
+      "is_reproduced": null,
+      "protocol_pass": null,
+      "independent_metrics_pass": null,
+      "paper_metrics_verified": false
+    },
+    "comparison": {
+      "status": "unavailable",
+      "metric_records": [],
+      "comparisons": [],
+      "reason": "作者输出中未识别到可比较的数值指标；代码运行结果不受影响。"
+    }
+  },
+  "author_execution": {
+    "spec_sha256": "c8b8fc4ee041d94bf02110ae503d5d937c9f63b7668852aee96bc2d17f19e65a",
+    "argv": [
+      "python",
+      "transductive_run.py",
+      "--model",
+      "sgc",
+      "--data-name",
+      "cora",
+      "--size-imb-type",
+      "none",
+      "--renode-reweight",
+      "1",
+      "--gpu",
+      "0"
+    ],
+    "cwd": "transductive",
+    "source_path": "transductive/transductive_run.py",
+    "captured_source_sha256": "772d0dbf11ff055ffdec682e4cd8f5ab0cd629b7990f26435bd1ce8b0fd718d0",
+    "static_checkout_source_sha256": "41d5996ad7ad0bc77913ad21a2b32556926523f62181d724a7bae70c0a7024b4",
+    "source_bytes_match_after_line_ending_normalization": true,
+    "natural_return": true,
+    "optimizer_steps": 748,
+    "torch_version": "2.5.1+cu121",
+    "runtime_settings": {
+      "device": "cuda"
+    },
+    "parameter_dtypes": [
+      "float32"
+    ],
+    "elapsed_seconds": 24.094,
+    "exit_code": 0,
+    "stdout_sha256": "78655468c7f3fd10c75087659fa2efe2a1eefa6166920fcecfa3ecde1a66c6c7",
+    "stderr_sha256": "3c3150ec61216fb57153cb16b103f13a020c0ad7b998a1b62698581238885a86",
+    "terminal_stdout": [
+      "The overall performance:",
+      "Weighted_F1 | Macro_F1 ",
+      "78.0-0.9",
+      "76.4-1.2",
+      "{\"author_command_finished\": \"train_sgc_renode_cora\", \"optimizer_steps\": 748}"
+    ],
+    "sample_columns": [
+      "stdout_line",
+      "weighted_f1_fraction",
+      "macro_f1_fraction"
+    ],
+    "samples": [
+      [
+        66,
+        0.7821,
+        0.7474
+      ],
+      [
+        123,
+        0.7796,
+        0.7437
+      ],
+      [
+        202,
+        0.7854,
+        0.746
+      ],
+      [
+        267,
+        0.7801,
+        0.767
+      ],
+      [
+        325,
+        0.7794,
+        0.7645
+      ],
+      [
+        380,
+        0.7772,
+        0.7632
+      ],
+      [
+        438,
+        0.7686,
+        0.7673
+      ],
+      [
+        492,
+        0.78,
+        0.7758
+      ],
+      [
+        547,
+        0.7765,
+        0.7705
+      ],
+      [
+        627,
+        0.7931,
+        0.7783
+      ],
+      [
+        688,
+        0.795,
+        0.7787
+      ],
+      [
+        775,
+        0.7968,
+        0.7818
+      ],
+      [
+        833,
+        0.7689,
+        0.7599
+      ],
+      [
+        905,
+        0.7689,
+        0.7595
+      ],
+      [
+        958,
+        0.7673,
+        0.7603
+      ]
+    ]
+  },
+  "paper_reference": {
+    "page": 6,
+    "table": 1,
+    "page_sha256": "b20926a8716c7309c76f0deebd9fafcc262e6a8abc77771e01884a28d4b71871",
+    "protocol_page": 15,
+    "protocol_page_sha256": "8587aad481fc0e8f20d913b738aa2c6dd764beb00c28ad44c8a677e78e919a22",
+    "protocol_quote": "Dataset Splitting In training, we run 5 different random splittings for each dataset to relieve the\nrandomness introduce by the training set selection following Shchur et al.[43]. We repeat experiments\n3 times for each splitting to relieve the training splitting. The ﬁnal performance (weighted F1, macro\nF1, and the standard deviation) is calculated based on the 15 repeated experiments. The dataset\nsplitting seed list is [0, 1, 2, 3, 4]; the model training random seed list is: [0, 1, 2].",
+    "metric_quote": "We report Weighted-F1 (W-F,\n%), Macro-F1 (M-F, %) and the corresponding standard deviation for each group of experiments.",
+    "header_quote": "ModelTraining CORA CiteSeer PubMed Photo ComputersW-F M-F W-F M-F W-F M-F W-F M-F W-F M-F",
+    "baseline_and_selected_row": "SGC w/o RN74.9±2.1 73.8±2.1 65.7±1.6 61.8±1.6 72.9±2.3 73.1±2.6 87.1±1.3 84.9±1.1 77.4±1.7 76.8±1.8\nw/ RN 77.0∗∗±1.1 76.0∗∗±1.1 67.2∗∗±1.3 62.9∗∗±1.8 73.7∗∗±2.8 73.8∗∗±2.1 87.4±1.5 85.2±1.5 78.2∗∗±1.8 77.8∗∗±1.2"
+  },
+  "original_history_download": {
+    "tag": "renode_issue27_20261204",
+    "terminal_state": "COMPLETED",
+    "history_reconnect": true,
+    "markdown_download_verified": true,
+    "zip_download_verified": true,
+    "stored_report_and_run_copy_identical": true,
+    "manifest_file_count": 6,
+    "manifest_all_member_hashes_verified": true,
+    "bundle_result_matches": true,
+    "execution_attachment_identical": true,
+    "no_new_task_on_reload": true,
+    "report_sha256": "c8dceda1ba5ee92776aca2adbc6ed9aa4308a034091f546f6029f8b86c57e4f0",
+    "zip_sha256": "e3d459cf9e74b493b609a878c3b619615d9f0306780047044d107d2fdf4d754b"
+  },
+  "original_cleanup": {
+    "status": "released",
+    "passed": true,
+    "freed_bytes": 4891125563,
+    "checks": {
+      "cleanup_released": true,
+      "cleanup_has_no_errors": true,
+      "cleanup_has_no_remaining": true,
+      "training_python_released": true,
+      "docker_released": true,
+      "runtime_downloads_released": true,
+      "dependency_files_removed": true,
+      "training_environments_removed": true,
+      "final_report_retained": true,
+      "report_result_archive_retained": true,
+      "run_report_retained": true,
+      "run_result_retained": true,
+      "cleanup_receipt_retained": true,
+      "source_workspace_retained": true,
+      "application_python_retained": true,
+      "cleanup_receipt_matches": true,
+      "run_result_cleanup_matches": true,
+      "report_result_archive_cleanup_matches": true
+    }
+  },
+  "real_model_regression": {
+    "scope": "Post-fix comparison of the original archived stdout, source, PDF and plan. No retraining. The original browser trial was retired following its first unrecognized metrics.",
+    "product_commit": "2804449c76a767fa99f12f501102dc1eae8f6cac",
+    "model": "deepseek-flash",
+    "first_archived_comparison": {
+      "product_status": "unavailable",
+      "metric_records": 2,
+      "model_attempts": 2,
+      "original_validation_errors": [
+        {
+          "index": 0,
+          "actual_id": "train_sgc_renode_cora:stdout:0",
+          "error": "Reference name must be 'f1_weighted'; got 'W-F'"
+        },
+        {
+          "index": 1,
+          "actual_id": "train_sgc_renode_cora:stdout:1",
+          "error": "Reference name must be 'f1_macro'; got 'M-F'"
+        }
+      ],
+      "unchanged_proposal_sha256": "af6a7b82f4ab9847ea3701bc366ced19b5da2e6d75c8981a7407facc3be870be",
+      "validated_with_fix": [
+        [
+          "f1_weighted",
+          0,
+          "verified"
+        ],
+        [
+          "f1_macro",
+          1,
+          "verified"
+        ]
+      ]
+    },
+    "new_real_model_comparison": {
+      "status": "partial",
+      "validation_errors": [],
+      "model_attempts": [
+        {
+          "status": "invalid_response",
+          "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "status": "validated",
+          "response_sha256": "004d81254d54637de0a3adb153e6c57234143db61550190a2c53c1986856a180"
+        }
+      ],
+      "rows": [
+        {
+          "metric": "f1_weighted",
+          "paper_percent_mean": 77.0,
+          "paper_sd_points": 1.1,
+          "actual_percent_mean": 78.0,
+          "actual_sd_points": 0.9,
+          "observed_runs": 15,
+          "status": "reference_only",
+          "difference_percentage_points": 1.0,
+          "meets_reference": null,
+          "column_index": 0,
+          "column_count": 10,
+          "column_labels": [
+            "CORA",
+            "W-F"
+          ],
+          "cell_quote": "77.0∗∗±1.1",
+          "cell_span": [
+            6,
+            16
+          ],
+          "parent_model": "SGC",
+          "training_variant": "w/ RN",
+          "metric_alias": {
+            "label": "W-F",
+            "name": "f1_weighted",
+            "quote": "Weighted-F1 (W-F,\n%)"
+          },
+          "significance_legend": "∗\nand∗∗ represent the result is signiﬁcant in student t-test withp< 0.05 andp< 0.01, respectively",
+          "column_verification": "verified",
+          "metric_verification": "verified"
+        },
+        {
+          "metric": "f1_macro",
+          "paper_percent_mean": 76.0,
+          "paper_sd_points": 1.1,
+          "actual_percent_mean": 76.4,
+          "actual_sd_points": 1.2,
+          "observed_runs": 15,
+          "status": "reference_only",
+          "difference_percentage_points": 0.4,
+          "meets_reference": null,
+          "column_index": 1,
+          "column_count": 10,
+          "column_labels": [
+            "CORA",
+            "M-F"
+          ],
+          "cell_quote": "76.0∗∗±1.1",
+          "cell_span": [
+            17,
+            27
+          ],
+          "parent_model": "SGC",
+          "training_variant": "w/ RN",
+          "metric_alias": {
+            "label": "M-F",
+            "name": "f1_macro",
+            "quote": "Macro-F1 (M-F, %)"
+          },
+          "significance_legend": "∗\nand∗∗ represent the result is signiﬁcant in student t-test withp< 0.05 andp< 0.01, respectively",
+          "column_verification": "verified",
+          "metric_verification": "verified"
+        }
+      ],
+      "assessment": {
+        "scope": "executed_experiment",
+        "status": "blocked",
+        "verdict": "insufficient_evidence",
+        "reason": "尚无通过身份和数值校验的论文与实测指标配对，保留作者命令完成状态。"
+      },
+      "training_rerun": false,
+      "original_file_digests_rechecked": {
+        "execution.json": "0680ac11fa53d1210da3c642ce58059723d7e17df7b8b546f0d3f4b733dac5a3",
+        "result.json": "006c9b5a333ee55a2868b5a15c3f9cc940817676272cf37ae0e43fab2ce907aa",
+        "author_claim_comparison.json": "0b58140d780a2a240985e039c1549ad45e1f4b419e47bc0c77f6f4b8eca1d130",
+        "source_packet.json": "bd996cad06e7ac89ea446d7ccf98bb3ae0c50f1e296b9c0f8bbf9ef39580325d",
+        "experiment_spec.json": "bd2bd19f60cf83c3bcf8407d57f2f7ad9a7990de2e210431fc64370f49c8edf7",
+        "report.md": "b185c1e33944b0c855c4bc488c6af3bb9ac75a0a540d9aa1a40f3594de4604f7",
+        "author_execution_verification.json": "a7af405aff66e5f280b27bb110321428d53f15c0b3c70869fea85a731b5b9e7e"
+      }
+    }
+  },
+  "artifact_sha256": {
+    "paper_freeze": "7ab761ec3d26fd1aa94346a126deed85522351ecd90ef12fbdc8535b0e0e1522",
+    "original_request": "6a6d98512427b27bac58e16bbfd4819d840148094b87b10547a738b5de554e87",
+    "original_verifier_failure": "6e21b41dafec78db62d87464d0f48594c36f51e8911cdc694f0439c7bb3ecebd",
+    "original_full_result": "006c9b5a333ee55a2868b5a15c3f9cc940817676272cf37ae0e43fab2ce907aa",
+    "original_history_audit": "ee93bcc09c68f28fadc1f92a11ab39166a9f4d833d92ab70835d0f2acc7e4633",
+    "original_cleanup": "da57da80ff999e58b96fe4c296f278e1ddf246d2cc6cfa3d048fb3567288b407",
+    "replay_comparison_before_table_fix": "e39603cc2342cbfb4d8f4363c754d5b7cfee53845e282046de3f6781f2e39644",
+    "replay_comparison_after_table_fix": "edaf7b3fc77f78ef4a65b29e8b43e3d1f5a1be730f761d529e2a727a16abb7de",
+    "replay_assessment": "064fda46eebd468fc0305efe20a4efd377b428cd387832460b3cdcc020463ea3",
+    "replay_report": "14337aa205e206f36720cffaeabc1bfb519c855aeae3d3f7eeb39e7faa133fed"
+  }
+}

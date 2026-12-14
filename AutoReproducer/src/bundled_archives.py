@@ -5,12 +5,13 @@ import stat
 import zipfile
 
 from src.safety.paths import relative_path, workspace_path
+from src.artifact_io import digest as file_digest
 
 MAX_BYTES = 512 * 1024 * 1024
 MAX_FILES = 5000
 
 
-def inspect_bundled_zip(workspace, name, expected_sha256, target):
+def inspect_bundled_zip(workspace, name, expected_sha256, target, *, prepared_files=None):
     archive = workspace_path(workspace, name, 'bundled ZIP', must_exist=True, forbid_git=True)
     if archive.suffix.lower() != '.zip' or hashlib.sha256(archive.read_bytes()).hexdigest() != expected_sha256:
         raise ValueError('Bundled ZIP differs from the pinned author data')
@@ -33,7 +34,7 @@ def inspect_bundled_zip(workspace, name, expected_sha256, target):
                     raise ValueError('Bundled ZIP directory collides with an author file')
                 continue
             key = name_in_workspace.casefold()
-            if key in seen or path.exists():
+            if key in seen or (prepared_files is None and path.exists()):
                 raise ValueError('Bundled ZIP cannot duplicate or overwrite an author file')
             seen.add(key)
             total += entry.file_size
@@ -49,6 +50,11 @@ def inspect_bundled_zip(workspace, name, expected_sha256, target):
             if size != entry.file_size:
                 raise ValueError('Bundled ZIP member is incomplete')
             files[name_in_workspace] = {'member': entry.filename, 'bytes': size, 'sha256': digest.hexdigest()}
+            if prepared_files is not None and (not path.is_file() or path.stat().st_size != size
+                    or file_digest(path) != digest.hexdigest()):
+                raise ValueError('Prepared ZIP data differs from the author archive')
+    if prepared_files is not None and files != prepared_files:
+        raise ValueError('Prepared ZIP manifest differs from the author archive')
     if not files or not total:
         raise ValueError('Bundled ZIP has no real data bytes')
     for name_in_workspace in files:

@@ -1,0 +1,236 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "tdgnn",
+  "source": "real_browser_pdf_upload",
+  "product_commit": "5a79b2bb9f6836161ada860a4765ef7230ef2485",
+  "product_sha256": "927926373db88e16aa5f9777e507e7cdd2d97e165f61f1d443193303a896c4f2",
+  "registry_sha256": "9126c42804096ae448c72bc38048d93329874ce411171e8ef7a86107e291e470",
+  "preregistration_commit": "66de9fef9a4c68dd9cd642cd4092c867f8cf00f3",
+  "preregistration_release_commit": "b037491766add1cefaef981a67c789b5ac4f1f33",
+  "unused_candidate_at_submission": true,
+  "preflight": "docs/evidence/tdgnn_wisconsin_static_20261204.json",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2108.11022",
+    "sha256": "3d9fd2d1d55ae7cad358e1b9b2e169c2abf6b228811ab6ed4033ca0524837f0f"
+  },
+  "author_repository": {
+    "url": "https://github.com/YuWVandy/TDGNN",
+    "revision": "505b1af90255aace255744ec81a7033a5d682b90"
+  },
+  "progress_file": "progress_1796388802221.jsonl",
+  "submitted_at_utc": "2026-12-04T12:53:20.598792+00:00",
+  "browser_submissions": 1,
+  "experiment_request": {
+    "method": "TDGNN-s",
+    "dataset": "Wisconsin",
+    "table": "3"
+  },
+  "strict_requested": true,
+  "source_repair": false,
+  "intelligent_recovery_mode": "off",
+  "state": "COMPLETED",
+  "strict_outcome": {
+    "status": "unavailable",
+    "terminal_browser_outcome": "strict_unavailable",
+    "failure_kind": "model_structure_error",
+    "reason": "No evidence-bound experiment protocol: Planner response is not valid JSON",
+    "stage": "experiment_protocol",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "sources_read",
+        "finish_reason": "stop",
+        "visible_chars": 331,
+        "completion_tokens": 3088,
+        "reasoning_tokens": 2913
+      },
+      {
+        "attempt": 2,
+        "status": "sources_read",
+        "finish_reason": "stop",
+        "visible_chars": 97,
+        "completion_tokens": 857,
+        "reasoning_tokens": 808
+      },
+      {
+        "attempt": 3,
+        "status": "parse_failed",
+        "finish_reason": "length",
+        "visible_chars": 0,
+        "completion_tokens": 8192,
+        "reasoning_tokens": 8192,
+        "error": "Planner response is not valid JSON"
+      },
+      {
+        "attempt": 4,
+        "status": "validation_failed",
+        "finish_reason": "stop",
+        "visible_chars": 3988,
+        "completion_tokens": 1459,
+        "error": "Author argv token has no source quote: --dataset=Wisconsin"
+      },
+      {
+        "attempt": 5,
+        "status": "parse_failed",
+        "finish_reason": "length",
+        "visible_chars": 1789,
+        "completion_tokens": 8192,
+        "reasoning_tokens": 7613,
+        "error": "Planner response is not valid JSON"
+      }
+    ],
+    "model_exports": 0,
+    "independent_model_reloads": 0,
+    "independent_test_predictions": 0,
+    "required_models": 100,
+    "required_test_predictions": 5100,
+    "original_command_evidence": "run.sh:57 contains --dataset='Wisconsin'. The fourth protocol proposal used the shell-decoded argv token --dataset=Wisconsin. The frozen citation check rejected the token. The third and fifth responses ended at the model output limit."
+  },
+  "author_fallback": {
+    "scope": "author_code_execution",
+    "capture_kind": "author_process",
+    "validation": "author_code_completed",
+    "argv": [
+      "python",
+      "main.py",
+      "--dataset=Wisconsin",
+      "--epochs=500",
+      "--early_stopping=200",
+      "--hidden=128",
+      "--lr=0.01",
+      "--wd1=0.0001",
+      "--wd2=0.0001",
+      "--dropout1=0.5",
+      "--dropout2=0.5",
+      "--K=10",
+      "--tree_layer=10",
+      "--setting=full",
+      "--shuffle=random",
+      "--agg=sum",
+      "--layers",
+      "4",
+      "5"
+    ],
+    "original_cwd": ".",
+    "natural_return": true,
+    "optimizer_steps": 27498,
+    "reported_torch_version": "2.5.1+cpu",
+    "native_repetitions_completed": 100,
+    "repetition_evidence": "The successful original process wrote the terminal 100/100 tqdm entry in stderr and then wrote the final mean and standard deviation.",
+    "device": "cpu",
+    "cpu_observation": "The service and live author observer processes inherited a present, empty CUDA_VISIBLE_DEVICES. The author command chooses CPU when CUDA is unavailable.",
+    "initial_failure": "ModuleNotFoundError: No module named 'scipy' during NetworkX graph preprocessing.",
+    "dependency_recovery": {
+      "requirement": "scipy==1.14.1",
+      "original_command_rerun": true,
+      "status": "resolved"
+    },
+    "stdout": "Acc: 0.8535294117647061 Std: 0.037250257708456254",
+    "stdout_sha256": "b9cecf2ed0f67c83612fba80c1a191ab8ad1c579d7052034784f94e78b086877",
+    "stderr_sha256": "4de8e0da4e284680e72c423dff05e140dfae8892d1ffb1217cd5e4512bd0a7ba",
+    "mean_accuracy_percent": 85.35294117647061,
+    "std_percentage_points": 3.7250257708456256
+  },
+  "paper_comparison": {
+    "page": 8,
+    "table": 3,
+    "row": "TDGNN-s",
+    "printed_column": "Wisc.",
+    "paper_mean_percent": 85.47,
+    "paper_std_percentage_points": 3.88,
+    "manual_difference_percentage_points": -0.117058823529,
+    "automatic_comparison_status": "unavailable",
+    "automatic_comparison_count": 0,
+    "automatic_pairing_error": "Comparison method or dataset differs from the requested paper table selection",
+    "paper_metrics_verified": false,
+    "protocol_pass": null,
+    "independent_metrics_pass": null,
+    "is_reproduced": null,
+    "scope": "The manual difference compares the original stdout mean to the preregistered PDF cell. The automatic comparison did not verify a cell."
+  },
+  "data": {
+    "runtime_observation": "verified",
+    "product_canonical_source_match_verified": false,
+    "product_benchmark_inputs_verified": false,
+    "external_post_run_hash_audit": {
+      "graph_files": 2,
+      "split_files": 10,
+      "all_match_preregistration": true,
+      "train_per_split": 120,
+      "validation_per_split": 80,
+      "test_per_split": 51,
+      "file_hash_reference": "docs/evidence/tdgnn_wisconsin_static_20261204.json"
+    }
+  },
+  "history_and_exports": {
+    "official_strict_verifier_exit": "AssertionError at strict_unavailable before its success-only report checks",
+    "history_browser": "Edge opened the original progress handle in the history URL. Both report downloads used the normal UI buttons. A subsequent reload displayed TDGNN-s, Wisconsin and the original accuracy again.",
+    "refresh_created_new_run": false,
+    "standalone_markdown_matches_saved_report": true,
+    "zip_markdown_matches_download": true,
+    "zip_members": 7,
+    "manifest_payloads_sha256_verified": 6,
+    "zip_execution_attachment_matches_run": true,
+    "zip_evidence_matches_saved_result": true,
+    "markdown_sha256": "82d5802cacc08671816d0441ca9e69c0c91cb317d5f52b28b2b85a160fb2680d",
+    "zip_sha256": "11ffb5a0da7d1b9c30cec0f2cb9d2640edcd2a77b02d7ce91043cf1c1b4c8b6d",
+    "history_screenshot_sha256": "b804fc0f0a87f89fa778a4955294be2184b8d26484c444dd6b85f84d80103d59",
+    "refreshed_history_screenshot_sha256": "d0f770bbafc4412261c5e2899580fed2475dfb4fa6530cff8d0cdfcbed0f34cf"
+  },
+  "cleanup": {
+    "product_checks_passed": 18,
+    "product_environment_release": "released",
+    "trial_service_and_children_exited": true,
+    "port_8847_released": true
+  },
+  "evidence_sha256": {
+    "strict_validation.json": "7cfe7f02f199be634318983d0c682f7a46740f3d5618d5a85b453a7a78fd0e55",
+    "experiment_protocol_attempts.json": "ebd85578ecc7e9dd2e3bcf4474ceaa2c18a74ca7618dbe0ad44fd2440b13bd47",
+    "experiment_spec.json": "d6fb74e0328c0f73a67ac12ff6e405f34dd285f99b04e53a00dc6b47926b6430",
+    "execution.json": "9ea81baba96e5aa5e26e763d6ac0fb028ee4ab1d1641f122bed897afdedcabda",
+    "author_execution_verification.json": "be8803c14dc2875fa8debcaf29ab02bb74ff36cab393666bf0dab20937471eef",
+    "runtime_dataset_evidence.json": "fe8cab236d3c01e302876c3df03433a71efe0621f9f12efaa56d2627e5516a3e",
+    "author_claim_comparison.json": "0a5c195ee9cb5852850fb2a715f4678b68f879b7b7dfe7a9937db5acf14b3f5e",
+    "environment_cleanup.json": "f1459e76f264020746b58d99dabe7c008ed00c5107762005761c036f7c225aea"
+  },
+  "offline_replay_after_product_changes": {
+    "scope": "The release-tree validators replayed the saved fourth protocol proposal and the final ordinary comparison proposal against the original PDF and pinned source. This replay did not rerun the browser, train a new model or reload an exported model.",
+    "protocol_validator": "validate_experiment_protocol",
+    "protocol_attempt": 4,
+    "accepted_protocol_sha256": "0285712aa07819166c596c0bd2a3b65a7e448bbaad86d798522b181d9919a529",
+    "accepted_protocol_file_sha256": "516db3a13aaf1c23de12b730d735d32cc5ef0863518f7a67c00049240b008c00",
+    "comparison_file_sha256": "a9987f326e9873ca363739f630161d6cba41b8622cc76b4413f7e84305808301",
+    "comparison_path": "prepare_comparison_packet(source_packet, execution_plan, repo); validate_comparisons(allow_reference_only=True)",
+    "printed_caption": "Table 3: Summary of full-supervised classification accuracy (%) ±stdev over 8 datasets.",
+    "page_sha256": "43855205dac1a32d1254feac4565aa947938fcbc706076a4c05cfb3b86952745",
+    "page": 8,
+    "table": "3",
+    "column_index_zero_based": 5,
+    "header_span_in_page": [
+      171,
+      225
+    ],
+    "row_span_in_page": [
+      1268,
+      1408
+    ],
+    "cell_span_in_row": [
+      95,
+      114
+    ],
+    "cell": "85.47±3.88 (0, 4-5)",
+    "annotation": {
+      "quote": "(0, 4-5)",
+      "meaning": "layers of neighborhoods utilized"
+    },
+    "printed_column": "Wisc.",
+    "dataset": "Wisconsin",
+    "caption_discrepancy": "The caption says eight datasets. Table 3 prints seven dataset columns plus Avg. Rank, and section 4.3 enumerates the same seven in matching order.",
+    "metric": "accuracy",
+    "metric_identity_verified": true,
+    "status": "reference_only",
+    "difference_percentage_points": -0.11705882352939234,
+    "within_tolerance": null,
+    "meets_reference": null
+  }
+}

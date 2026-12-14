@@ -5,7 +5,96 @@ import json
 
 import pytest
 
-from src.author_method_alignment import align_method_components
+from src.author_method_alignment import (align_method_components, align_numbered_baseline,
+                                         align_requested_implementation)
+
+
+@pytest.mark.parametrize('change', [None, 'model_option', 'unrequested', 'other_row', 'default', 'revision',
+                                    'rewritten', 'ambiguous', 'changed_source', 'step', 'split', 'column'])
+def test_requested_implementation_only_links_the_explicit_cli_identifier(tmp_path, change):
+    option = '--model' if change == 'model_option' else '--net'
+    script = f"parser.add_argument('{option}', type=str, default='Code_A')\nargs = parser.parse_args()\n"
+    if change == 'rewritten':
+        script += "args.net = 'Code_B'\n"
+    (tmp_path / 'main.py').write_bytes(script.encode())
+    sha = hashlib.sha256(script.encode()).hexdigest()
+    packet = {'repository': {'files': {'main.py': sha}, 'revision': 'a' * 40}}
+    argv = ['python', 'main.py', option, 'Code_A']
+    if change == 'ambiguous':
+        argv += ['--model=Code_B']
+    if change == 'changed_source':
+        (tmp_path / 'main.py').write_bytes(b'changed')
+    plan = {'repository': {'revision': ('b' if change == 'revision' else 'a') * 40},
+            'steps': [{'id': 'train', 'cwd': '.', 'argv': argv[:2] if change == 'default' else argv,
+                       'entrypoint': {'kind': 'script', 'target': 'main.py', 'source_path': 'main.py'}}]}
+    record = {'id': 'other:stdout:1' if change == 'step' else 'train:stdout:1', 'step_id': 'train',
+              'split': 'validation' if change == 'split' else 'test'}
+    ref = {'method': 'Other' if change == 'other_row' else 'Paper(A)',
+           'column_evidence': {'status': 'unknown' if change == 'column' else 'verified'}}
+    requested = {'method': 'Paper(A)' if change == 'unrequested' else 'Paper(A) (Code_A)'}
+    result = align_requested_implementation(ref, {'method': 'Code_A'}, packet, plan, tmp_path, record, requested)
+    if change in (None, 'model_option'):
+        assert result['requested_label'] == requested['method']
+        assert result['max_comparison_status'] == 'reference_only'
+        assert result['binding']['source_sha256'] == {'main.py': sha}
+        assert not result['effective_runtime_verified'] and not result['independently_verified']
+    else:
+        assert result is None
+
+
+@pytest.mark.parametrize('change', [None, 'model', 'mode', 'source', 'loss', 'number', 'page', 'split',
+                                    'ambiguous', 'different_request', 'unverified_column'])
+def test_static_numbered_baseline_needs_matching_model_loss_command_and_paper(tmp_path, change):
+    code = '''import argparse
+parser = argparse.ArgumentParser()
+parser.add_argument('--net', type=str, choices=['Small', 'Large'])
+parser.add_argument('--loss', type=str, choices=['CE', 'other'])
+args = parser.parse_args()
+network = args.net
+if network == 'Small':
+    Net = SmallClassifier
+if args.loss == 'CE':
+    loss = F.cross_entropy(output, y)
+train(Net)
+'''
+    command = 'python main.py --net Small --loss CE'
+    readme = '* Traditional model\n\n' + chr(96) * 3 + '\n' + command + '\n' + chr(96) * 3
+    readme += "\nChoose traditional models (loss='CE')."
+    if change == 'ambiguous':
+        code += 'network = other\n'
+    if change == 'loss':
+        code = code.replace('cross_entropy', 'mse_loss')
+    files = {}
+    for name, text in [('main.py', code), ('README.md', readme)]:
+        (tmp_path / name).write_bytes(text.encode())
+        files[name] = {'text': text, 'sha256': hashlib.sha256(text.encode()).hexdigest()}
+    if change == 'source':
+        (tmp_path / 'main.py').write_text('modified', encoding='utf-8')
+    page = 'We apply the traditional learning method in (7).'
+    sha = hashlib.sha256(page.encode()).hexdigest()
+    packet = {'pdf': {'pages': [{'page': 4, 'text': page, 'sha256': sha}]},
+              'repository': {'files': files, 'revision': 'a' * 40}}
+    argv = command.split()
+    if change == 'mode':
+        argv[-1] = 'other'
+    plan = {'repository': {'revision': 'a' * 40}, 'steps': [{'id': 'train', 'argv': argv, 'cwd': '.',
+            'entrypoint': {'kind': 'script', 'source_path': 'main.py'}}]}
+    record = {'id': 'train:stdout:0', 'step_id': 'train', 'split': 'validation' if change == 'split' else 'test',
+              'name': 'accuracy'}
+    ref = {'method': 'Small (7)', 'column_evidence': {'page': 4, 'page_sha256': '' if change == 'page' else sha,
+           'basis': ['adjacent_model_numbered_method'], 'parent_model': 'Small',
+           'training_variant': '(8)' if change == 'number' else '(7)',
+           'status': 'unknown' if change == 'unverified_column' else 'verified'}}
+    request = {'method': 'Small (7) traditional cross-entropy baseline, CE'}
+    if change == 'different_request':
+        request['method'] += ' with smoothing'
+    actual = {'method': 'AnotherClassifier' if change == 'model' else 'SmallClassifier'}
+    aligned = align_numbered_baseline(ref, actual, packet, plan, tmp_path, record, request)
+    if change:
+        assert aligned is None
+    else:
+        assert aligned['status'] == 'source_bound_static'
+        assert aligned['max_comparison_status'] == 'reference_only' and not aligned['independently_verified']
 
 
 ENTRY = '''import argparse

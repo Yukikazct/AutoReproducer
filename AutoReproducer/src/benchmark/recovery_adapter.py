@@ -762,6 +762,15 @@ class _CaptureWorkerFailure:
         return True
 
 
+def _publish_meter(environment, value):
+    # The frozen baseline exposes this helper via resource_manager. Import it
+    # only after the worker has selected its checkout.
+    from src.resource_manager import _replace_file
+    temporary = environment / "recovery_meter.pending"
+    temporary.write_text(json.dumps(value), "utf-8")
+    _replace_file(temporary, environment / "recovery_meter.json")
+
+
 def _trial_worker(payload):
     """Runs only under the fixed helper, with no application modules loaded yet."""
     from contextlib import ExitStack
@@ -823,9 +832,7 @@ def _trial_worker(payload):
     def checkpoint():
         value = {"nonce": payload["nonce"], "configuration_sha256": _digest(config),
                  "usage": _measurement(llm, session), "collaboration": _collaboration_summary(session)}
-        temporary = environment / "recovery_meter.pending"
-        temporary.write_text(json.dumps(value), "utf-8")
-        temporary.replace(environment / "recovery_meter.json")
+        _publish_meter(environment, value)
     llm.on_update = checkpoint
     author_run = runner.run
     def measured_author_run(*args, **kwargs):

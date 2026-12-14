@@ -12,7 +12,7 @@ import pytest
 
 from src.benchmark.recovery import DEFAULT_BUDGET, DEFAULT_TOOLS, verify_product_identity
 from src.benchmark.recovery_adapter import RecoveryAdapter, _digest, _environment, _public_evidence
-from src.benchmark.recovery_adapter import RecoveryAdapterCleanup
+from src.benchmark.recovery_adapter import RecoveryAdapterCleanup, _publish_meter
 from src.holdout_registry import product_hashes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +20,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+def cancellation_diagnostic(result, adapter, workspace):
+    receipt = adapter._receipts[str(workspace.resolve())]
+    usage = result.get('usage', {})
+    return {'blocker': result.get('blocker'), 'error_type': receipt.get('error_type'),
+            'timed_out': result.get('timed_out'), 'cleanup_confirmed': result.get('cleanup_confirmed'),
+            'repair_actions': usage.get('repair_actions'), 'model_requests': usage.get('model_requests')}
 
 
 @pytest.fixture(scope="module")
@@ -355,6 +363,31 @@ def test_default_cli_runs_all_nine_development_trials(tmp_path, frozen_products,
     assert summary["evaluation_complete"] is False
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Requires native Windows file sharing semantics')
+def test_meter_checkpoint_retries_after_active_reader_releases_original(tmp_path, monkeypatch):
+    previous = {'usage': {'repair_actions': 0}}
+    updated = {'usage': {'repair_actions': 1}}
+    _publish_meter(tmp_path, previous)
+    target = tmp_path / 'recovery_meter.json'
+    native_replace = os.replace
+    conflicts = []
+    with target.open(encoding='utf-8') as reader:
+        def release_on_conflict(src, dest):
+            try:
+                return native_replace(src, dest)
+            except PermissionError as exc:
+                conflicts.append(exc.winerror)
+                assert json.load(reader) == previous
+                reader.close()
+                raise
+
+        monkeypatch.setattr('src.safety.files.os.replace', release_on_conflict)
+        _publish_meter(tmp_path, updated)
+    assert len(conflicts) == 1 and conflicts[0] in {5, 32, 33}
+    assert json.loads(target.read_text('utf-8')) == updated
+    assert not (tmp_path / 'recovery_meter.pending').exists()
+
+
 def test_external_cancel_retains_started_model_calls(tmp_path, frozen_products):
     adapter, case, workspace, environment, config = setup_adapter(tmp_path, frozen_products)
     def cancel_after_call():
@@ -365,7 +398,7 @@ def test_external_cancel_retains_started_model_calls(tmp_path, frozen_products):
             return False
     adapter.cancel_check = cancel_after_call
     result = run(adapter, case, workspace, environment, config)
-    assert result["cancelled"] is True
+    assert result["cancelled"] is True, cancellation_diagnostic(result, adapter, workspace)
     assert result["claimed_success"] is False
     assert result["cleanup_confirmed"] is True
     assert result["usage"]["model_requests"] >= 1

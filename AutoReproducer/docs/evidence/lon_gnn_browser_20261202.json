@@ -1,0 +1,242 @@
+{
+  "date": "2026-12-02",
+  "paper_id": "lon-gnn",
+  "input": "Real Codex in-app browser upload via application UI, DeepSeek official endpoint, strict validation requested.",
+  "method": "Jacobi+OrthNorm (Table 5 ablation)",
+  "dataset": "Texas",
+  "paper_url": "https://arxiv.org/pdf/2303.13750",
+  "paper_pdf_sha256": "397f05da108e82ebe78f50fe65539aa4f71e089a0d1ee4a16906c99ab07ae18e",
+  "paper_reference": {
+    "page": 7,
+    "table": 5,
+    "column": "Jacobi+OrthNorm Accuracy",
+    "mean_accuracy_percent": 84.43,
+    "measured_accuracy_percent": null
+  },
+  "producer_git": "733270e949db64cb28be16acb638d241e9b0cda2",
+  "source_freeze_sha256": "ec1559aa652d75e53b64cb1d5d419ba4fd29147d50502ccfe13439673a5f4961",
+  "registry_sha256": "84e7c21d2f241801133ead0636934136771e3635405cdfb17fd9b647cace7a3c",
+  "pretrial_independent_eligible": true,
+  "author_repository": {
+    "url": "https://github.com/taolbr1993/lon-gnn",
+    "revision": "0923bfa010a83855ab0939c6db15852e7eac710c",
+    "exported_archive_sha256": "d87b885f24fd44a119e6d5280c1c1104d1f7fec97d31ebcd53ffb78b85df4f5e",
+    "original_files_rehashed": 163
+  },
+  "strict_planning": {
+    "requested": true,
+    "status": "unavailable",
+    "failure_kind": "missing_information",
+    "original_reason": "Paper/repository experiment insufficient: The requested method 'Jacobi+OrthNorm' (Table 5 ablation, JacobiConv+Learnable repo) and dataset Texas are supported by the JacobiConv+Learnable/RealWorld.py pipeline, but the paper's Table 5 Texas value for Jacobi+OrthNorm (84.43) is reported alongside LON-GNN's own Table 4 Texas value (87.54), while the LON-GNN repo's test_Jacobi+Orthnorm.sh Texas run uses StdJacobiSGNN with different hyperparameters and a different split mechanism (rand_split per repetition in train_model.py) than the JacobiConv+Learnable RealWorld.py dense split. The paper does not specify which repository produced the Table 5 Jacobi+OrthNorm Texas number, and the two repos use incompatible split construction (LON-GNN rand_split vs JacobiConv+Learnable datasets.split dense), so the exact published protocol cannot be bound to a single script without an explicit source statement.",
+    "evidence_review": "The author README lines 44-47 explicitly assign the orthonormal ablation to LON-GNN/test_Jacobi+Orthnorm.sh. Lines 50-54 assign the separate learnable ablation to a second script. The strict rejection conflated those two pipelines. Table 5 reports them in separate columns.",
+    "reporting_scope": "In the frozen browser trial, full author training, selected-model replay and numerical verification remained incomplete."
+  },
+  "fallback": {
+    "scope": "author_code_execution",
+    "argv": [
+      "python",
+      "train_model.py",
+      "--model",
+      "StdJacobiSGNN",
+      "--dataset",
+      "texas",
+      "--alpha",
+      "0.5",
+      "--dpr_con",
+      "0.5",
+      "--dropout",
+      "0.3",
+      "--jacob_a",
+      "0.5",
+      "--jacob_b",
+      "-0.5",
+      "--lr_comb",
+      "0.05",
+      "--lr_lap",
+      "0.0005",
+      "--lr_mlp",
+      "0.05",
+      "--wd_comb",
+      "0.0",
+      "--wd_lap",
+      "0.001",
+      "--wd_mlp",
+      "0.0005",
+      "--gpu_id",
+      "0",
+      "--coef_upd",
+      "pcd",
+      "--emb",
+      "mlp"
+    ],
+    "cwd": "LON-GNN",
+    "script": "LON-GNN/test_Jacobi+Orthnorm.sh:10",
+    "script_sha256": "11ce53fd8af62caab203dcc852fb9132e82cf8d0512270631665aeec44dff7ba",
+    "bundled_data_verified": true,
+    "source_files": {
+      "LON-GNN/train_model.py": "4229775ed9f2927bc6abcd652b72fc2cfdae2ab32d70a006dfa8d6d14384887b",
+      "LON-GNN/utils.py": "da0ed573c46259e2af9d3c81c4ad823756c28c517f4757d15ffe394a66ac7cab",
+      "LON-GNN/LONGNN/OrthSGNN.py": "66cfcfa529166ddee927786df1d3c0ef49f7e54050eb572dfe2922af4657a2ef",
+      "LON-GNN/data/texas/raw/out1_graph_edges.txt": "0fe85183243a78cbee9b85a684f8240963d04d1020d10e9cd2b8cfb25e33b476",
+      "LON-GNN/data/texas/raw/out1_node_feature_label.txt": "cf5a3ca346cdd1210b8342e22517fcbbdae658065b7a3145f59350e50e6236a3"
+    },
+    "intended_repetitions": 10,
+    "seed_list": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "completed_repetitions": 0,
+    "actual_test_metrics": [],
+    "author_model_selection": "Keep the epoch with the greatest validation accuracy; an equal score replaces the prior selection. Use its test accuracy for the repetition.",
+    "requested_split_rates": [
+      0.6,
+      0.2,
+      0.2
+    ],
+    "expected_counts_derived_from_frozen_author_code": {
+      "class_counts": {
+        "0": 33,
+        "1": 1,
+        "2": 18,
+        "3": 101,
+        "4": 30
+      },
+      "requested_per_class_training": 22,
+      "training": 85,
+      "validation": 37,
+      "test": 61,
+      "source": "Author code shuffles each class, takes at most 22 members per class, then selects 37 of the remaining nodes for validation. These are derived counts, not masks or measured metrics from an independent evaluator."
+    },
+    "reported_author_requirements": [
+      "+ Python 3.7",
+      "+ numpy 1.21",
+      "+ pytorch 1.12",
+      "+ pyg 1.7.1",
+      "+ optuna 3.0.5"
+    ],
+    "runtime": {
+      "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+      "torch": "2.5.1+cu121",
+      "numpy": "1.26.4",
+      "selected_pyg_requirement": "torch-geometric==2.6.1"
+    },
+    "failure": {
+      "id": "train_jacobi_orthnorm_texas",
+      "execution_id": "0fbe34a20e2f4bc99d590d3c805f9d3e",
+      "exit_code": 1,
+      "reason": "TypeError: propagate() got an unexpected keyword argument 'x'",
+      "caller": "LON-GNN/LONGNN/OrthSGNN.py:312",
+      "original_stdout_sha256": "42e4c2f2d6c03446be4cfc2ad503e11eb449b744d2ce167961935d488ca73da7",
+      "original_stderr_sha256": "f8324b2c5c0c969c3c676c006e001a243d5fc5ebe3367d2d7f02ee6e59887b61",
+      "generated_pyg_dispatch": {
+        "module_sha256": "dfac717a011fea37d2234b10bacb2ecbbc4fed347ad7b1b147a85dc4a17ef5ed",
+        "inspected_signatures": {
+          "collect": {
+            "arguments": [
+              "self",
+              "edge_index",
+              "size"
+            ],
+            "has_variadic_keywords": false
+          },
+          "propagate": {
+            "arguments": [
+              "self",
+              "edge_index",
+              "size"
+            ],
+            "has_variadic_keywords": false
+          }
+        },
+        "author_message_arguments": [
+          "self",
+          "x_j",
+          "norm"
+        ],
+        "supplied_keywords": [
+          "x",
+          "norm"
+        ],
+        "upstream_inspector_source": "https://github.com/pyg-team/pytorch_geometric/blob/2.6.1/torch_geometric/inspector.py#L379",
+        "observed_result": "The author calls propagate on a LapMP instance from a separate class. The generated dispatch omitted both author-supplied keywords."
+      }
+    }
+  },
+  "terminal": {
+    "run_id": "repository_4935c9a6d5384878b8e98cd082111560",
+    "state": "ERROR",
+    "run_status": "failed",
+    "validation": "execution_failed",
+    "comparison": "unavailable",
+    "independent": "unavailable",
+    "worker": "error",
+    "process_cleanup_confirmed": true,
+    "environment_status": "released",
+    "remaining": [],
+    "errors": [],
+    "cleanup_and_retained_artifact_checks": {
+      "cleanup_released": true,
+      "cleanup_has_no_errors": true,
+      "cleanup_has_no_remaining": true,
+      "training_python_released": true,
+      "docker_released": true,
+      "runtime_downloads_released": true,
+      "dependency_files_removed": true,
+      "training_environments_removed": true,
+      "final_report_retained": true,
+      "report_result_archive_retained": true,
+      "run_report_retained": true,
+      "run_result_retained": true,
+      "cleanup_receipt_retained": true,
+      "source_workspace_retained": true,
+      "application_python_retained": true,
+      "cleanup_receipt_matches": true,
+      "run_result_cleanup_matches": true,
+      "report_result_archive_cleanup_matches": true
+    },
+    "report_sha256": "bb22e37a23277c3eaa632fd30c91e08f83aaf24ef6cf1a4a896542f0d220ba7a",
+    "result_and_report_archive_sha256": "2523a1867c429f9efb642a68782c5207adacd2b194540f3b3400d0f881dcad25",
+    "progress_sha256": "524dab5137373c0789d14d7392eb7882f9bd6ed163ed0d48ca0c5d3bba25533a",
+    "service_port_released": 8585
+  },
+  "browser_report": {
+    "session": "The operator verified that refreshing the original run page preserved the failure, incomplete independent validation and both download controls.",
+    "markdown": {
+      "bytes": 19929,
+      "sha256": "57893f126dcc8e7e3bfd76b87c2f070676ff0cf4164d01fb2e942e70b246a1eb",
+      "equals_original_result_report_utf8": true,
+      "equals_zip_report": true,
+      "disk_copy_crlf_sequences": 185,
+      "disk_copy_identical_after_lf_normalization": true
+    },
+    "zip": {
+      "bytes": 181839,
+      "sha256": "e4bcdac7c7f05b06c27688b47bc4b04e95b483bcd2116af82b99b4acc86e070c",
+      "entries": 7,
+      "crc_passed": true,
+      "manifest_sha256": "eab29ef6a40a30059fbe1d75a057d0aedd08c4084c0354258544f6fa662d2c1a",
+      "payloads_with_exact_size_and_sha256": 6,
+      "manifest_covers_every_payload_once": true,
+      "public_evidence_sha256": "a5574bb71ecc022ff78387b50de50f384e437eb32bdbb668c3542744d0a62eb3",
+      "public_evidence_state": "ERROR",
+      "public_validation_equals_sanitized_saved_result": true,
+      "public_conclusion_equals_recomputed_saved_result": true,
+      "archived_execution": "failed",
+      "archived_independent": "unavailable"
+    }
+  },
+  "external_replay": {
+    "evidence": "docs/evidence/lon_gnn_pyg_replay_20261202.json",
+    "scope": "separate annotated author-source execution",
+    "browser_completed_repetitions": 0,
+    "browser_independent": "unavailable"
+  }
+}

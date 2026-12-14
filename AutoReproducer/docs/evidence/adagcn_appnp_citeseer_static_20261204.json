@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper": "AdaGCN: Adaboosting Graph Convolutional Networks into Deep Models",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/1908.05081",
+    "sha256": "810db9684e02fbf360e4ab7aad7ab307fb973c50d1e7ef9e14dc93c63e681c81",
+    "bytes": 653297,
+    "pages": 15,
+    "conference": "ICLR 2021",
+    "openreview_id": "QkRbdiiEjM",
+    "arxiv_doi": "10.48550/arXiv.1908.05081",
+    "author_repository_link_page": 1
+  },
+  "repository": {
+    "url": "https://github.com/datake/AdaGCN",
+    "revision": "feae864a2cfa4c490f8da14f41dcef4ad9cd92a9"
+  },
+  "holdout": {
+    "release_at_preflight": "ef53f2546199224850c81f9d5cb256dff98dc3a7",
+    "identity_check": "No matching title, arXiv ID, OpenReview ID or author repository in the pre-registration registry, tracked source, examples, tests, documentation or their Git history. No matching identity in the local report, manifest or experiment-ledger directories examined. PDF hash also absent from the registry and its recorded history.",
+    "related_existing_papers": [
+      "Predict then Propagate (arXiv:1810.05997, klicperajo/ppnp)",
+      "Graph Neural Networks with Adaptive Frequency Response Filter (yushundong/AdaGNN)"
+    ],
+    "activity": "Original PDF, author source and numeric data inspected. Product runs, model training and browser trials for this registration: 0."
+  },
+  "browser_request": {
+    "method": "APPNP (ours)",
+    "dataset": "Citeseer",
+    "table": null
+  },
+  "target": {
+    "pdf_page": 7,
+    "table": 2,
+    "row": "APPNP (ours)",
+    "column": "Citeseer",
+    "metric": "mean test accuracy (%)",
+    "value": 75.41,
+    "uncertainty": {
+      "description": "95% bootstrap confidence interval",
+      "half_width_percentage_points": 0.35
+    },
+    "same_column_checks": {
+      "external_APPNP": 75.73,
+      "PPNP_ours": 75.53,
+      "AdaGCN": 76.68
+    },
+    "protocol_evidence": "Page 7 table caption identifies the (ours) rows as the authors' implementation. Appendix A.6, page 15, specifies five initializations per split, 100 total runs and 20 training nodes per class."
+  },
+  "author_protocol": {
+    "cwd": ".",
+    "command": "python main.py --trainsize 20 --dataset citeseer --niter 5 --nseed 20 --model APPNP --dropout 0.5 --early 1 --patience 300 --max 500 --reg 5e-3",
+    "entrypoint": "main.py",
+    "source": "README.md, Baseline: APPNP or PPNP",
+    "implementation": "ppnp/pytorch/ppnp.py::PPNP with PPRPowerIteration, 10 iterations, alpha 0.1",
+    "split_seeds_in_order": [
+      2144199730,
+      794209841,
+      2985733717,
+      2282690970,
+      1901557222,
+      2009332812,
+      2266730407,
+      635625077,
+      3538425002,
+      960893189,
+      497096336,
+      3940842554,
+      3594628340,
+      948012117,
+      3305901371,
+      3644534211,
+      2297033685,
+      4092258879,
+      2590091101,
+      1694925034
+    ],
+    "model_initializations_per_split": 5,
+    "runs": 100,
+    "initialization": "train_model receives torch_seed=None and draws each initialization with gen_seeds(). The author CLI does not fix the realized 100 initialization values.",
+    "max_epochs_per_run": 500,
+    "patience": 300,
+    "updates_per_epoch": 1,
+    "selection": "EarlyStopping remembers the ranked stopping-set accuracy and loss, ordered by higher accuracy and then lower loss. The published CUDA-compatible entry reloads best_state before evaluating every test node. On CPU, tensor.cpu() may alias CPU model state, so the author-selected CUDA checkpoint behavior must be verified.",
+    "statistics": "main.py aggregates 100 native test accuracies. The bootstrap uses 1,000 resamples and reports the largest distance between the mean and either 95% endpoint.",
+    "independent_capture": {
+      "return_scope": "ppnp/pytorch/training.py::train_model",
+      "model": "model",
+      "forward_args": [
+        "attr_mat_norm",
+        {
+          "name": "idx_all",
+          "keys": [
+            "valtest"
+          ]
+        }
+      ],
+      "labels": "labels_all",
+      "test_indices": {
+        "name": "idx_all",
+        "keys": [
+          "valtest"
+        ]
+      },
+      "output_alignment": "selected_test",
+      "completion": {
+        "kind": "author_epoch_counter",
+        "epoch_counter": "epoch",
+        "epoch_offset": 1,
+        "updates_per_epoch": 1
+      }
+    }
+  },
+  "dataset": {
+    "path": "ppnp/data/citeseer.npz",
+    "git_blob": "184dd894a26157601bd1d17b99d6ec4561c9de10",
+    "sha256": "9c72e32115590d1e6b2701f7af490519c8b2948ade22ec513e262aac3e47f722",
+    "bytes": 1350610,
+    "raw_nodes": 3312,
+    "features": 3703,
+    "classes": 6,
+    "preprocessing": "The source standardizes the graph, removes self-loops, makes it unweighted and undirected and keeps its largest connected component. The original node ordering of the component is preserved.",
+    "standardized_nodes": 2110,
+    "class_counts": [
+      115,
+      463,
+      388,
+      304,
+      532,
+      308
+    ],
+    "split": "known_unknown_split uses fixed seed 4143496719 for a 1500-node known pool. The 20 listed seeds change training and stopping assignments inside the known pool. Every repetition predicts the same complement in ascending node order.",
+    "train_nodes": 120,
+    "stopping_nodes": 500,
+    "unused_known_nodes": 880,
+    "test_nodes_per_run": 610,
+    "test_indices_int64_little_endian_sha256": "31c3afe924ede5698e819a9c7b299c8f7174bbc7ee56658d5a08c29a572bb630",
+    "test_labels_int64_little_endian_sha256": "52a7b81f85f372f9960a217fc37085ea1c0e3c411d62c6855c37fc8ceb75b9a3",
+    "required_predictions_across_100_runs": 61000,
+    "evidence_boundary": "Table 1 gives general Citeseer dataset statistics (3,327 nodes). The 610-node evaluation count comes from the bundled 3,312-node numeric graph and the actual loader."
+  },
+  "acceptance": {
+    "paper_reference": "The browser report must cite the PDF's page-7 Table 2 APPNP (ours) / Citeseer cell, mean 75.41% and 95% bootstrap half-width 0.35 percentage points.",
+    "execution": "Verify the pinned author command, all 100 natural returns and original optimizer updates and checkpoint selection. Independently recompute accuracy from the 610 native test nodes on each of the 100 selected models and aggregate every run. Apply the product's frozen strict acceptance tolerance to the mean. The paper confidence interval describes the original experiment.",
+    "pending": [
+      "Actual browser planning and execution",
+      "Legacy dependency compatibility and GPU execution",
+      "Time required for 100 complete runs",
+      "Sparse-tensor export and independent model replay",
+      "Observed per-run and aggregate predictions"
+    ]
+  },
+  "author_files": {
+    "README.md": {
+      "git_blob": "d950ac6dcd56b11ac5aa90961f0afd6e90ced4bb",
+      "sha256": "8f8e234867a3332531541c1ba0124f38bd627fc1960598c530595c63a4ab19bf",
+      "bytes": 2440
+    },
+    "main.py": {
+      "git_blob": "1e1854892732f6862d90174cb0c59b5f0b46b013",
+      "sha256": "a2a7e0da1233bf6f60ebfd17fcd8e2a35986672e8ae8cbc4cfee88ca869bbfb5",
+      "bytes": 7713
+    },
+    "models.py": {
+      "git_blob": "f8b01c406bcbf79fdedc85e3d96fa28c3fe63442",
+      "sha256": "40c9555dac21b25f49c84534d74b23872452aad8d7bef50fd91e9375a4217d12",
+      "bytes": 2184
+    },
+    "layers.py": {
+      "git_blob": "15a29fd44c7be9618a275535b166f613c85b0694",
+      "sha256": "4690f04a277cc764e6bb7846500941a1b0e101183bffd95ce2ed616964a61856",
+      "bytes": 1941
+    },
+    "ppnp/data/io.py": {
+      "git_blob": "01b8d8f79d75d6d89a9fa90ccbf542ecb370e1fd",
+      "sha256": "f84d08248a724b23ec0d36d229749496f7e917613a9bcaa25a50885dd010923a",
+      "bytes": 5469
+    },
+    "ppnp/data/sparsegraph.py": {
+      "git_blob": "efc04172955b70ddfd1eee92b7ac359df9b6eb76",
+      "sha256": "21a14b657ac81744f754714716ec27403646e90f8f6d3be6f58c2f9b7b409986",
+      "bytes": 15576
+    },
+    "ppnp/preprocessing.py": {
+      "git_blob": "58f2fb0a656539138eb4c248197bb0fe46606364",
+      "sha256": "6a814628f3feef4ec1c6023d64be572148b07ef6368171b6997e3b3d5adb535c",
+      "bytes": 2654
+    },
+    "ppnp/pytorch/ppnp.py": {
+      "git_blob": "e1fad5d9fda727d5dc551a5c9d812cb870452d3c",
+      "sha256": "04c24f2a7e83a23979a69e9dc5729bf86c9be92695c96c85fccdec29e5df3f6a",
+      "bytes": 1559
+    },
+    "ppnp/pytorch/propagation.py": {
+      "git_blob": "f537c80cf9a806d449740361767ea62c91fe3502",
+      "sha256": "89aed1e3f127172314e955aadbc7e1651bc07da764cd8be427fbf155384a55ea",
+      "bytes": 2289
+    },
+    "ppnp/pytorch/training.py": {
+      "git_blob": "106fc0038fc92bd227cbdcf13c2565c37d24b8ec",
+      "sha256": "32435e0f00f10224465620b4fddfb3080960876b3548c7fd2b662d9f7c103a90",
+      "bytes": 17410
+    },
+    "ppnp/pytorch/earlystopping.py": {
+      "git_blob": "a1ea08615b1f1c8944d30fbd40aa30a113057aa4",
+      "sha256": "523d10be3d0d1b5225c311b15bf5c40082836675116fa3a3d9c86c6a21995f4b",
+      "bytes": 2897
+    },
+    "ppnp/pytorch/utils.py": {
+      "git_blob": "bd23303690cab8e4f98816e9705902046a5b53b2",
+      "sha256": "0e65c98049eccd5da655f7256180b72ce04eca57ad23f7b8137524449cd5935a",
+      "bytes": 2678
+    }
+  }
+}

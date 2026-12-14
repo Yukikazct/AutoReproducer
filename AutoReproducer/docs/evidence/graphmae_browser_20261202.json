@@ -1,0 +1,470 @@
+{
+  "date": "2026-12-02",
+  "run_id": "repository_71d09176773444ec86cc4145b783a14a",
+  "input": "real_browser_pdf_upload",
+  "provider": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash"
+  },
+  "method_and_dataset": {
+    "method": "GraphMAE",
+    "dataset": "Cora"
+  },
+  "frozen_commit": "a040efaa07e980f9c125a4a95c0027b91f199a74",
+  "frozen_product_sha256": "dc4d133490a51e2db195867c45341dd970ab15e940810eca6ebd091d1a43cfe0",
+  "product_file_count": 219,
+  "pdf_url": "https://arxiv.org/pdf/2205.10803",
+  "pdf_sha256": "f297cb1597b086de05b46699854e0665a7dc74bfc1f6559b868a8ae6ac3a6da2",
+  "repository": {
+    "url": "https://github.com/THUDM/GraphMAE",
+    "revision": "b14f080c919257b495e3cb6474286d5252d6a635",
+    "unchanged_files": 41
+  },
+  "author_execution": {
+    "exit_code": 0,
+    "argv": [
+      "python",
+      "main_transductive.py",
+      "--device",
+      "-1",
+      "--dataset",
+      "cora",
+      "--mask_rate",
+      "0.5",
+      "--encoder",
+      "gat",
+      "--decoder",
+      "gat",
+      "--in_drop",
+      "0.2",
+      "--attn_drop",
+      "0.1",
+      "--num_layers",
+      "2",
+      "--num_hidden",
+      "512",
+      "--num_heads",
+      "4",
+      "--max_epoch",
+      "1500",
+      "--max_epoch_f",
+      "300",
+      "--lr",
+      "0.001",
+      "--weight_decay",
+      "0",
+      "--lr_f",
+      "0.01",
+      "--weight_decay_f",
+      "1e-4",
+      "--activation",
+      "prelu",
+      "--optimizer",
+      "adam",
+      "--drop_edge_rate",
+      "0.0",
+      "--loss_fn",
+      "sce",
+      "--seeds",
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "--replace_rate",
+      "0.05",
+      "--alpha_l",
+      "3",
+      "--linear_prob",
+      "--scheduler",
+      "--use_cfg"
+    ],
+    "cwd": ".",
+    "device": "cpu",
+    "completed_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "optimizer_updates": 78000,
+    "stdout_sha256": "61fb51658d867d79758541915fa1d93e34d03f315164e8ba0eb36f0189ccb7e4",
+    "original_summaries": [
+      {
+        "label": "final_acc",
+        "stdout_quote": "# final_acc: 0.8397±0.0044",
+        "test_accuracies_in_seed_order": [
+          0.84,
+          0.845,
+          0.835,
+          0.835,
+          0.843,
+          0.844,
+          0.841,
+          0.839,
+          0.844,
+          0.837,
+          0.843,
+          0.842,
+          0.83,
+          0.838,
+          0.843,
+          0.829,
+          0.841,
+          0.844,
+          0.84,
+          0.84
+        ]
+      },
+      {
+        "label": "early-stopping_acc",
+        "stdout_quote": "# early-stopping_acc: 0.8386±0.0056",
+        "test_accuracies_in_seed_order": [
+          0.84,
+          0.845,
+          0.835,
+          0.835,
+          0.829,
+          0.846,
+          0.844,
+          0.839,
+          0.844,
+          0.835,
+          0.844,
+          0.842,
+          0.83,
+          0.834,
+          0.843,
+          0.826,
+          0.839,
+          0.843,
+          0.84,
+          0.839
+        ]
+      }
+    ]
+  },
+  "original_browser_comparison": [
+    {
+      "reference_value": 84.2,
+      "reference_std": 0.4,
+      "paper_quote": "GraphMAE 84.2±0.4 73.4±0.4 81.1±0.4 71.75±0.17 74.50±0.29 96.01±0.08",
+      "actual": 0.84,
+      "actual_source": "train-graphmae-transductive-cora:stderr:66268",
+      "split": "test",
+      "status": "reference_only"
+    },
+    {
+      "reference_value": 84.2,
+      "reference_std": 0.4,
+      "paper_quote": "GraphMAE 84.2±0.4 73.4±0.4 81.1±0.4 71.75±0.17 74.50±0.29 96.01±0.08",
+      "actual": 0.804,
+      "actual_source": "train-graphmae-transductive-cora:stderr:66268",
+      "split": "validation",
+      "status": "reference_only"
+    }
+  ],
+  "original_observation": "The browser observer reached its deadline during training. The original author command continued to natural exit. The terminal history URL served the report and both downloads. The frozen comparison paired single-epoch observations and missed the two printed 20-seed summaries.",
+  "source_and_runtime_checks": {
+    "source_freeze": true,
+    "author": true,
+    "repository": true,
+    "original_comparison_schema": true,
+    "saved_report": true
+  },
+  "cleanup_checks": {
+    "cleanup_released": true,
+    "cleanup_has_no_errors": true,
+    "cleanup_has_no_remaining": true,
+    "training_python_released": true,
+    "docker_released": true,
+    "runtime_downloads_released": true,
+    "dependency_files_removed": true,
+    "training_environments_removed": true,
+    "final_report_retained": true,
+    "report_result_archive_retained": true,
+    "run_report_retained": true,
+    "run_result_retained": true,
+    "cleanup_receipt_retained": true,
+    "source_workspace_retained": true,
+    "application_python_retained": true,
+    "cleanup_receipt_matches": true,
+    "run_result_cleanup_matches": true,
+    "report_result_archive_cleanup_matches": true
+  },
+  "strict_requested": false,
+  "paper_metrics_verified": false,
+  "is_reproduced": null,
+  "history": {
+    "retrieval": "Edge history URL after the browser observer reached its deadline",
+    "label": "仅供参考，尚不可验收",
+    "checks": {
+      "downloaded_markdown_equals_zip_member": true,
+      "downloaded_markdown_equals_disk_after_eol_normalization": true,
+      "archive_members_hashed": true,
+      "archive_members_listed_exactly_once": true,
+      "comparison_status_matches_archived_evidence": true,
+      "author_claim_comparison_status_matches": true,
+      "report_label_present": true,
+      "history_page_label_present": true,
+      "reloaded_label_present": true,
+      "history_table_preserved_on_reload": true
+    },
+    "comparison_table": "指标\t论文参考\t实际值\t单位（参考 / 实际）\t划分（参考 / 实际）\t次数（参考 / 实际）\t差值\t可比较性\naccuracy\t84.2\t0.84\tpercent / fraction\ttest / test\t20 / 未记录\t-0.20000000000001128 个百分点\t仅供参考\naccuracy\t84.2\t0.804\tpercent / fraction\ttest / validation\t20 / 未记录\t-3.8000000000000034 个百分点\t仅供参考\nloss\t未取得\t0.7727\t未记录 / 未记录\t未记录 / train\t未记录 / 未记录\t未取得\t未记录\nloss\t未取得\t0.9598\t未记录 / 未记录\t未记录 / validation\t未记录 / 未记录\t未取得\t未记录\nloss\t未取得\t0.9354\t未记录 / 未记录\t未记录 / test\t未记录 / 未记录\t未取得\t未记录",
+    "markdown_sha256": "133faca455f4d97035a982acc2f5a94554227c1e94cbdb281a0b35752af25888",
+    "zip_sha256": "b8465785902f79745f56b63c7e0433cafb88e5afed80cff4ec65a84d0141f78f"
+  },
+  "evidence_hashes": {
+    "result.json": "3e98d6c12b6ed03b325d5186a058fd592b40231f1928726f3a14ab3aa3f345fe",
+    "experiment_spec.json": "cee89c1581db7678e9c87c6177eccb29c8520ddff9aa836cf8f5445dbde6d5bc",
+    "environment_cleanup.json": "8a013552b2147dfc8b9cd6a65b6b830a6cfbb659d3e9166f033f5e4db8bd4957",
+    "author_claim_comparison.json": "51a0821b6d99858245d5895b3cf10b956fe22f2b3f59d6a03f57d10dab0c9334",
+    "graphmae01_request.json": "08ad2732da617ed8c816ab5cb92a7b77a4d56ea05935171c12c3b836ef8d4591"
+  },
+  "terminal": {
+    "state": "COMPLETED",
+    "done": true,
+    "active_runs": 0,
+    "active_workers": 0,
+    "active_executions": 0
+  },
+  "dataset_provenance": "author_managed_unverified",
+  "subsequent_comparison_replay": {
+    "product_fix": "7da4ac08bff371c0c361ac6fed7c0809465b23a1",
+    "source": "real API, original archived source packet, execution and workspace; no retraining",
+    "status": "partial",
+    "file_sha256": "5e1cb71fa5e4f81ec55c50e93a998f6b2f752fcc3e2f8780cb189c8acd2d7f87",
+    "records": [
+      {
+        "name": "accuracy",
+        "output_label": "final_acc",
+        "value": 0.8397,
+        "stage": "final",
+        "split": "",
+        "unit": "",
+        "source": "train-graphmae-transductive-cora:stdout:214",
+        "source_quote": "# final_acc: 0.8397±0.0044",
+        "std": 0.0044,
+        "aggregation": "mean",
+        "uncertainty_source": {
+          "path": "main_transductive.py",
+          "source_sha256": "ae063e98b1ffdcaf9cac928b91c598d24550d9d0485c5a971435f441084aa83d",
+          "print_line": 128,
+          "mean_expression": "np.mean(acc_list)",
+          "std_expression": "np.std(acc_list)",
+          "definition_line": 126
+        },
+        "id": "train-graphmae-transductive-cora:stdout:0",
+        "step_id": "train-graphmae-transductive-cora"
+      },
+      {
+        "name": "accuracy",
+        "output_label": "early-stopping_acc",
+        "value": 0.8386,
+        "stage": "final",
+        "split": "",
+        "unit": "",
+        "source": "train-graphmae-transductive-cora:stdout:215",
+        "source_quote": "# early-stopping_acc: 0.8386±0.0056",
+        "std": 0.0056,
+        "aggregation": "mean",
+        "uncertainty_source": {
+          "path": "main_transductive.py",
+          "source_sha256": "ae063e98b1ffdcaf9cac928b91c598d24550d9d0485c5a971435f441084aa83d",
+          "print_line": 129,
+          "mean_expression": "np.mean(estp_acc_list)",
+          "std_expression": "np.std(estp_acc_list)",
+          "definition_line": 127
+        },
+        "id": "train-graphmae-transductive-cora:stdout:1",
+        "step_id": "train-graphmae-transductive-cora"
+      }
+    ],
+    "pairs": [
+      {
+        "status": "reference_only",
+        "source": "train-graphmae-transductive-cora:stdout:214",
+        "observed": 0.8397,
+        "aggregation": "mean",
+        "observed_std": 0.0044,
+        "reference": 84.2,
+        "reference_std": 0.4,
+        "reference_method": "GraphMAE",
+        "paper_quote": "GraphMAE 84.2±0.4 73.4±0.4 81.1±0.4 71.75±0.17 74.50±0.29 96.01±0.08",
+        "difference_percentage_points": -0.23000000000000798,
+        "column_evidence": "unknown",
+        "limitations": [
+          "actual_context.method 名称由模型结合所引原文解释，未确认逐字对应：GraphMAE (PreModel, GAT encoder/decoder)",
+          "论文重复次数尚无明确的对应原文证据",
+          "实际单位尚无明确的对应原文证据",
+          "实际划分尚无明确的对应原文证据",
+          "实际重复次数尚无明确的对应原文证据",
+          "论文表格列位置未完整核对，差值仅供参考",
+          "method 不一致：GraphMAE / GraphMAE (PreModel, GAT encoder/decoder)；差值仅作数值对照",
+          "实验设置不同，数值差值仅供参考：论文表1的Cora列报告GraphMAE（GAT编码器/解码器）在测试节点上的平均准确率84.2%（±0.4），为20次随机初始化（20个种子）的均值；实际运行同样使用cora、GAT编码器/解码器、20个种子（0–19），最终打印final_acc=0.8397±0.0044（分数，即83.97%），为20次运行的np.mean/np.std。数值接近但并非完全一致；论文未明确说明±是标准差还是标准误，实际侧为总体标准差（np.std默认ddof=0）。实际侧unit为fraction（accuracy实现为correct/len），论文侧为percent，比较时需换算。",
+          "差值按所列单位计算；部分单位解释尚未核实，仅供参考"
+        ]
+      },
+      {
+        "status": "reference_only",
+        "source": "train-graphmae-transductive-cora:stdout:215",
+        "observed": 0.8386,
+        "aggregation": "mean",
+        "observed_std": 0.0056,
+        "reference": 84.2,
+        "reference_std": 0.4,
+        "reference_method": "GraphMAE",
+        "paper_quote": "GraphMAE 84.2±0.4 73.4±0.4 81.1±0.4 71.75±0.17 74.50±0.29 96.01±0.08",
+        "difference_percentage_points": -0.34000000000000696,
+        "column_evidence": "unknown",
+        "limitations": [
+          "actual_context.method 名称由模型结合所引原文解释，未确认逐字对应：GraphMAE (PreModel, GAT encoder/decoder)",
+          "论文重复次数尚无明确的对应原文证据",
+          "实际单位尚无明确的对应原文证据",
+          "实际划分尚无明确的对应原文证据",
+          "实际重复次数尚无明确的对应原文证据",
+          "论文表格列位置未完整核对，差值仅供参考",
+          "method 不一致：GraphMAE / GraphMAE (PreModel, GAT encoder/decoder)；差值仅作数值对照",
+          "实验设置不同，数值差值仅供参考：实际侧early-stopping_acc为按验证集最佳epoch选出的模型在测试集上的准确率（estp_test_acc），20个种子的均值0.8386±0.0056（即83.86%）。论文表1的84.2%是最终测试准确率的均值，未说明是否采用早停选择；两者选择协议可能不同，仅作参考比较。",
+          "差值按所列单位计算；部分单位解释尚未核实，仅供参考"
+        ]
+      }
+    ]
+  },
+  "final_table_replay": {
+    "product_commit": "501ca3f6e0f0b1e76089bb515eaf2da046fc3196",
+    "source": "unchanged source packet, same archived comparison proposals and author results",
+    "page": 7,
+    "original_table_cell": {
+      "status": "verified",
+      "reason": "Complete same-page header and row identify one explicit value position",
+      "column_index": 0,
+      "column_labels": [
+        "Cora"
+      ],
+      "column_count": 6,
+      "orientation": "methods_in_rows",
+      "row_span": [
+        921,
+        989
+      ],
+      "header_span": [
+        276,
+        326
+      ],
+      "basis": [
+        "original_header_order",
+        "unique_original_table_caption"
+      ],
+      "cell_span": [
+        9,
+        17
+      ],
+      "cell_quote": "84.2±0.4",
+      "table_scope": {
+        "caption_quote": "Table 1: Experiment results in unsupervised representation learning for node classification .We report the Micro-F1 (%) score for\nPPI and accuracy (%) for the other datasets.",
+        "caption_span": [
+          101,
+          275
+        ],
+        "scope_span": [
+          101,
+          1404
+        ],
+        "basis": "unique_original_table_caption"
+      },
+      "intervening_layout": [
+        {
+          "kind": "uninterpreted_joined_method_and_cell",
+          "quote": "GRACE181.9±0.4 71.2±0.5 80.6±0.4 71.51±0.11 69.71±0.17 94.72±0.04",
+          "span": [
+            681,
+            746
+          ],
+          "interpreted_as_values": false
+        },
+        {
+          "kind": "uninterpreted_joined_method_and_cell",
+          "quote": "BGRL182.7±0.6 71.1±0.8 79.6±0.5 71.64±0.12 73.63±0.16 94.22±0.03",
+          "span": [
+            747,
+            811
+          ],
+          "interpreted_as_values": false
+        },
+        {
+          "kind": "uninterpreted_joined_method_and_cell",
+          "quote": "CCA-SSG184.0±0.4 73.1±0.3 81.0±0.4 71.24±0.20 73.34±0.17 95.07±0.02",
+          "span": [
+            853,
+            920
+          ],
+          "interpreted_as_values": false
+        }
+      ],
+      "value": 84.2,
+      "std": 0.4
+    },
+    "pairs": [
+      {
+        "actual": 0.8397,
+        "reference": 84.2,
+        "status": "reference_only",
+        "metric_evidence": {
+          "status": "verified",
+          "value": "accuracy",
+          "proposed_name": "accuracy",
+          "page": 7,
+          "quote": "PPI and accuracy (%) for the other datasets.",
+          "reason": "Explicit metric in the selected table context"
+        },
+        "settings_status": "different"
+      },
+      {
+        "actual": 0.8386,
+        "reference": 84.2,
+        "status": "reference_only",
+        "metric_evidence": {
+          "status": "verified",
+          "value": "accuracy",
+          "proposed_name": "accuracy",
+          "page": 7,
+          "quote": "PPI and accuracy (%) for the other datasets.",
+          "reason": "Explicit metric in the selected table context"
+        },
+        "settings_status": "different"
+      }
+    ]
+  }
+}

@@ -1,7 +1,9 @@
 """Read actual GPU placement and original CLI options without importing author code."""
 import ast
 from collections import Counter
+import csv
 import os
+import re
 import shutil
 import subprocess
 
@@ -123,6 +125,88 @@ def disabled_cuda_placement(source, arguments, *, inventory, source_path):
         else:
             return []
     return evidence
+
+
+def _memory_capacity():
+    if os.name == 'nt':
+        import ctypes
+
+        class MemoryStatus(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_uint32), ('load', ctypes.c_uint32),
+                        *((name, ctypes.c_uint64) for name in ('total', 'available', 'total_page',
+                            'available_page', 'total_virtual', 'available_virtual', 'extended_virtual'))]
+
+        status = MemoryStatus(length=ctypes.sizeof(MemoryStatus))
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return status.total, status.available
+        return None, None
+    try:
+        page = os.sysconf('SC_PAGE_SIZE')
+        total = page * os.sysconf('SC_PHYS_PAGES')
+    except (AttributeError, OSError, ValueError):
+        return None, None
+    try:
+        available = page * os.sysconf('SC_AVPHYS_PAGES')
+    except (AttributeError, OSError, ValueError):
+        available = None
+    return total if total > 0 else None, available if available and available > 0 else None
+
+
+def probe_host_capacity():
+    """Report a point-in-time host snapshot without importing a training stack."""
+    total, available = _memory_capacity()
+    cpu_count = getattr(os, 'process_cpu_count', os.cpu_count)()
+    result = {'logical_cpus': cpu_count, 'total_ram_bytes': total, 'available_ram_bytes': available,
+              'gpu_status': 'unknown', 'gpus': [], 'source': 'host_os_and_nvidia_smi'}
+    mask = os.environ.get('CUDA_VISIBLE_DEVICES')
+    if mask is not None and mask.strip() in ('', '-1'):
+        return {**result, 'gpu_status': 'none'}
+    executable = shutil.which('nvidia-smi')
+    if not executable:
+        return result
+    try:
+        fields = 'index,uuid,name,memory.total,memory.free,driver_version'
+        # Some older drivers reject the entire query when compute_cap is unknown.
+        for suffix in (',compute_cap,clocks.max.sm', ''):
+            query = subprocess.run([executable, '--query-gpu=' + fields + suffix, '--format=csv,noheader,nounits'],
+                                   capture_output=True, encoding='utf-8', errors='replace', timeout=5, check=False)
+            if 'no devices were found' in (query.stdout + query.stderr).casefold():
+                return {**result, 'gpu_status': 'none'}
+            if not query.returncode:
+                break
+        else:
+            return result
+        physical = []
+        rows = csv.reader(line for line in query.stdout.splitlines() if line.strip())
+        for index, uuid, name, total_mib, free_mib, driver, *limits in rows:
+            gpu = {'index': int(index), 'uuid': uuid.strip(), 'name': name.strip(),
+                   'total_bytes': int(total_mib) * 1024**2, 'free_bytes': int(free_mib) * 1024**2,
+                   'driver': driver.strip()}
+            if len(limits) == 2:
+                capability, sm_mhz = (field.strip() for field in limits)
+                if re.fullmatch(r'[0-9]+\.[0-9]+', capability):
+                    gpu['cuda_compute_capability'] = capability
+                if sm_mhz.isascii() and sm_mhz.isdigit() and int(sm_mhz) > 0:
+                    gpu['max_sm_clock_mhz'] = int(sm_mhz)
+            physical.append(gpu)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return result
+    if mask is not None:
+        tokens = [token.strip() for token in mask.split(',')]
+        if len(tokens) != len(set(tokens)):
+            return result
+        selected = []
+        for token in tokens:
+            matches = [gpu for gpu in physical if token in {str(gpu['index']), gpu['uuid']}]
+            if len(matches) != 1:
+                return result
+            selected.append(matches[0])
+        physical = selected
+    result.update(gpu_status='visible' if physical else 'none',
+                  gpus=[{**gpu, 'logical_index': i} for i, gpu in enumerate(physical)])
+    if physical and mask is not None and mask.split(',')[0].strip() == physical[0]['uuid']:
+        result['default_gpu_uuid'] = physical[0]['uuid']
+    return result
 
 
 def placement_options(packet, script):

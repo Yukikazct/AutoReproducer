@@ -16,6 +16,41 @@ import pytest
 from scripts import verify_browser_pdf_holdout as audit
 
 
+@pytest.mark.parametrize('outcome', ['slow_worker', 'ambiguous', 'expired', 'launch_error'])
+def test_wait_for_submitted_worker(tmp_path, monkeypatch, outcome):
+    previous = tmp_path / 'progress_old.jsonl'
+    previous.touch()
+    current = tmp_path / 'progress_new.jsonl'
+    clock = 0
+
+    def advance(milliseconds):
+        nonlocal clock
+        clock += milliseconds / 1000
+        if clock >= 135 and outcome in ('slow_worker', 'ambiguous'):
+            current.touch()
+            if outcome == 'ambiguous':
+                (tmp_path / 'progress_another.jsonl').touch()
+
+    launch_error = SimpleNamespace(is_visible=lambda: outcome == 'launch_error',
+                                   inner_text=lambda: '任务未启动：worker initialization failed')
+    page = SimpleNamespace(wait_for_timeout=advance, get_by_text=lambda pattern: launch_error)
+    monkeypatch.setattr(audit.time, 'monotonic', lambda: clock)
+    if outcome == 'slow_worker':
+        assert audit.wait_for_submitted_progress(page, tmp_path, {previous}, 150) == current
+        assert clock == 135
+    elif outcome == 'launch_error':
+        with pytest.raises(RuntimeError, match='worker initialization failed'):
+            audit.wait_for_submitted_progress(page, tmp_path, {previous}, 150)
+        assert clock == 0
+    elif outcome == 'expired':
+        with pytest.raises(TimeoutError, match='before resubmitting'):
+            audit.wait_for_submitted_progress(page, tmp_path, {previous}, 1.25)
+        assert clock == 1.25
+    else:
+        with pytest.raises(AssertionError, match='cannot identify'):
+            audit.wait_for_submitted_progress(page, tmp_path, {previous}, 150)
+
+
 def compared_result():
     observed = {'id': 'train:stdout:1', 'value': 0.8328, 'unit': 'fraction', 'split': 'test',
                 'aggregation': 'mean', 'runs': 10,
@@ -321,6 +356,7 @@ class Page:
             "限定修复文件（可选，每行一个仓库相对路径）": Field('stale.py'),
             "实验方法 / 模型（可选）": Field(),
             "实验数据集（可选）": Field(),
+            "论文表号（可选）": Field(),
         }
         self.fields["Mock 演示模式（无需 API）"].visible = lambda: self.panel_open["运行环境"]
         for label in ("API 地址（OpenAI 兼容）", "模型名称", "API Key"):
@@ -346,8 +382,9 @@ class Page:
             return SimpleNamespace(click=lambda **kwargs: self.toggle_panel(text))
         expected = ("连接成功 (" + self.fields["模型名称"].value + " @ "
                     + self.fields["API 地址（OpenAI 兼容）"].value + "): OK")
-        assert text.search(expected), "Success must use escaped page provider and model"
-        return SimpleNamespace(wait_for=self.wait_for_connection)
+        response = getattr(self, 'connection_error', None) or expected
+        assert text.search(response), "Feedback must match a failure or the exact configured provider and model"
+        return SimpleNamespace(wait_for=self.wait_for_connection, inner_text=lambda: response)
 
     def toggle_panel(self, panel):
         self.expanded.append(panel)
@@ -417,6 +454,14 @@ def test_configuration_reopens_llm_panel_after_provider_and_password_rerenders()
     assert page.expanded == ['LLM API 配置', 'LLM API 配置']
     assert config['base_url'] == 'https://other.example/api/'
     assert page.panel_open['LLM API 配置'] and page.waited
+
+
+def test_configuration_reports_upstream_balance_error_without_the_provider_body():
+    page = Page()
+    page.connection_error = '连接失败：[LLM API Error: HTTP 402 Insufficient Balance fixture-key-only]'
+    with pytest.raises(RuntimeError, match=r'HTTP 402 \(insufficient balance\)') as error:
+        audit.configure_page(page, SimpleNamespace(base_url=None, model=None), 'fixture-key-only')
+    assert 'fixture-key-only' not in str(error.value)
 
 
 def test_browser_is_portable_and_accepts_explicit_configuration():
@@ -554,6 +599,18 @@ def strict_completed_run(completed_run, monkeypatch):
     return result, replay, plan
 
 
+def test_early_failure_with_only_a_strict_request_preserves_reader_error():
+    result = {'state': 'ERROR', 'data': {'strict_validation': True}, 'error': 'Reading batch was truncated'}
+    assert audit.strict_receipt(result) == {'requested': True}
+    assert audit.terminal_outcome(result) == 'execution_failed'
+    with pytest.raises(AssertionError, match='Reading batch was truncated'):
+        audit.verify_strict_completion(result, 'pdf-digest', 'https://github.com/fixture/author')
+    result.update(state='COMPLETED', error=None)
+    assert audit.terminal_outcome(result) == 'strict_incomplete'
+    with pytest.raises(AssertionError, match='Strict acceptance did not complete'):
+        audit.verify_strict_completion(result, 'pdf-digest', 'https://github.com/fixture/author')
+
+
 @pytest.mark.parametrize('matched', [True, False])
 def test_strict_audit_replays_real_artifact_verifier_and_preserves_numeric_conclusion(strict_completed_run, matched):
     result, replay, plan = strict_completed_run
@@ -571,7 +628,8 @@ def test_strict_audit_replays_real_artifact_verifier_and_preserves_numeric_concl
     assert validation['is_reproduced'] is matched
     assert validation['paper_metrics_verified'] is True
     replay.assert_called_once_with(plan, {'original_source': 'fixture'}, Path(data['repository']['path']),
-                                   data['execution'], data['spec_sha256'])
+                                   data['execution'], data['spec_sha256'],
+                                   prepared_sources=(data.get('dataset_provenance') or {}).get('sources', ()))
     expected = 'strict_verified_reference_met' if matched else 'strict_verified_reference_not_met'
     assert audit.terminal_outcome(result) == expected
 
@@ -633,14 +691,21 @@ def test_author_logs_cannot_replace_actual_independent_predictions(strict_comple
 @pytest.mark.parametrize('strict,matched', [(False, None), (True, True), (True, False)])
 def test_live_terminal_view_checks_actual_numeric_or_author_conclusion(strict, matched):
     labels = []
+    visible_matches = []
 
     class TerminalPage:
         def get_by_text(self, name, **kwargs):
             labels.append(name.pattern if isinstance(name, re.Pattern) else name)
+            if strict and name != '任务完成':
+                def filter_matches(*, visible):
+                    visible_matches.append(visible)
+                    return SimpleNamespace(first=SimpleNamespace(wait_for=lambda **kw: None))
+                return SimpleNamespace(filter=filter_matches)
             return SimpleNamespace(wait_for=lambda **kwargs: None)
 
     validation = {'is_reproduced': matched, 'training_observed': False}
     audit.verify_terminal_page(TerminalPage(), validation, strict)
+    assert visible_matches == ([True] if strict else [])
     if not strict:
         assert '代码运行已完成，论文指标比较尚未完成。' in labels
     elif matched:

@@ -1,0 +1,60 @@
+{
+  "recorded_on": "2026-12-02",
+  "paper": "On the Unreasonable Effectiveness of Feature Propagation in Learning on Graphs with Missing Node Features",
+  "sample_role": "regression",
+  "original_browser_commit": "a14ea193348481f5fd005878c023ea6b1ecf7398",
+  "original_run": "repository_66e355abc1b24fa584a0b0d089bcb680",
+  "real_browser": "Edge PDF upload and official DeepSeek API",
+  "repository": "https://github.com/twitter-research/feature-propagation",
+  "revision": "af2733589eab4023fca67f7e71a3b46ddbbea8cd",
+  "original_author_command": [
+    "python",
+    "src/run.py",
+    "--dataset_name",
+    "Cora",
+    "--missing_rate",
+    "0.99"
+  ],
+  "completion_state": "COMPLETED",
+  "natural_return": true,
+  "optimizer_updates": 1219,
+  "initial_comparison": "unavailable",
+  "cleanup": "released",
+  "comparison_replay": {
+    "scope": "New official model request on the saved execution and original paper; no new training or browser delivery.",
+    "status": "reference_only",
+    "metric": "accuracy",
+    "full_source_line": "Test Accuracy: 78.36% +- 0.93",
+    "author_percent": 78.36,
+    "author_std": 0.93,
+    "author_repetitions": 5,
+    "source": {
+      "path": "src/run.py",
+      "source_sha256": "17e47ef07f722cbf33078b32315b7873b65834567111eb4c85ea47ea22599061",
+      "print_line": 205,
+      "mean_expression": "np.mean(test_accs)",
+      "std_expression": "np.std(test_accs)",
+      "definition_line": 204
+    },
+    "paper_page": 8,
+    "paper_table": 2,
+    "reference_percent": 78.22,
+    "reference_standard_error": 0.32,
+    "paper_repetitions": 10,
+    "original_header": "Dataset GCNMF PaGNN Label Prop. Pos. Enc. FP (Ours)",
+    "original_row": "Cora 34.54±2.07 58.03±0.57 74.68±0.36 76.33±0.26 78.22±0.32",
+    "automatic_column_verified": false,
+    "manually_checked_column": "FP (Ours), final column in Cora row",
+    "difference_percentage_points": 0.14,
+    "tolerance_judgment": null
+  },
+  "sha256": {
+    "source_packet.json": "a7b1272b3eb336a3374d4956d3c49ffaf105aab51d73188c2edfe8715ae1add8",
+    "execution.json": "804ea0b8c113bb78bfc19c438ef0d8ae4eaffd2ade45d6cba8d79e3f57d704ba",
+    "author_claim_comparison.json": "3d53eac0ac0f77a77849d1f07e9bbdc0ecfc67b54c3b73dd436ef370e39544d7",
+    "result.json": "9ce8e324a2777e6069793086cdf7ae482919e1b7eb4df389a99d6fb0bba17982",
+    "report.md": "3ff835e722f2f47f85929180008fc622b48cc7962298bb8a203f19d3c359cd72",
+    "environment_cleanup.json": "2bb6de9e18165e31ed1b977429a743a357011dc0f0b43757ead258ce89f2535f",
+    "fp-live-replay.json": "444430a82e3e6cd119a3f3a1f14c855ac5f672b95625e147a011b777b53efb5e"
+  }
+}

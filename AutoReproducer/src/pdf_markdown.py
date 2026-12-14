@@ -17,6 +17,7 @@ import unicodedata
 MAX_PDF_BYTES = 30 * 1024 * 1024
 MAX_PAGES = 200
 MAX_MARKDOWN_CHARS = 1000000
+TABLE_VIEW_SEPARATOR = '\n\n<!-- Alternative table views from this PDF page; not additional evidence. -->\n\n'
 # PDF extraction can join a label to its value or leave a sentence period
 # immediately after a decimal. Word/period boundaries would hide those values
 # and let a moved decimal point pass the separate readable-character check.
@@ -258,7 +259,7 @@ def convert_pdf_pages(payload, original_pages):
                         try:
                             tables = convert.tables(page)
                             if tables:
-                                text = originals[number] + '\n\n<!-- Alternative table views from this PDF page; not additional evidence. -->\n\n'
+                                text = originals[number] + TABLE_VIEW_SEPARATOR
                                 text += '\n\n'.join(table['caption'] + '\n\n' + table['markdown'] for table in tables)
                                 if total + len(text) <= MAX_MARKDOWN_CHARS:
                                     total += len(text)

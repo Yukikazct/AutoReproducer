@@ -14,7 +14,7 @@ import zipfile
 
 import pytest
 
-from test_recovery_adapter import frozen_products, sha
+from test_recovery_adapter import cancellation_diagnostic, frozen_products, sha
 from src.benchmark.recovery import DEFAULT_BUDGET, DEFAULT_TOOLS
 from src.benchmark.recovery_adapter import RecoveryAdapter
 from src.benchmark.recovery_environment import (
@@ -210,7 +210,7 @@ def test_cancelled_dependency_recovery_preserves_meter_and_confirms_cleanup(tmp_
     adapter.cancel_check = cancel_after_charged_repair
     result = run(adapter, case, workspace, environment, config)
     assert result['claimed_success'] is False
-    assert result['cancelled'] is True
+    assert result['cancelled'] is True, cancellation_diagnostic(result, adapter, workspace)
     assert result['cleanup_confirmed'] is True
     assert result['usage']['repair_actions'] == 1
     assert result['usage']['model_requests'] == result['usage']['source_repair_rounds'] == 0

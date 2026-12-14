@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-12-02T06:34:47.779556+00:00",
+  "issue": 30,
+  "paper": "ChebNetII / Cora, Table 6",
+  "sample_role": "regression",
+  "fresh_paper": false,
+  "paper_sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+  "repository_url": "https://github.com/ivam-he/ChebNetII",
+  "repository_revision": "ded6c18cbe9673234071031767d17826ad632aca",
+  "input": "Real Edge browser PDF upload with strict validation and official DeepSeek API",
+  "provider_model": "deepseek-flash",
+  "browser_source": {
+    "base": "779728501602dba9a01ece6c23ce0512e18c721a",
+    "product_files": 218,
+    "sha256": "4362c4686c4926b9656193e1c03e4e77bf9bfb533d4e5147cc17911d308acdf6",
+    "client_sha256": "c42ff186c179d966fc2c129de2df55aeb7b3cfd709c11224693502ee8ca7a6d6",
+    "scope": "The frozen browser source could issue the retry inside a client call. The shipped version uses the next caller-budgeted request. Its protocol planner passed a separate live replay."
+  },
+  "author_command": [
+    "python",
+    "training.py",
+    "--net",
+    "ChebNetII",
+    "--dataset",
+    "Cora",
+    "--K",
+    "10",
+    "--prop_lr",
+    "0.001",
+    "--prop_wd",
+    "0.05",
+    "--dprate",
+    "0.8",
+    "--semi_rnd",
+    "True"
+  ],
+  "bundled_raw_sha256": {
+    "main/data/cora/cora/raw/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+    "main/data/cora/cora/raw/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+    "main/data/cora/cora/raw/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+    "main/data/cora/cora/raw/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+    "main/data/cora/cora/raw/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+    "main/data/cora/cora/raw/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+    "main/data/cora/cora/raw/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+    "main/data/cora/cora/raw/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1"
+  },
+  "capture_scope": {
+    "path": "main/training.py",
+    "function": "RunExp",
+    "selection": {
+      "validation_metric": "val_loss",
+      "comparison": "lt",
+      "best_metric": "best_val_loss",
+      "result": "test_acc",
+      "result_unit": "fraction"
+    }
+  },
+  "completion_rule": {
+    "kind": "author_epoch_counter",
+    "epoch_counter": "epoch",
+    "epoch_offset": 1,
+    "updates_per_epoch": 1
+  },
+  "training": {
+    "device": "cpu",
+    "repetitions": 10,
+    "optimizer_updates": 5316,
+    "per_run_steps": [
+      536,
+      584,
+      497,
+      596,
+      449,
+      561,
+      509,
+      484,
+      528,
+      572
+    ],
+    "first_attempt": "All ten repetitions finished before the native NumPy ragged-result summary error.",
+    "successful_rerun": "Source-bound numeric compatibility repair, followed by the full original command."
+  },
+  "evaluation": {
+    "strict_status": "verified",
+    "predictions_match": true,
+    "per_run_test_samples": [
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000
+    ],
+    "per_run_accuracy": [
+      0.824,
+      0.825,
+      0.843,
+      0.804,
+      0.795,
+      0.809,
+      0.857,
+      0.816,
+      0.841,
+      0.83
+    ],
+    "comparison_percent": {
+      "name": "accuracy",
+      "reference": 82.42,
+      "unit": "percent",
+      "direction": "maximize",
+      "tolerance_relative": 0.05,
+      "citations": [
+        "pdf_p8_0"
+      ],
+      "actual": 82.44,
+      "pass": true,
+      "absolute_tolerance": 4.121
+    },
+    "paper_metrics_verified": true,
+    "is_reproduced": true
+  },
+  "delivery": {
+    "markdown_zip_identical": true,
+    "bundle_manifest_verified": true,
+    "bundle_evidence_consistent": true,
+    "full_output_attachment_identical": true,
+    "report_sha256": "355c664e9424aaf44717a1b45d3721690a7e10c553557794a0bb7ab83a88d51a",
+    "reconnect_preserved_comparison": true,
+    "saved_reports_identical": true,
+    "structured_records_identical": true
+  },
+  "cleanup": {
+    "state": "COMPLETED",
+    "active_workers": 0,
+    "active_runs": 0,
+    "active_executions": 0,
+    "checks_passed": true,
+    "num_checks": 18,
+    "receipt": "released"
+  },
+  "official_protocol_transport_probe": [
+    {
+      "status": 200,
+      "disabled": false,
+      "finish_reason": "length",
+      "visible_chars": 0,
+      "reasoning_chars": 30992,
+      "prompt_tokens": 90325,
+      "completion_tokens": 8192,
+      "json_object": false
+    },
+    {
+      "status": 200,
+      "disabled": true,
+      "finish_reason": "stop",
+      "visible_chars": 3624,
+      "reasoning_chars": 0,
+      "prompt_tokens": 90300,
+      "completion_tokens": 1196,
+      "json_object": true
+    }
+  ],
+  "shipped_client_protocol_replay": {
+    "accepted": true,
+    "fields": [
+      "version",
+      "alignment",
+      "dataset",
+      "implementation",
+      "method",
+      "metrics",
+      "model_selection",
+      "repetitions",
+      "training",
+      "citations",
+      "pdf_sha256",
+      "repository",
+      "effective_author_parameters",
+      "protocol_sha256"
+    ],
+    "requests": [
+      {
+        "call": 1,
+        "finish": "stop",
+        "chars": 3986,
+        "tasks": "experiment_protocol",
+        "output_tokens": 7959
+      }
+    ]
+  },
+  "native_tests": {
+    "passed": 258,
+    "skips": 0,
+    "cuda_variants_deselected": 6,
+    "junit_sha256": "1d4b5aec9f8629bb6ee6f780999924bcfc2b5ca55a2e5233b4ebeca092d8cc00"
+  },
+  "archived_checkpoint_recheck": {
+    "reference_generation": "full_04, 2026-10-21",
+    "original_author_files": 122,
+    "models": 10,
+    "test_each": 1000,
+    "accuracy_percent": 82.03
+  },
+  "evidence_sha256": {
+    "cheb_live_02_acceptance.json": "8edd322c41ab5628263c1c910924f112aff75dcad7faaf497006054864b51ee4",
+    "cheb_live_02_cleanup.json": "ecc48ef1a180cca02f89fc18813536c61a132bf67411ce5b36aa89f99f9ff3fa",
+    "cheb_live_02_downloaded_report.md": "355c664e9424aaf44717a1b45d3721690a7e10c553557794a0bb7ab83a88d51a",
+    "cheb_live_02_downloaded_report.zip": "efe7394132ddac08bf7e838ab6348d67eb13e2671bca1bd8cea3d46eafba24d5",
+    "capture.json": "dcdcc214b0752871550f4bb66ee450c5c4b6b6f78193948efeba5db4d8c5ce77",
+    "independent_metrics.json": "efd51799da10dbd074883e63973094b98760ab8fa6969beff81d52bd7a6395ba"
+  }
+}

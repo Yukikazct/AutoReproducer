@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper": "Adaptive Kernel Graph Neural Network",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2112.04575",
+    "sha256": "1eec0a86645a40dc767ac511c826695507046d00a05e8795b55268fd51fca6f2",
+    "bytes": 1459991,
+    "pages": 8
+  },
+  "repository": {
+    "url": "https://github.com/jumxglhf/AKGNN",
+    "revision": "5082d24672d3e0627efe368834929b08f0060e0d",
+    "declaration_page": 1
+  },
+  "experiment": {
+    "table": 1,
+    "page": 6,
+    "row": "AKGNN (ours)",
+    "column": "Cora",
+    "reference_accuracy_percent": 84.4,
+    "reported_spread_percentage_points": 0.3,
+    "readme_accuracy_percent": 84.8,
+    "argv": [
+      "python",
+      "train_cora.py"
+    ],
+    "cwd": ".",
+    "seed": 28,
+    "device": "cuda:0",
+    "checkpoint_selection": "The author updates best_test when validation loss improves and prints Test ACC after the training loop.",
+    "comparison_scope": "The command performs one training run. The paper table reports a central value and spread. Use the PDF value for reference comparison and retain the single-run scope."
+  },
+  "verified_git_blobs_sha256": {
+    "README.md": "aee59abf874d362666a0c3c69fc4bf7cbab2078cd1bdf5197ff976a9eb4fee00",
+    "train_cora.py": "d720e5c379c7da3436cf31060b114e8cada7eed111d820a5085242c1b1601fdf",
+    "utils.py": "6898ed4ce8e63502ea8c72726332b3e1b4dbb6814de50fc061129ffe190ea381",
+    "utils_pygcn.py": "4ae63f81e3c37537920054c2629bdc5408016a4cd6a848326b5d8fdbf5f7dd1e",
+    "models.py": "8d9781f00b87d7184bb5d24379733a9171a9fb219156d81c8117312479d1e0b3",
+    "layers_custom.py": "8732233e827364e4737fdce34a5fb97ff94893cb0e15121bf6998646601aec36",
+    "data/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+    "data/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+    "data/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+    "data/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+    "data/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+    "data/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+    "data/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+    "data/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875"
+  }
+}

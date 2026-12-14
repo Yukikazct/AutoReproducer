@@ -1,0 +1,130 @@
+{
+  "trial": "sgnn02",
+  "date": "2026-12-04",
+  "kind": "strict_planning_replay",
+  "browser_started": false,
+  "training_started": false,
+  "original_candidate_accepted": false,
+  "run_id": "repository_82efba04c80b491a83e905614575275f",
+  "repository": "https://github.com/Reynard1ng/SGNN-LS-release",
+  "revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
+  "pdf_sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+  "original_packet_sha256": "4787031c4f4bbb8e532bd5c58bc982baeb1bca3f9cd43e35d73bc8631518e632",
+  "original_rejection_receipt_sha256": "ddcbb3f85670b949f853080c1cb9aca2194c194ef780d204ab076f3621e4f330",
+  "unchanged_candidate_sha256": "80c8947a9af1d72c842fd9338518e81c0c5f1b12ec6703be52f98d1afcd848d1",
+  "argv": [
+    "python",
+    "training.py",
+    "--dataset",
+    "Cora",
+    "--net",
+    "LSGPR",
+    "--device",
+    "0",
+    "--lr",
+    "0.05",
+    "--prop_lr",
+    "0.05",
+    "--weight_decay",
+    "0.0005",
+    "--prop_wd",
+    "0.0005",
+    "--dropout",
+    "0.8",
+    "--alpha",
+    "0.9",
+    "--hidden",
+    "64",
+    "--K",
+    "10",
+    "--ec",
+    "3"
+  ],
+  "effective_runs": {
+    "value": 10,
+    "action": "store",
+    "type": "int",
+    "required": false,
+    "source": {
+      "source": "repository",
+      "path": "training.py",
+      "sha256": "59a023194e3f107cb01c80ede4445954ec2c208d50706650f55623057eeda288",
+      "revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126",
+      "quote": "args.runs = saver['train_mask'].shape[1]"
+    },
+    "tensor_shape_binding": {
+      "path": "data_saved/Cora.pt",
+      "sha256": "fbc4707e8e7e4e39809dbf77ddc07515ab437095ac1d85b675f365bbca691f5f",
+      "bytes": 251615,
+      "tensor_key": "train_mask",
+      "shape": [
+        2708,
+        10
+      ],
+      "axis": 1,
+      "loader": "saver = torch.load('./data_saved/'+args.dataset+'.pt')",
+      "loop": "range(args.runs)",
+      "argparse_source": {
+        "source": "repository",
+        "path": "training.py",
+        "quote": "parser.add_argument('--runs', type=int, default=5, help='number of runs.')",
+        "sha256": "59a023194e3f107cb01c80ede4445954ec2c208d50706650f55623057eeda288",
+        "revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126"
+      },
+      "partition": {
+        "mask_keys": {
+          "train": "train_mask",
+          "validation": "val_mask",
+          "test": "test_mask"
+        },
+        "counts": {
+          "train": [
+            1557,
+            1557,
+            1557,
+            1557,
+            1557,
+            1557,
+            1557,
+            1557,
+            1557,
+            1557
+          ],
+          "validation": [
+            542,
+            542,
+            542,
+            542,
+            542,
+            542,
+            542,
+            542,
+            542,
+            542
+          ],
+          "test": [
+            609,
+            609,
+            609,
+            609,
+            609,
+            609,
+            609,
+            609,
+            609,
+            609
+          ]
+        },
+        "test_indices": "data.test_mask",
+        "assignment": "data.train_mask, data.val_mask, data.test_mask = saver['train_mask'][:,RP], saver['val_mask'][:,RP], saver['test_mask'][:,RP]",
+        "complete_disjoint": true
+      }
+    }
+  },
+  "original_capture": {
+    "expected_runs": 10,
+    "expected_test_samples": 542,
+    "test_indices": "data.test_mask"
+  },
+  "new_rejection": "Frozen author capture counts conflict: expected_runs=10, expected_test_samples=542; the original selector data.test_mask reads data_saved/Cora.pt (SHA-256 fbc4707e8e7e4e39809dbf77ddc07515ab437095ac1d85b675f365bbca691f5f), key 'test_mask'. Its 10 complete, disjoint split columns have test samples=609, validation samples=542. Source: training.py: data.train_mask, data.val_mask, data.test_mask = saver['train_mask'][:,RP], saver['val_mask'][:,RP], saver['test_mask'][:,RP]"
+}

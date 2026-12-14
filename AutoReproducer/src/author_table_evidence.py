@@ -15,7 +15,7 @@ _MAX_COLUMNS = 64
 _MAX_LEVELS = 6
 _MAX_QUOTE = 12000
 _MAX_PAGE = 2 * 1024 * 1024
-_MISSING = re.compile(r'(?:N/A|NA|nan|[-—–])(?=$|\s|[,|)])', re.I)
+_MISSING = re.compile(r'(?:N/A|NA|nan|OOM|[-—–])(?=$|\s|[,|)])', re.I)
 _SCALAR = re.compile(r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?'
                      r'(?:\s*(?:±|\+/-|\x06)\s*(?P<std>' + NUMBER_PATTERN + r')\s*(?P<std_percent>%)?)?'
                      r'(?P<footnote>[†‡*]+)?'
@@ -124,6 +124,48 @@ def _header_levels(header):
     if not levels or len(levels) > _MAX_LEVELS:
         return None
     return levels
+
+
+_INPUT_MARKS = re.compile(r'(?:[✓✔✗✘][ \t]+)+')
+
+
+def _marked_task_header(header):
+    """Read an explicit input-availability block before a task's dataset columns."""
+    lines = header.strip().splitlines()
+    if len(lines) != 2:
+        return None
+    heading = re.fullmatch(r'(?:algorithms?|methods?|models?)\s*training\s+(?:data|inputs?)\s+'
+                           r'([\w-]+\s+tasks?)', lines[0].strip(), re.I)
+    if not heading:
+        return None
+    columns = lines[1].split()
+    count = 0
+    while count < len(columns) and re.fullmatch('[A-Z]', columns[count]):
+        count += 1
+    flags, datasets = columns[:count], columns[count:]
+    if (not flags or not datasets or len(columns) > _MAX_COLUMNS
+            or len(set(flags)) != len(flags) or len(set(map(_label, datasets))) != len(datasets)
+            or any(not re.fullmatch(r'[\w][\w.-]*', name) for name in datasets)):
+        return None
+    return {'name': heading[1], 'input_columns': flags, 'datasets': datasets}
+
+
+def _marked_task_rows(text, group):
+    """Only accept complete result rows; a second panel or prose terminates this scope."""
+    if len(text) > 80000 or len(text.splitlines()) > 100:
+        return False
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        marks = _INPUT_MARKS.search(line)
+        if (not marks or marks.start() == 0 or not line[marks.start() - 1].isspace()
+                or not re.fullmatch(r'[\w (][\w .()+/-]*', line[:marks.start()].strip())
+                or len(marks[0].split()) > len(group['input_columns'])):
+            return False
+        cells, _ = _cells(line[marks.end():], allow_prefix=False)
+        if cells is None or len(cells) != len(group['datasets']):
+            return False
+    return True
 
 
 def _paths(levels):
@@ -430,7 +472,14 @@ def _select(reference, paths, row_prefix):
     if labels is not None:
         if (not isinstance(labels, list) or not labels or any(not isinstance(x, str) or not x.strip() for x in labels)):
             return None, 'column_labels must be a nonempty original header path'
-        selected_paths = [i for i in selected_paths if [_label(x) for x in paths[i]] == [_label(x) for x in labels]]
+        requested = [_label(x) for x in labels]
+        # A single shared dataset-axis title adds no choice of metric, split
+        # or variant. Retain that title in the verified original column path.
+        if (requested == [dataset] and all(len(path) == 2 for path in paths)
+                and len({_label(path[0]) for path in paths}) == 1
+                and _label(paths[0][0]) in {'graph', 'graphs', 'dataset', 'datasets', 'benchmark', 'benchmarks'}):
+            requested = [_label(paths[0][0]), dataset]
+        selected_paths = [i for i in selected_paths if [_label(x) for x in paths[i]] == requested]
     if subgroup is not None:
         if not isinstance(subgroup, str) or not subgroup.strip():
             return None, 'column_subgroup must name an original header label'
@@ -538,6 +587,11 @@ def _body_layout(text, expected, *, extraction_noise=False):
         if re.fullmatch(r'\s*#[A-Za-z][\w-]*\s+' + numbers
                         + (r'(?:\s+' + numbers + r')') * (expected - 1) + r'\s*', line):
             kind = 'count_metadata_row'
+        elif re.fullmatch(r'\s*[A-Za-z]\([^\W\d_]\)' +
+                          rf'(?:[ \t]+[+-]?\d+(?:\.\d+)?){{{expected}}}[ \t]*', line):
+            # A symbol such as H(𝒢) can label one graph statistic per dataset.
+            # Its aligned cells are never used as a method result.
+            kind = 'numeric_metadata_row'
         elif (len(line.split()) == expected
               and all(part in {'±', '+/-', '\x06'} for part in line.split())):
             kind = 'detached_uncertainty_separators'
@@ -546,6 +600,16 @@ def _body_layout(text, expected, *, extraction_noise=False):
               and all(not cell.get('missing') and cell.get('std') is None
                       and not cell.get('footnote') and 'parts' not in cell for cell in cells)):
             kind = 'uninterpreted_doubled_numeric_row'
+        elif expected > 1:
+            # Some PDF extractors join a method, superscript footnote and the
+            # first mean±SD without whitespace. Its first value is ambiguous.
+            # Only recognize the shape of this neighboring row, never its data.
+            glued = re.match(r'^\s*[A-Za-z][A-Za-z-]*\d+\.\d+\s*±\s*\d+(?:\.\d+)?(?=\s)', line)
+            if glued:
+                remaining, _ = _cells(line[glued.end():], allow_prefix=False)
+                if remaining and len(remaining) == expected - 1 and all(
+                        cell.get('std') is not None for cell in remaining):
+                    kind = 'uninterpreted_joined_method_and_cell'
         if kind is None:
             return None
         noise.append({'kind': kind, 'quote': line, 'span': [line_start, line_start + len(line)],
@@ -555,6 +619,57 @@ def _body_layout(text, expected, *, extraction_noise=False):
 
 def _between_rows(text, expected):
     return _body_layout(text, expected) is not None
+
+
+def _percentage_columns(reference, header, page, header_span, row_span):
+    """Recognize a numbered, single-dataset table with a percentage parameter axis."""
+    match = re.fullmatch(r'(?P<axis>[A-Za-z][A-Za-z -]{0,70}\b(?:rate|ratio|probability|density|percentage))'
+                         r'(?P<columns>(?:[ \t]+\d+(?:\.\d+)?%){2,64})', header, re.I)
+    if not match:
+        return None
+    labels = match['columns'].split()
+    requested = reference.get('column_labels')
+    if (len(set(labels)) != len(labels) or not isinstance(requested, list)
+            or len(requested) != 1 or requested[0] not in labels):
+        return None
+    scope = _extraction_table_scope(page, header_span, row_span)
+    dataset = reference.get('dataset')
+    if not scope or not isinstance(dataset, str) or not dataset.strip():
+        return None
+    caption = scope['caption_quote']
+    if not re.search(r'\b(?:in|on|for)\s+(?:the\s+)?' + re.escape(dataset.strip())
+                     + r'(?:\s+data\s*set)?[.]?\s*$', caption, re.I):
+        return None
+    between = page[header_span[1]:row_span[0]].strip().splitlines()
+    if len(between) > 100 or len(caption.splitlines()) != 1:
+        return None
+    pending, block = [], None
+    for line in between:
+        line = line.strip()
+        if not line:
+            continue
+        if re.match(r'(?:table|figure|section)\b', line, re.I) or re.search(r'\d%\s+\d', line):
+            return None
+        if re.fullmatch(r'[A-Za-z-]+(?: [A-Za-z-]+){0,2}', line):
+            pending.append(line)
+            if len(pending) > 3:
+                return None
+            continue
+        if line.split() == ['|'] * len(labels):
+            continue
+        body = line.removeprefix('(%)').lstrip()
+        cells, prefix = _cells(body)
+        if cells is None or len(cells) != len(labels):
+            return None
+        if pending and prefix:
+            # Some PDF extractors join the last group word and first method.
+            # Keep the original text so readers can inspect that boundary.
+            block = '\n'.join([*pending, body[:prefix].strip()])
+        pending.clear()
+    if pending:
+        block = '\n'.join(pending)
+    return {'caption_quote': caption, 'dataset': dataset, 'axis_quote': match['axis'],
+            'labels': labels, 'index': labels.index(requested[0]), 'block_leading_text': block}
 
 
 def _metadata_body_layout(text, expected):
@@ -636,11 +751,12 @@ def _tuple_metric(reference, cells, page_text, header_start):
     return orders[0].index(metric), None, None
 
 
-def locate_table_value(reference, quote, header, *, page_text=None):
+def locate_table_value(reference, quote, header, *, page_text=None, layout_reader=None, page_number=None):
     """Locate a requested column in unchanged, already hash-validated PDF text.
 
-    ``column_labels`` selects a complete original header path, e.g.
-    ``['dataset', 'Fixed']``; ``column_subgroup`` selects one explicit child.
+    ``column_labels`` selects an original header path, e.g. ``['dataset', 'Fixed']``.
+    A dataset leaf may omit a shared axis title such as "Graph".
+    ``column_subgroup`` selects one explicit child.
     Neither the proposed number nor ``column_verified`` selects a position.
     ``verified`` certifies text position only, never independent reproduction.
     Every offset is zero-based; ``cell_span`` is relative to ``quote``.
@@ -675,6 +791,14 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         return _result('unknown', 'A truncated physical row or header cannot establish column positions')
     if header_span[1] >= row_span[0]:
         return _result('unknown', 'The complete header must precede its method row')
+    from src.author_annotated_table import locate_annotated_value
+    annotated = locate_annotated_value(reference, quote, header, page_text, row_span, header_span)
+    if annotated is not None:
+        return annotated
+    from src.author_variant_table import locate_variant_value
+    variant = locate_variant_value(reference, quote, header, page_text, row_span, header_span)
+    if variant is not None:
+        return variant
     transposed = dataset_row_header(reference, quote, header)
     selected_reference = dict(reference)
     if transposed:
@@ -693,6 +817,14 @@ def locate_table_value(reference, quote, header, *, page_text=None):
         start, metadata_location = _metadata_method_tail(selected_reference.get('method'), quote, metadata)
     if start is None:
         return _result('rejected', 'Quoted method row does not match the requested method variant')
+    marked_group = _marked_task_header(header) if not transposed else None
+    if marked_group:
+        while start < len(quote) and quote[start].isspace():
+            start += 1
+        marks = _INPUT_MARKS.match(quote, start)
+        if not marks or len(marks[0].split()) > len(marked_group['input_columns']):
+            return _result('unknown', 'Expected the declared training input marks before the result cells')
+        start = marks.end()
     cells, first_cell = _cells(quote[start:])
     if cells is None:
         return _result('unknown', 'The complete result row contains unsupported or unparsed cells')
@@ -703,12 +835,32 @@ def locate_table_value(reference, quote, header, *, page_text=None):
             part['span'] = [x + start for x in part['span']]
     levels = _header_levels(header)
     paths, rules = _paths(levels) if levels else (None, None)
+    parameter_axis = _percentage_columns(reference, header, page_text, header_span, row_span)
+    if parameter_axis:
+        paths = [[label] for label in parameter_axis['labels']]
+        rules = ['single_dataset_caption_and_explicit_parameter_column']
+    if marked_group:
+        paths = [[dataset] for dataset in marked_group['datasets']]
+        rules = ['explicit_task_dataset_columns_after_input_marks']
     if dataset_group is not None:
         paths = [[dataset_group['quote'], label] for label in grouped_labels]
         rules = ['complete_named_metric_header', dataset_group['basis']]
+    positioned = None
+    if ((paths is None or len(cells) != len(paths)) and layout_reader is not None
+            and not (parameter_axis or marked_group or dataset_group or transposed)):
+        from src.author_pdf_layout import positioned_table_columns
+        positioned = positioned_table_columns(header, between, quote, cells,
+                                              layout_reader(page_number), page_number, page_text, _one_cell)
+        if positioned:
+            paths = [[label] for label in positioned['labels']]
+            rules = ['aligned_columns_in_frozen_pdf_layout']
     if paths is None or len(cells) != len(paths):
         return _result('unknown', 'Complete header/row widths do not establish a unique table layout')
-    intervening = [] if dataset_group is not None else _body_layout(between, len(paths))
+    intervening = [] if dataset_group is not None or parameter_axis or positioned else _body_layout(between, len(paths))
+    if marked_group:
+        if not _marked_task_rows(between, marked_group):
+            return _result('unknown', 'Selected task header is separated from its row by an incompatible panel')
+        intervening = []
     if intervening is None and metadata_location is not None:
         intervening = _metadata_body_layout(between, len(paths))
     if intervening is None and all(cell.get('std') is not None and 'parts' not in cell for cell in cells):
@@ -722,8 +874,12 @@ def locate_table_value(reference, quote, header, *, page_text=None):
                 table_scope = scope
     if intervening is None:
         return _result('unknown', 'Header is incomplete or separated from the row by another table/prose')
-    index, selection_error = (_select_grouped(reference, paths) if dataset_group is not None
-                              else _select(selected_reference, paths, quote[start:start + first_cell]))
+    if parameter_axis:
+        index, selection_error = parameter_axis['index'], None
+    elif dataset_group is not None:
+        index, selection_error = _select_grouped(reference, paths)
+    else:
+        index, selection_error = _select(selected_reference, paths, quote[start:start + first_cell])
     if index is None:
         return _result('unknown', selection_error)
     selected = cells[index]
@@ -731,9 +887,15 @@ def locate_table_value(reference, quote, header, *, page_text=None):
                 'orientation': 'datasets_in_rows' if transposed else 'methods_in_rows',
                 'row_span': row_span, 'header_span': header_span, 'basis': rules,
                 'cell_span': selected['span'], 'cell_quote': quote[slice(*selected['span'])]}
+    if positioned:
+        evidence['positioned_table'] = positioned
     if metadata_location is not None:
         evidence['leading_metadata'] = metadata_location
         evidence['basis'].append('explicit_leading_metadata_column')
+    if marked_group:
+        evidence['task_group'] = marked_group
+    if parameter_axis:
+        evidence['parameter_axis'] = parameter_axis
     if dataset_group is not None:
         evidence['dataset_group'] = dataset_group
     if table_scope is not None:

@@ -1,0 +1,242 @@
+{
+  "paper_id": "csna",
+  "date": "2026-12-04",
+  "input": "real_browser_pdf_upload",
+  "trial": "csna01",
+  "product_commit": "445b90934fc11d3e33d77661955ef74193d4c28a",
+  "product_source_sha256": "a2e6a7d1509edf10986f73418785ce87c589b1cc76567b1dae1675bf0925c005",
+  "product_file_count": 220,
+  "pdf_sha256": "8795bd03da4e9db6b7bf9486b558a180015344f5c47dd9259b2f8f6cc009a158",
+  "author_repository": "https://github.com/eyal-weiss/CSNA-public",
+  "author_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
+  "request": {
+    "method": "CSNA lite first-layer edge concordance (Table 3)",
+    "dataset": "Texas",
+    "strict_validation": false
+  },
+  "run_id": "repository_dc031d2924df4680987bc04e14d17837",
+  "author_argv": [
+    "python",
+    "src/experiments/edge_separation.py",
+    "run",
+    "Texas"
+  ],
+  "author_natural_return": true,
+  "optimizer_steps": 830,
+  "terminal_state": "ERROR",
+  "terminal_error": "执行后固定源码或适配文件改变: results/edge_separation/Texas.json",
+  "original_author_result": {
+    "path": "results/edge_separation/Texas.json",
+    "sha256": "5c06147d5050b670d7856fcfabecb80bf589b74177b4822b27cf971aceb3bad7",
+    "bytes": 13344
+  },
+  "observed_author_result": {
+    "sha256": "7a49d64eb6cf3ec4058d2a531efac3f4e999245906e6205ec15d8fbc8b513e50",
+    "bytes": 13837,
+    "dataset": "Texas",
+    "regularizer": false,
+    "layer": "L0",
+    "per_split": [
+      {
+        "split": 0,
+        "auc_all": 0.8794342164346655,
+        "auc_with_selfloops": 0.9824067096943289
+      },
+      {
+        "split": 1,
+        "auc_all": 0.4746295464750786,
+        "auc_with_selfloops": 0.9233365003440028
+      },
+      {
+        "split": 2,
+        "auc_all": 0.8089357880556803,
+        "auc_with_selfloops": 0.9721193853815155
+      },
+      {
+        "split": 3,
+        "auc_all": 0.6093399191737764,
+        "auc_with_selfloops": 0.9429938079481047
+      },
+      {
+        "split": 4,
+        "auc_all": 0.48922317018410416,
+        "auc_with_selfloops": 0.9254660420011139
+      },
+      {
+        "split": 5,
+        "auc_all": 0.5678042209250113,
+        "auc_with_selfloops": 0.9369328047701733
+      },
+      {
+        "split": 6,
+        "auc_all": 0.6369555455770094,
+        "auc_with_selfloops": 0.9470235560069455
+      },
+      {
+        "split": 7,
+        "auc_all": 0.6041760215536597,
+        "auc_with_selfloops": 0.9422402778232808
+      },
+      {
+        "split": 8,
+        "auc_all": 0.7079030085316569,
+        "auc_with_selfloops": 0.9573764046784392
+      },
+      {
+        "split": 9,
+        "auc_all": 0.5478221823080377,
+        "auc_with_selfloops": 0.9340169708088982
+      }
+    ]
+  },
+  "external_result_check": {
+    "source": "Newly written author JSON copied during the ordinary browser execution. Same reduction as np.mean / np.std in the frozen author's summarize function. This calculation was outside the product report.",
+    "auc_all_mean": 0.6326223619218679,
+    "auc_all_population_sd": 0.1248828467832962,
+    "auc_with_selfloops_mean": 0.9463912459456802,
+    "paper": {
+      "page": 13,
+      "table": 3,
+      "row": "Texas",
+      "columns": {
+        "AUC": {
+          "mean": 0.63,
+          "std": 0.12
+        },
+        "AUC with Self-Loops": 0.95
+      },
+      "url": "https://arxiv.org/pdf/2603.24291"
+    }
+  },
+  "product_comparison": null,
+  "paper_metrics_verified": null,
+  "history_browser_download_verified": true,
+  "cleanup": {
+    "status": "released",
+    "passed": true,
+    "checks": {
+      "cleanup_released": true,
+      "cleanup_has_no_errors": true,
+      "cleanup_has_no_remaining": true,
+      "training_python_released": true,
+      "docker_released": true,
+      "runtime_downloads_released": true,
+      "dependency_files_removed": true,
+      "training_environments_removed": true,
+      "final_report_retained": true,
+      "report_result_archive_retained": true,
+      "run_report_retained": true,
+      "run_result_retained": true,
+      "cleanup_receipt_retained": true,
+      "source_workspace_retained": true,
+      "application_python_retained": true,
+      "cleanup_receipt_matches": true,
+      "run_result_cleanup_matches": true,
+      "report_result_archive_cleanup_matches": true
+    }
+  },
+  "receipt_sha256": {
+    "original_author_receipt": "90c4a2504462dee5309bd0737adc7b4f32f85e912f5d32a234d6f4d58dcdc139",
+    "product_freeze": "a3e231577a45f1e9a3477a342cc5f27a5b27ab58a46c835401fc9731dccca081",
+    "browser_request": "76946b2d74aab44523b01dc552878013ba0f355e55a931ac1a37752b66faedde",
+    "browser_failure": "118a10cdfd35ee340375084b858983b4a0237f12f38fcfab5de621c551468651",
+    "browser_full_result": "0a9ac81f4e637ced9a19a974f557b7ae3dd797e1df6d56a5a57316a52676a876",
+    "cleanup": "25531e907af9b850c342bd9a0b2324304a44a2b29b25f3c8653d0738eb522d3d"
+  },
+  "history_audit": {
+    "source": "Separate browser reconnect to the original frozen product and persisted failure after the acceptance verifier stopped at the frozen input check.",
+    "tag": "csna01",
+    "terminal_state": "ERROR",
+    "history_reconnect": true,
+    "markdown_download_verified": true,
+    "zip_download_verified": true,
+    "stored_report_and_run_copy_identical": true,
+    "manifest_file_count": 6,
+    "manifest_all_member_hashes_verified": true,
+    "bundle_result_matches": true,
+    "execution_attachment_identical": true,
+    "no_new_task_on_reload": true,
+    "report_sha256": "8a548925abc91944cc25566a2c47215b781d2d2b194ae4586637c8db96c15a5a",
+    "zip_sha256": "c0d9811dc0f1ccddba21c7cc751a5eca589e9ee1959b4429272b0589a08eae2e"
+  },
+  "completed_regression": {
+    "date": "2026-12-04",
+    "trial": "csna02",
+    "input": "real_browser_pdf_upload",
+    "independent_eligible": false,
+    "product_commit": "c0b44e4a54bab71c5c4f6ed5d718af3f8c17e750",
+    "product_source_sha256": "01f702445dbf7d551840dcbd85e24480e253547c1c808df0ec07c6218f7fbb1c",
+    "frozen_product_files_verified": 220,
+    "author_revision": "c0869e0f792eb67b9a463129382e9b5bb7b2d6de",
+    "run_id": "repository_44d39cc1919f4970a9a771577a82445e",
+    "argv": [
+      "python",
+      "src/experiments/edge_separation.py",
+      "run",
+      "Texas"
+    ],
+    "author_natural_return": true,
+    "optimizer_steps": 830,
+    "terminal_state": "COMPLETED",
+    "validation_status": "author_code_completed",
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "product_comparison": "unavailable",
+    "product_comparison_reason": "作者输出中未识别到可比较的数值指标；代码运行结果不受影响。",
+    "product_comparison_rows": 0,
+    "comparison_verifier_passed": false,
+    "original_author_files_verified": 34,
+    "adapter_files_verified": 12,
+    "json_replacement_receipt": {
+      "path": "results/edge_separation/Texas.json",
+      "source_path": "src/experiments/edge_separation.py",
+      "source_sha256": "b37e685d8d5df72ab2708bf4eed2e5224187866fb5115b5e264913e127208429",
+      "source_line": 96,
+      "step_id": "train_csna_lite_edge_separation_texas",
+      "captured_path": "_autorepro_capture/output_logs/train_csna_lite_edge_separation_texas/1fe1f6ead1a844c3af6bd18cd190b74e/82d45836f1d886c83b180a27.json",
+      "redirected": true,
+      "original_bytes": 13344,
+      "original_sha256": "5c06147d5050b670d7856fcfabecb80bf589b74177b4822b27cf971aceb3bad7",
+      "kind": "json_replacement",
+      "captured_sha256": "cce94db382c07d4e1b49a50979ee750e1a4444d2eec9190aefb8516f1f468e7e",
+      "captured_bytes": 13839
+    },
+    "split_count": 10,
+    "per_split_auc_values_identical_to_first_trial": true,
+    "independent_calculation": {
+      "auc_all_mean": 0.6326223619218679,
+      "auc_all_population_sd": 0.1248828467832962,
+      "auc_with_selfloops_mean": 0.9463912459456802,
+      "basis": "Descriptive check on the ten captured records outside the product."
+    },
+    "cleanup": {
+      "status": "released",
+      "checks_passed": 18,
+      "checks_total": 18,
+      "active_workers": 0,
+      "active_executions": 0,
+      "active_runs": 0
+    },
+    "history_audit": {
+      "tag": "csna02",
+      "terminal_state": "COMPLETED",
+      "history_reconnect": true,
+      "markdown_download_verified": true,
+      "zip_download_verified": true,
+      "stored_report_and_run_copy_identical": true,
+      "manifest_file_count": 6,
+      "manifest_all_member_hashes_verified": true,
+      "bundle_result_matches": true,
+      "execution_attachment_identical": true,
+      "no_new_task_on_reload": true,
+      "report_sha256": "dccd812d18053dd6ee1bcb567027b636ae0c719da6a2f4801d8aced54592bd01",
+      "zip_sha256": "5e7ceec5919d31f236ef0e7dc32e94665ea02eb40b71d4dcbef9fd2807a242eb"
+    },
+    "receipt_sha256": {
+      "author": "28cf05bdadf3a646e62c25a6449c99cb7c4f3812afcf6fbb5eeb418112acb7c3",
+      "browser_result": "8028c9702d0af82331aebf0a27896df5f3958d7b285114c2a43bebddbf95ecc8",
+      "browser_failure": "6e21b41dafec78db62d87464d0f48594c36f51e8911cdc694f0439c7bb3ecebd",
+      "browser_cleanup": "2f18ae56acd2ec9830de83bea52c68af4bd54d735f684a9cdf417fa32b41c44e"
+    }
+  }
+}

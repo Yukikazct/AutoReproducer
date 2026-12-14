@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "date": "2026-12-02",
+  "paper_id": "gcnmf",
+  "paper": {
+    "url": "https://arxiv.org/pdf/2007.04583v2",
+    "sha256": "65c7f4454581c7b08560145966b5ca5f6cae7867669a8248cf29824959940d48"
+  },
+  "author_repository": {
+    "url": "https://github.com/marblet/GCNmf",
+    "commit": "e55a2a32a6d6e42e15156888ac7aa656c3efc70b",
+    "archive_sha256": "49330d2b2999700083ed2974a8b9d7c2bfc94f6f7b99cbed9f2f0f9198df70db",
+    "files": 38,
+    "file_mismatches": []
+  },
+  "frozen_browser_product": {
+    "commit": "156c17db1febc2d987db79b015579cc81a89ff4c",
+    "frozen_commit": "ec03204284f05d5a358dc0ff063f661ceacc110a",
+    "source_sha256": "ea1d290493c7177ffcdeb1763dd2acf55c442437fc6383f60493b5e23c814d72",
+    "files": 219,
+    "unchanged": true
+  },
+  "browser_execution": {
+    "run_id": "repository_98199e24b1ef41f8853cea830a4b3f08",
+    "state": "COMPLETED",
+    "argv": [
+      "python",
+      "run_node_cls.py",
+      "--dataset",
+      "citeseer",
+      "--type",
+      "struct",
+      "--rate",
+      "0.1",
+      "--verbose"
+    ],
+    "cwd": ".",
+    "input": "real_browser_pdf_upload",
+    "experiment_request": {
+      "method": "GCNmf",
+      "dataset": "citeseer"
+    },
+    "steps": [
+      {
+        "id": "train",
+        "success": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "cancelled": false,
+        "elapsed_s": 938.891
+      }
+    ],
+    "observer": [
+      {
+        "author_command_finished": "train",
+        "optimizer_steps": 6877
+      }
+    ],
+    "test_trials": 20,
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "cleanup_status": "released"
+  },
+  "browser_comparison": {
+    "status": "unavailable",
+    "acceptance_passed": false,
+    "initial_validation_errors": [
+      {
+        "index": 0,
+        "actual_id": "train:stdout:3",
+        "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+      }
+    ],
+    "final_process_counts": {
+      "active_runs": 0,
+      "active_workers": 0,
+      "active_executions": 0
+    },
+    "cleanup_checks_passed": 18,
+    "dedicated_service_closed": true,
+    "historical_report": {
+      "assessment_label": "暂无可用论文指标配对",
+      "label_visible_in_history_and_reload_and_markdown": true,
+      "downloaded_markdown_and_zip_member_byte_identical": true,
+      "on_disk_text_matches_after_newline_normalization": true,
+      "zip_manifest_member_hashes_verified": true,
+      "zip_evidence_matches_saved_comparison_status": true,
+      "markdown_sha256": "550ddfd70f5344f246a329e8aaf87535454ce7b4a619244bef44d96868cb48cf",
+      "zip_sha256": "3834546119593b494bdf29bbbecb66eb416a17ea74c24b6445ffd3363671fac6"
+    }
+  },
+  "source_cross_check": {
+    "test_trials": [
+      0.69,
+      0.688,
+      0.695,
+      0.688,
+      0.7,
+      0.705,
+      0.697,
+      0.705,
+      0.692,
+      0.699,
+      0.704,
+      0.692,
+      0.701,
+      0.69,
+      0.688,
+      0.692,
+      0.695,
+      0.698,
+      0.696,
+      0.694
+    ],
+    "final_bare_mean_std": [
+      0.6954499999999999,
+      0.005444951790420192
+    ],
+    "paper_percent": 70.44,
+    "paper_source": "PDF page 8, Table 3, GCNmf, Citeseer, Structurally Missing, 10% column",
+    "paper_protocol": "Page 6, Section 5.1: 5 distinct missing-data instances and 20 model fits per instance. Table 1: Citeseer 120 train, 500 validation, 1000 test.",
+    "author_protocol": "run_node_cls.py generates one structural missingness mask and passes niter=20 to NodeClsTrainer. Only a reference-only comparison against the 100-fit paper aggregate is justified.",
+    "expected_settings_status": "different",
+    "expected_comparison_status": "reference_only",
+    "mean": 0.6954499999999999,
+    "population_std": 0.005444951790420192,
+    "difference_percentage_points": -0.8950000000000102,
+    "agrees_with_author_aggregate": true
+  },
+  "post_repair_replay": {
+    "scope": "Replay of frozen author stdout and original paper/source through the official DeepSeek endpoint. No second author training and no new holdout.",
+    "model": "deepseek-flash",
+    "status": "partial",
+    "validation_errors": [],
+    "rounds": [
+      {
+        "attempt": 1,
+        "status": "invalid_response"
+      },
+      {
+        "attempt": 2,
+        "status": "validated"
+      }
+    ],
+    "observed": {
+      "id": "train:stdout:7018:column:0",
+      "name": "accuracy",
+      "unit": "fraction",
+      "split": "test",
+      "value": 0.6954499999999999,
+      "std": 0.005444951790420192,
+      "aggregation": "mean",
+      "runs": 20,
+      "runs_source": {
+        "kind": "matching_labelled_observations",
+        "label": "test_acc",
+        "split": "test",
+        "metric": "accuracy",
+        "value": 20,
+        "lines": [
+          322,
+          725,
+          1155,
+          1434,
+          1721,
+          2076,
+          2416,
+          2862,
+          3276,
+          3685,
+          4005,
+          4311,
+          4644,
+          4864,
+          5127,
+          5483,
+          6008,
+          6267,
+          6717,
+          7017
+        ]
+      },
+      "output_sources": [
+        {
+          "source": "train:stdout:7018",
+          "source_quote": "0.6954499999999999"
+        },
+        {
+          "source": "train:stdout:7019",
+          "source_quote": "0.005444951790420192"
+        }
+      ],
+      "summary_source": {
+        "path": "train.py",
+        "source_sha256": "0dd27478822538babd7cc40d5284f69cff4bd5764c23286cae6a5f7798c64b18",
+        "print_line": 146,
+        "std_print_line": 147,
+        "mean_line": 146,
+        "std_line": 147,
+        "observation_append_line": 144,
+        "observation_print_line": 141,
+        "repetition_loop_line": 119,
+        "reset_line": 120,
+        "evaluation_line": 138
+      }
+    },
+    "matched_paper_table": {
+      "status": "verified",
+      "reason": "Complete same-page header and row identify one explicit value position",
+      "column_index": 0,
+      "column_labels": [
+        "10%"
+      ],
+      "column_count": 9,
+      "orientation": "methods_in_rows",
+      "row_span": [
+        2018,
+        2077
+      ],
+      "header_span": [
+        90,
+        151
+      ],
+      "basis": [
+        "single_dataset_caption_and_explicit_parameter_column"
+      ],
+      "cell_span": [
+        6,
+        11
+      ],
+      "cell_quote": "70.44",
+      "parameter_axis": {
+        "caption_quote": "Table 3: The accuracy results for node classification task in Citeseer.",
+        "dataset": "Citeseer",
+        "axis_quote": "Missing type Missing rate",
+        "labels": [
+          "10%",
+          "20%",
+          "30%",
+          "40%",
+          "50%",
+          "60%",
+          "70%",
+          "80%",
+          "90%"
+        ],
+        "index": 0,
+        "block_leading_text": "Structurally\nMissingMEAN"
+      },
+      "value": 70.44,
+      "std": null,
+      "page": 8,
+      "page_sha256": "bd4000cc030190b7c422b4a3a0a4135e42df5c5e0d8c97d4ac20486ded261739",
+      "pdf_sha256": "65c7f4454581c7b08560145966b5ca5f6cae7867669a8248cf29824959940d48"
+    },
+    "paper_row_quote": "GCNmf 70.44 68.56 66.57 65.39 63.44 60.04 56.88 51.37 39.86",
+    "comparison": {
+      "status": "reference_only",
+      "difference": -0.8950000000000125,
+      "difference_unit": "percentage_points",
+      "within_tolerance": null,
+      "meets_reference": null
+    },
+    "settings_status": "different",
+    "reference_citation_ids": [
+      "pdf_p8",
+      "pdf_p6"
+    ],
+    "actual_citation_ids": [
+      "repo_runner",
+      "repo_train",
+      "repo_gcnmf",
+      "repo_missing"
+    ],
+    "saved_model_proposal_with_unresolved_settings_alias": {
+      "unresolved_alias": "repo_tune",
+      "core_measurements_revalidated": true,
+      "rejected_settings_retained": true,
+      "settings_status": "unknown",
+      "accepted_settings_citations": [],
+      "comparison_status": "reference_only"
+    }
+  },
+  "artifact_sha256": {
+    "result.json": "cda832b04eebe58442d6e9f0eaff0e596fee9c38c800986fc5cbaff8006c65b4",
+    "train.stdout.log": "9ea2a3288e486ceac52acf335951c373a2f4e26727a86b1aab65b94c74f9f9e8",
+    "train.stderr.log": "cbf0f16b2118612f7a22374b7bb639a24754b7abd0272c78c76c06d99ca2e087",
+    "gcnmf01_request.json": "c8a19d1fbad6908b5bdcfbc10bc0f24cb893608630f6c3206c6f234c26fab26c",
+    "gcnmf01_failure.json": "172506c09fcbde38a6dca7f5c4959ed527fed6bbf6766c0d4d7d17e99030d227",
+    "gcnmf01_cleanup.json": "56ad77f7502c8fea69354efb7e0dad25b2731a9a97212b8895ebde2b32eba5ec",
+    "frozen_author_experiment_spec.json": "4b253a9230a4f424d5ad687020e93cd0cea434b304fcef8a6c670ce1ffb69c48",
+    "frozen_source_packet.json": "7a05b61f55f0692a1c99c47ada539b87b1f80701d944e1f08b96850ffad0df95",
+    "replayed_comparison.json": "e27b9ea63b74ede60b4645292d8efc4d2b322b771d5ab05ce59bb9c558828468",
+    "pre_settings_comparison.json": "728330733f2b78c696dbb94d7a9b13f3a669f240784b5635037b59ae2394ac14"
+  }
+}

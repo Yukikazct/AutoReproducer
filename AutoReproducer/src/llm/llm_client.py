@@ -16,9 +16,11 @@ LLM_BASE_URL   API 地址（含 /v1 前缀或网关根地址均可）：
 Mock 模式按 `task` 任务标识精确分发确定性响应，杜绝关键词误命中；
 `task` 缺省时回退到关键词匹配，兼容遗留调用点。
 """
+import hashlib
 import json
 import math
 import os
+from threading import local
 import urllib.request
 import urllib.error
 import time
@@ -158,6 +160,7 @@ class LLMClient:
         # 最近一次真实调用的 finish_reason（"stop"/"length"/...）。
         # 供上层诊断"输出被截断"——"length"表示撞到 max_tokens。
         self.last_finish_reason = ""
+        self._planner_retry = local()
 
     def chat(self, prompt: str, system_prompt: str = "",
              temperature: float = 0.3, task: str = "") -> str:
@@ -167,13 +170,12 @@ class LLMClient:
             prompt: 用户提示词。
             system_prompt: 系统提示词（真实模式生效）。
             temperature: 采样温度。
-            task: 任务标识（如 "paper_reader"）。Mock 模式下按此精确分发；
-                  真实模式仅用于统计，不参与调用。
+            task: 任务标识。Mock 模式按此分发，真实规划重试也据此匹配前一次调用。
         """
         self.call_count += 1
         if self.mock_mode:
             return self._mock_response(prompt, task)
-        return self._real_chat(prompt, system_prompt, temperature)
+        return self._real_chat(prompt, system_prompt, temperature, task)
 
     # ---------------- 真实模式（远程 API） ----------------
 
@@ -184,9 +186,69 @@ class LLMClient:
             return f"{base}/chat/completions"
         return f"{base}/v1/chat/completions"
 
+    def has_reasoning_cutoff_retry(self, task: str) -> bool:
+        """Whether this thread confirmed a recoverable provider cutoff for this task."""
+        return getattr(self._planner_retry, "identity", None) == (self.base_url, self.model, task)
+
+    def continue_protocol_correction(self) -> bool:
+        """Keep a proven cutoff workaround within this protocol's existing correction budget."""
+        identity = (self.base_url, self.model, 'experiment_protocol')
+        if (getattr(self._planner_retry, 'completed_correction', None) != identity
+                or self.last_protocol_transport.get('finish_reason') != 'stop'):
+            return False
+        self._planner_retry.identity = identity
+        return True
+
+    def clear_protocol_correction(self):
+        for field in ('identity', 'completed_correction'):
+            if getattr(self._planner_retry, field, None) == (self.base_url, self.model, 'experiment_protocol'):
+                setattr(self._planner_retry, field, None)
+
+    @property
+    def last_comparison_transport(self):
+        """Measured provider metadata for this thread's latest comparison request."""
+        return dict(getattr(self._planner_retry, "comparison_transport", {}))
+
+    @property
+    def last_protocol_transport(self):
+        """Provider metadata for this thread's latest experiment-protocol call."""
+        return dict(getattr(self._planner_retry, "protocol_transport", {}))
+
+    @property
+    def last_paper_batch_transport(self):
+        return dict(getattr(self._planner_retry, "paper_batch_transport", {}))
+
+    def enable_partial_comparison_retry(self, error: json.JSONDecodeError) -> bool:
+        return self.enable_partial_json_retry("author_claim_comparison", error)
+
+    def enable_partial_json_retry(self, task: str, error: json.JSONDecodeError) -> bool:
+        """Apply this request's measured cutoff to the caller's existing JSON correction."""
+        identity = (self.base_url, self.model, task)
+        pending = getattr(self._planner_retry, "partial_json", None)
+        if pending is None or not isinstance(error, json.JSONDecodeError):
+            return False
+        self._planner_retry.partial_json = None
+        if pending != (identity, hashlib.sha256(error.doc.encode("utf-8", errors="surrogatepass")).digest()):
+            return False
+        # The standard decoder points at the opening quote of an unterminated
+        # string. For missing delimiters/values it points at the missing token.
+        if not (error.msg == "Unterminated string starting at" or
+                (error.pos == len(error.doc) and error.msg in {
+                    "Expecting value", "Expecting ',' delimiter", "Expecting ':' delimiter",
+                    "Expecting property name enclosed in double quotes"})):
+            return False
+        self._planner_retry.identity = identity
+        return True
+
     def _real_chat(self, prompt: str, system_prompt: str,
-                   temperature: float) -> str:
+                   temperature: float, task: str = "") -> str:
         """真实 API 调用（OpenAI Chat Completions 格式，非流式）。"""
+        transport = {}
+        self._planner_retry.protocol_transport = transport if task == "experiment_protocol" else {}
+        self._planner_retry.completed_correction = None
+        self._planner_retry.paper_batch_transport = transport if task == "paper_reader_batch" else {}
+        self._planner_retry.comparison_transport = {}
+        self._planner_retry.partial_json = None
         if not self.base_url:
             return ("[LLM API Error: 未配置 base_url——请传入 base_url 参数或"
                     "设置环境变量 LLM_BASE_URL]")
@@ -211,23 +273,67 @@ class LLMClient:
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
+        # Let the planner own the retry and its request budget. A reasoning-only
+        # cutoff can otherwise use the entire output allowance on both attempts.
+        retry_identity = (self.base_url, self.model, task)
+        if self.has_reasoning_cutoff_retry(task):
+            payload["thinking"] = {"type": "disabled"}
+            if task == 'experiment_protocol':
+                self._planner_retry.completed_correction = retry_identity
+        if task in {"experiment_protocol", "paper_reader_batch"}:
+            transport.update(output_token_limit=payload["max_tokens"],
+                             thinking_disabled=payload.get("thinking") == {"type": "disabled"})
+        self._planner_retry.identity = None
         try:
-            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            req = urllib.request.Request(self._endpoint(), data=data,
-                                         headers=headers)
+            req = urllib.request.Request(self._endpoint(),
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers=headers)
             t0 = time.monotonic()
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 result = json.loads(resp.read().decode("utf-8"))
-                elapsed = time.monotonic() - t0
-                try:
-                    choice = result["choices"][0]
-                    # 记录 finish_reason，便于上层判断输出是否被 max_tokens 截断
-                    self.last_finish_reason = str(choice.get("finish_reason") or "")
-                    self._record_usage(result, elapsed)
-                    return choice["message"]["content"] or ""
-                except (KeyError, IndexError, TypeError):
-                    return f"[LLM API Error: 响应缺少 choices[0].message.content: {json.dumps(result, ensure_ascii=False)[:200]}]"
+            choice = result["choices"][0]
+            message = choice["message"]
+            finish_reason = str(choice.get("finish_reason") or "")
+            self.last_finish_reason = finish_reason
+            self._record_usage(result, time.monotonic() - t0)
+            content = message["content"] or ""
+            official_cutoff = ("thinking" not in payload and finish_reason == "length"
+                               and self.base_url.lower() in {"https://api.deepseek.com", "https://api.deepseek.com/v1"}
+                               and self.model in {"deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"})
+            if task in {"author_claim_comparison", "experiment_protocol", "paper_reader_batch"}:
+                usage = result.get("usage")
+                usage = usage if isinstance(usage, dict) else {}
+                details = usage.get("completion_tokens_details")
+                reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+                completion = usage.get("completion_tokens")
+                measured = {name: usage[name] for name in ("prompt_tokens", "completion_tokens", "total_tokens")
+                            if type(usage.get(name)) is int and usage[name] >= 0}
+                if type(reasoning) is int and reasoning >= 0:
+                    measured["reasoning_tokens"] = reasoning
+                measured["finish_reason"] = finish_reason if finish_reason in {
+                    "stop", "length", "tool_calls", "content_filter", "function_call"} else "unknown"
+                if task != "author_claim_comparison":
+                    transport.update(measured)
+                    if isinstance(message.get("content"), str):
+                        transport["visible_content_chars"] = len(message["content"])
+                else:
+                    self._planner_retry.comparison_transport = measured
+                if (task in {"author_claim_comparison", "experiment_protocol"} and official_cutoff
+                        and isinstance(content, str) and content.lstrip().startswith("{")
+                        and type(reasoning) is int and type(completion) is int
+                        and 0 < reasoning < completion <= self.max_tokens and 2 * reasoning > completion):
+                    self._planner_retry.partial_json = (
+                        retry_identity, hashlib.sha256(content.strip().encode("utf-8", errors="surrogatepass")).digest())
+            if (official_cutoff and not content.strip() and message.get("reasoning_content")
+                    and task in {"experiment_protocol", "discovered_repository_plan",
+                                 "discovered_repository_plan_review", "author_execution_plan", "repository_identity_review",
+                                 "author_claim_comparison", "paper_reader_batch"}):
+                self._planner_retry.identity = retry_identity
+            return content
+        except (KeyError, IndexError, TypeError):
+            return "[LLM API Error: 响应缺少 choices[0].message.content]"
         except urllib.error.HTTPError as e:
+            if task in {"experiment_protocol", "paper_reader_batch"}:
+                transport["http_status"] = e.code
             body = ""
             try:
                 body = e.read().decode("utf-8")[:300]

@@ -311,6 +311,138 @@ def _class_bridge(tree, implementation, wrapper, base, constructor):
             'wrapper_forward': wrapper_forward, 'component_assignment': component_assignment}
 
 
+def align_requested_implementation(reference, actual, packet, plan, workspace, record, requested):
+    """An explicit 'paper label (code label)' selects both names, without equating them."""
+    try:
+        paper, code = reference['method'], actual['method']
+        label = requested['method']
+        if (not re.fullmatch(r'[A-Za-z][\w-]*', code) or label.casefold() != f'{paper} ({code})'.casefold()
+                or record['split'] != 'test' or reference['column_evidence']['status'] != 'verified'
+                or packet['repository']['revision'] != plan['repository']['revision']):
+            return None
+        step = _one([s for s in plan['steps'] if s['id'] == record['step_id']], 'Unknown metric step')
+        entry, argv = step['entrypoint'], step['argv']
+        path = (PurePosixPath(step['cwd']) / entry['target']).as_posix()
+        if (entry['kind'] != 'script' or path != entry['source_path'] or argv[:2] != ['python', entry['target']]
+                or not record['id'].startswith(step['id'] + ':')):
+            return None
+        source, tree = _source(packet, workspace, path)
+        declarations = []
+        for option in ('net', 'model'):
+            if any(t == '--' + option or t.startswith('--' + option + '=') for t in argv):
+                value, declaration, tokens = _declaration_bindings(tree, argv, option)
+                if value != code or any(isinstance(n, ast.Attribute) and n.attr == option
+                                        and isinstance(n.ctx, (ast.Store, ast.Del)) for n in ast.walk(tree)):
+                    return None
+                declarations.append(declaration)
+        declaration = _one(declarations, 'Expected one explicit model identifier')
+        return {'status': 'source_bound_static', 'max_comparison_status': 'reference_only',
+                'independently_verified': False, 'effective_runtime_verified': False,
+                'reference_label': paper, 'actual_label': code, 'requested_label': label,
+                'reason': 'The request explicitly selects the paper row and the original CLI identifier. '
+                          'No equivalence of the methods or their preprocessing is implied.',
+                'binding': {'metric_id': record['id'], 'step_id': step['id'], 'argv': deepcopy(argv),
+                            'repository_revision': plan['repository']['revision'],
+                            'source_sha256': {path: source['sha256']}},
+                'source_evidence': [_location(path, source, declaration)]}
+    except (ValueError, KeyError, IndexError, TypeError, OSError, AttributeError, SyntaxError):
+        return None
+
+
+def align_numbered_baseline(reference, actual, packet, plan, workspace, record, requested):
+    """Check a numbered traditional loss, its README command and the selected model.
+
+    This only links static source labels. It never changes either method name
+    or establishes that the experimental protocols were equivalent.
+    """
+    cell = reference.get('column_evidence') or {}
+    if (cell.get('status') != 'verified' or 'adjacent_model_numbered_method' not in cell.get('basis', [])
+            or record.get('split') != 'test' or record.get('name') != 'accuracy'):
+        return None
+    try:
+        model, number = cell['parent_model'], cell['training_variant']
+        name = model + ' ' + number
+        if reference['method'] != name or not re.fullmatch(r'\(\d+\)', number):
+            return None
+        page = _one([p for p in packet['pdf']['pages'] if p['page'] == cell['page']], 'Unknown table page')
+        if _digest(page['text']) != page['sha256'] or page['sha256'] != cell['page_sha256']:
+            return None
+        relation = re.search(r'\btraditional\s+learning\s+method\s+in\s+' + re.escape(number), page['text'], re.I)
+        if not relation or packet['repository']['revision'] != plan['repository']['revision']:
+            return None
+        step = _one([s for s in plan['steps'] if s['id'] == record['step_id']], 'Unknown training step')
+        argv, path = step['argv'], step['entrypoint']['source_path']
+        if (step['entrypoint']['kind'] != 'script' or argv[:2] != ['python', path]
+                or step['cwd'] != '.' or not record['id'].startswith(step['id'] + ':')):
+            return None
+        source, tree = _source(packet, workspace, path)
+        readme = _read_source(workspace, 'README.md', packet['repository']['files']['README.md']['sha256'])
+        examples = re.findall(r'(?im)^[*#-]+\s*traditional\s+\w+\s*\n\s*\x60{3}(?:bash|sh)?\s*\n([^\n]+)\n\s*\x60{3}',
+                              readme['text'])
+        if sum(line.split() == argv for line in examples) != 1:
+            return None
+        # Require the CLI model option, an unambiguous dispatch to the
+        # observed class and the explicit original loss option in the guide.
+        selected, declaration, _ = _declaration_bindings(tree, argv, 'net')
+        if selected != model:
+            return None
+        flag, mode = _one(re.findall(r"\btraditional\s+\w+\s*\((\w+)=['\x22](\w+)['\x22]\)", readme['text'], re.I),
+                          'Ambiguous traditional loss option')
+        if _declaration_bindings(tree, argv, flag)[0] != mode:
+            return None
+        exact_request = requested.get('method') or name
+        if exact_request != name:
+            # Explanatory words are only accepted when each is supported by
+            # the caption, README, explicit option or selected loss below.
+            prefix, separator, description = exact_request.partition(name)
+            if prefix or not separator or not description.startswith(' '):
+                return None
+            terms = re.split(r'[\s,]+', description.strip().casefold())
+            if not terms or any(term not in {'traditional', 'baseline', 'cross-entropy', mode.casefold()}
+                                for term in terms):
+                return None
+        nodes = list(ast.walk(tree))
+        alias = _one([n for n in nodes if isinstance(n, ast.Assign) and len(n.targets) == 1
+                      and isinstance(n.targets[0], ast.Name) and _attribute(n.value, 'args') == 'net'],
+                     'Ambiguous model alias')
+        variable = alias.targets[0].id
+        if sum(isinstance(n, ast.Name) and n.id == variable and isinstance(n.ctx, ast.Store) for n in nodes) != 1:
+            return None
+        dispatch = _one([n for n in nodes if isinstance(n, ast.If) and isinstance(n.test, ast.Compare)
+                         and isinstance(n.test.left, ast.Name) and n.test.left.id == variable
+                         and len(n.test.ops) == 1 and isinstance(n.test.ops[0], ast.Eq)
+                         and _literal(n.test.comparators[0]) == model], 'Ambiguous selection branch')
+        implementation = _one(dispatch.body, 'Ambiguous model selection')
+        if (not isinstance(implementation, ast.Assign) or len(implementation.targets) != 1
+                or not isinstance(implementation.targets[0], ast.Name)
+                or not isinstance(implementation.value, ast.Name) or implementation.value.id != actual['method']
+                or dispatch.lineno <= alias.lineno):
+            return None
+        target = implementation.targets[0].id
+        if not any(isinstance(n, ast.Call) and n.lineno > dispatch.lineno and
+                   any(isinstance(arg, ast.Name) and arg.id == target for arg in n.args) for n in nodes):
+            return None
+        losses = [n for n in nodes if isinstance(n, ast.If) and isinstance(n.test, ast.Compare)
+                  and _attribute(n.test.left, 'args') == flag and len(n.test.ops) == 1
+                  and isinstance(n.test.ops[0], ast.Eq) and _literal(n.test.comparators[0]) == mode
+                  and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                          and call.func.attr == 'cross_entropy' for stmt in n.body for call in ast.walk(stmt))]
+        if not losses or any(isinstance(n, ast.Attribute) and isinstance(n.ctx, (ast.Store, ast.Del))
+                             and _attribute(n, 'args') in ('net', flag) for n in nodes):
+            return None
+        return {'status': 'source_bound_static', 'max_comparison_status': 'reference_only',
+                'independently_verified': False, 'effective_runtime_verified': False,
+                'reference_label': name, 'actual_label': actual['method'], 'requested_label': exact_request,
+                'reason': 'Numbered baseline, original README command, classifier and loss branches align statically.',
+                'paper_evidence': {'page': page['page'], 'sha256': page['sha256'], 'quote': relation[0]},
+                'binding': {'metric_id': record['id'], 'step_id': step['id'], 'argv': deepcopy(argv),
+                            'repository_revision': plan['repository']['revision'],
+                            'source_sha256': {path: source['sha256'], 'README.md': readme['sha256']}},
+                'source_evidence': [_location(path, source, node) for node in (declaration, alias, implementation, *losses)]}
+    except (ValueError, KeyError, IndexError, TypeError, OSError, AttributeError, SyntaxError):
+        return None
+
+
 def align_method_components(reference, actual, packet, plan, workspace, record):
     """Return a source-bound static bridge or unknown, preserving every label.
 

@@ -381,6 +381,9 @@ class ReportViewModel:
     recovery_usage: dict
     collaboration: dict
     experiment: dict
+    resource_assessment: dict
+    reproducibility_analysis: dict
+    adaptive_optimization: dict
 
     @classmethod
     def from_data(cls, data):
@@ -388,6 +391,9 @@ class ReportViewModel:
         from src.report_revisions import sanitize_report_result
         data = _map(_redact_evidence(sanitize_report_result(data), ''))
         conclusion = build_reproduction_conclusion(data)
+        from src.reproducibility_analysis import build_analysis
+        study = _map(data.get('study_resource_assessment'))
+        optimization = _map(data.get('optimization'))
         contributions = _contributions(data)
         recovery = _map(data.get('intelligent_recovery'))
         verified = sum(row['verified'] for row in contributions)
@@ -418,7 +424,13 @@ class ReportViewModel:
                    'reference': conclusion['comparison']['label'],
                    'independent': conclusion['independent']['label'], 'recovery': repair,
                    'remaining': pending or ['当前记录中没有待处理项。']}, _metric_rows(data), contributions,
-                   recorded, deepcopy(_map(recovery.get('usage'))), collaboration, experiment)
+                   recorded, deepcopy(_map(recovery.get('usage'))), collaboration, experiment,
+                   deepcopy(_map(data.get('resource_assessment'))), build_analysis(data, conclusion),
+                   {'plan': deepcopy(study.get('study') or optimization.get('resource_plan')),
+                    'baseline_elapsed_s': optimization.get('baseline_elapsed_s'),
+                    'budget_checks': deepcopy(optimization.get('budget_checks') or []),
+                    'status': optimization.get('status'), 'reason': optimization.get('reason')}
+                   if study or _map(_map(data.get('resource_assessment')).get('options')).get('mode') == 'explore' else {})
 
     def to_dict(self):
         return asdict(self)

@@ -1,0 +1,309 @@
+{
+  "paper_id": "hamiltonian-neural-networks",
+  "paper_title": "Hamiltonian Neural Networks",
+  "pdf_url": "https://arxiv.org/pdf/1906.01563",
+  "pdf_sha256": "bd83fe321874ddad9471f83a642ae94ab7412fd9eb0add8caae84a0ee20d168b",
+  "repository_url": "https://github.com/greydanus/hamiltonian-nn",
+  "repository_revision": "bcc362235dc623ffe48f22ccc22417e02e9803b4",
+  "browser": "Microsoft Edge / Playwright / Streamlit",
+  "provider": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash"
+  },
+  "experiment_request": {
+    "method": "HNN",
+    "dataset": "spring"
+  },
+  "original_independent_trial": {
+    "run_id": "repository_32e299a21c5e493ea9eb3ceb6706172d",
+    "submitted_at": "2026-12-02T08:08:37.998299+00:00",
+    "product_commit": "30b1cb258bc1d46802a0b697b62a878175ab329d",
+    "eligibility": {
+      "independent": true,
+      "paper_id": "hamiltonian-neural-networks",
+      "pdf_sha256": "bd83fe321874ddad9471f83a642ae94ab7412fd9eb0add8caae84a0ee20d168b",
+      "source_sha256": "127e7f593abc0ee4a619280b1f8b311294e9f16a0027f089eec19bfc35f96d5b",
+      "registry_sha256": "a091c1142c3bbdf2ff007b1c772f1635c65637441b587632c2b7c983b390be40"
+    },
+    "verified_frozen_product_files": 219,
+    "verified_author_files": 88,
+    "plan_sha256": "ca6797fffb2615b7b88a4ed3462d8acf640d93ebab7da9ab533075fa2820b061",
+    "author_readme_command": "python3 experiment-spring/train.py --verbose",
+    "source_command": {
+      "argv": [
+        "python3",
+        "train.py",
+        "--verbose"
+      ],
+      "cwd": "experiment-spring"
+    },
+    "state": "ERROR",
+    "training_completed": false,
+    "paper_comparisons": 0,
+    "actual_missing_module": "imageio",
+    "author_declared_requirement": "ImageIO",
+    "health_check_error": "ModuleNotFoundError: No module named 'ImageIO'",
+    "validation_status": "execution_failed",
+    "cleanup_checks_passed": 18,
+    "cleanup_checks_total": 18,
+    "result_json_sha256": "025b55856103283108abe5551da67154860c6467cdb09f5eead7f8d90e338037",
+    "cleanup_json_sha256": "cac00b89475990c79647a96e998080671fc7d8b161bc2c5a02fa30b57eec7f8a"
+  },
+  "repair_commit": "592dc4f5d7fd05d84359294be3d8a537783dbf5e",
+  "paper_table": {
+    "location": "Table 1, PDF page 7, Task 1: Ideal mass-spring, HNN row",
+    "table_scale": "The table multiplies all reported values by 1000.",
+    "train_loss": {
+      "table_value": 37,
+      "table_uncertainty": 2,
+      "unscaled_value": 0.037,
+      "unscaled_uncertainty": 0.002
+    },
+    "test_loss": {
+      "table_value": 36,
+      "table_uncertainty": 2,
+      "unscaled_value": 0.036,
+      "unscaled_uncertainty": 0.002
+    },
+    "author_stdout_uncertainty": "experiment-spring/train.py:77-82 computes squared derivative error over observations, then std divided by sqrt(number of rows) in a single seeded run.",
+    "source_sha256": "15bc901f3c5512b7a97bc471bd0f345bcb56526517da28c2478c6f9f80896dfe",
+    "manual_pdf_geometry": {
+      "coordinates": "PDF points from the top edge",
+      "scale_glyphs": [
+        {
+          "text": "1",
+          "x0": 163.91,
+          "bottom": 615.99,
+          "font_size_pt": 9.96
+        },
+        {
+          "text": "0",
+          "x0": 168.89,
+          "bottom": 615.99,
+          "font_size_pt": 9.96
+        },
+        {
+          "text": "3",
+          "x0": 173.87,
+          "bottom": 611.79,
+          "font_size_pt": 6.97
+        }
+      ],
+      "column_positions": [
+        {
+          "column": "train loss",
+          "hnn_x0": 258.51,
+          "cell_x0": 258.52,
+          "displayed_value": "37"
+        },
+        {
+          "column": "test loss",
+          "hnn_x0": 349.98,
+          "cell_x0": 349.98,
+          "displayed_value": "36"
+        },
+        {
+          "column": "energy",
+          "hnn_x0": 457.92,
+          "cell_x0": 457.92,
+          "displayed_value": ".38"
+        }
+      ]
+    }
+  },
+  "operational_attempts": [
+    {
+      "tag": "hnn03",
+      "status": "provider_connectivity_check_timed_out_before_submission",
+      "training_started": false
+    },
+    {
+      "tag": "hnn04",
+      "status": "interrupted_during_dependency_preparation",
+      "training_completed": false,
+      "standard_orphan_recovery": {
+        "progress_file": "progress_1796201017005.jsonl",
+        "before": {
+          "managed": true,
+          "active": false,
+          "orphaned": true,
+          "cleanup_failed": false,
+          "cleanup_unconfirmed": false,
+          "control_record_state": "running"
+        },
+        "recover_orphaned_task_returned": false,
+        "after": {
+          "managed": true,
+          "active": false,
+          "orphaned": true,
+          "cleanup_failed": false,
+          "cleanup_unconfirmed": false,
+          "control_record_state": "running"
+        },
+        "supervisor_confirmed_cleanup": false,
+        "reported_cleanup": "unconfirmed",
+        "retained_dependency_root_entries": [
+          ".autorepro-cache.lock",
+          ".autorepro-training.json",
+          ".maintenance.json",
+          ".pip-temporary",
+          "repository"
+        ],
+        "retry_uses_isolated_directory": "hnn05"
+      },
+      "orphan_audit_sha256": "a17aee2459f96e0adf4266e906e9900935c3df8bb5463fb5cef6e7ed3b24112d"
+    }
+  ],
+  "browser_regression": {
+    "tag": "hnn05",
+    "run_id": "repository_27c387e33d2349edb214e03bfbdad998",
+    "submitted_at": "2026-12-02T08:50:32.214119+00:00",
+    "independent": false,
+    "product_commit": "592dc4f5d7fd05d84359294be3d8a537783dbf5e",
+    "product_sha256": "2d1f79d6b8376e414a42eb8886a84978251b9c28d4636b8f41d5a98ab2ed7ffa",
+    "plan_sha256": "4f4e92393aa848225b930566f31d71c457f02de3b1585e8e223dbc98f117ba0d",
+    "verified_product_files": 219,
+    "verified_author_files": 88,
+    "author_command": {
+      "id": "train_spring_hnn",
+      "argv": [
+        "python3",
+        "experiment-spring/train.py",
+        "--verbose"
+      ],
+      "cwd": "."
+    },
+    "dependency_repairs": [
+      {
+        "module": "imageio",
+        "package": "imageio",
+        "requirement": "ImageIO",
+        "author_declaration": "ImageIO",
+        "source": "actual_missing_module_error",
+        "attempt": 1
+      },
+      {
+        "module": "autograd",
+        "package": "autograd",
+        "requirement": "autograd",
+        "author_declaration": null,
+        "source": "actual_missing_module_error",
+        "attempt": 2
+      }
+    ],
+    "state": "COMPLETED",
+    "training_status": "author_code_completed",
+    "optimizer_steps": 2001,
+    "natural_return": true,
+    "exit_code": 0,
+    "author_execution_elapsed_s": 26.313,
+    "torch_version": "2.5.1+cpu",
+    "runtime_settings": {
+      "device": "cpu"
+    },
+    "completion_checks": {
+      "all_required_author_commands_returned": true,
+      "observed_training_updates": true,
+      "owned_processes_finished": true
+    },
+    "final_stdout": [
+      "Final train loss 3.6928e-02 +/- 1.9128e-03",
+      "Final test loss 3.5915e-02 +/- 1.8302e-03"
+    ],
+    "stdout_file_sha256": "04ff1ffdc0ac76407a0688d41b7c5f311551bdc854cbcfb70088bae45f564f2d",
+    "result_sha256": "6ea2bd2693778ff16ab46e937a5f30fbd7ad58a5f7a2619d6cbcb4cf6812c63e",
+    "comparison_status": "unavailable",
+    "original_automatic_metric_count": 0,
+    "original_automatic_comparison_count": 0,
+    "browser_assertion_passed": false,
+    "failure_receipt_sha256": "6e21b41dafec78db62d87464d0f48594c36f51e8911cdc694f0439c7bb3ecebd",
+    "cleanup_checks_passed": 18,
+    "cleanup_checks_total": 18,
+    "server_port_closed": 8743,
+    "historical_report_checks": {
+      "downloaded_markdown_equals_zip_member": true,
+      "downloaded_markdown_equals_disk_after_eol_normalization": true,
+      "archive_members_hashed": true,
+      "archive_members_listed_exactly_once": true,
+      "comparison_status_matches_archived_evidence": true,
+      "author_claim_comparison_status_matches": true,
+      "report_label_present": true,
+      "history_page_label_present": true,
+      "reloaded_label_present": true,
+      "history_table_preserved_on_reload": true
+    },
+    "downloaded_markdown_sha256": "fb3df5b919bb62f96b7da0d39d78e9f6fe8d5abdfa60b00268a78a11d601c500",
+    "downloaded_zip_sha256": "e704ab069e20b64bfa192174786bef554eaae51aa5496f076e07dd345243ca87"
+  },
+  "comparison_replay": {
+    "commit": "7ffacaf3a81260b1f0c1807599d1787ccb602214",
+    "basis": "Actual archived command stdout and frozen paper/repository evidence, processed again without running training.",
+    "metric_records": [
+      {
+        "name": "loss",
+        "value": 0.036928,
+        "split": "train",
+        "stage": "train",
+        "unit": "",
+        "source": "train_spring_hnn:stdout:13",
+        "source_quote": "Final train loss 3.6928e-02 +/- 1.9128e-03",
+        "reported_uncertainty": 0.0019128,
+        "uncertainty_kind": "unknown",
+        "id": "train_spring_hnn:stdout:0",
+        "step_id": "train_spring_hnn"
+      },
+      {
+        "name": "loss",
+        "value": 0.035915,
+        "split": "test",
+        "stage": "final",
+        "unit": "",
+        "source": "train_spring_hnn:stdout:14",
+        "source_quote": "Final test loss 3.5915e-02 +/- 1.8302e-03",
+        "reported_uncertainty": 0.0018302,
+        "uncertainty_kind": "unknown",
+        "id": "train_spring_hnn:stdout:1",
+        "step_id": "train_spring_hnn"
+      }
+    ],
+    "parse_errors": [],
+    "status": "unavailable",
+    "automatic_comparison_count": 0,
+    "validation_errors": [
+      {
+        "index": 0,
+        "actual_id": "train_spring_hnn:stdout:1",
+        "error": "Quoted method row does not match the requested method variant"
+      }
+    ],
+    "replay_json_sha256": "158095ce2278d6e5da73c1ab3866932500ca4e36bb1885cac866a3966b7cca59"
+  },
+  "manual_table_comparison": {
+    "basis": "Manually located HNN in the two-level header for Task 1. Displayed magnitude and spread were divided by 1000 using the original caption with raised 3.",
+    "scope": "Single-seed author command with sample-level loss. The original printed uncertainty formula is std on all squared-error elements divided by the square root of the number of observation rows. The paper does not identify the spread type in this table caption.",
+    "rows": [
+      {
+        "split": "train",
+        "raw_loss": 0.036928,
+        "raw_reported_spread": 0.0019128,
+        "paper_raw_loss": 0.037,
+        "paper_raw_spread": 0.002,
+        "loss_difference_actual_minus_paper": -7.2e-05
+      },
+      {
+        "split": "test",
+        "raw_loss": 0.035915,
+        "raw_reported_spread": 0.0018302,
+        "paper_raw_loss": 0.036,
+        "paper_raw_spread": 0.002,
+        "loss_difference_actual_minus_paper": -8.5e-05
+      }
+    ],
+    "source_default_seed": 0,
+    "source_spring_trajectories": 50,
+    "source_trajectory_observations": 30,
+    "source_train_and_test_observations_each": 750,
+    "energy_comparison_available": false,
+    "independent_protocol_verification": false
+  }
+}

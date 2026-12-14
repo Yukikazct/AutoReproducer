@@ -110,7 +110,12 @@ def upgrade_data(data, Data, torch):
 
 class LegacyPyGCompatibility:
     def __init__(self, workspace, sources, repairs, update_count, *, enabled=False):
+        if __package__:
+            from .author_planetoid_transport import PlanetoidProbeRetry
+        else:
+            from author_planetoid_transport import PlanetoidProbeRetry
         self.workspace = Path(workspace).resolve()
+        self.planetoid_probe = PlanetoidProbeRetry(self.workspace, sources, update_count)
         self.sources, self.repairs, self.update_count = sources, repairs, update_count
         self.candidate, self.applied = None, []
         self.cls = self.original = self.wrapper = None
@@ -142,6 +147,7 @@ class LegacyPyGCompatibility:
                 or getattr(InMemoryDataset.get, '__module__', None) != 'torch_geometric.data.in_memory_dataset'):
             return
         self.cls, self.original = InMemoryDataset, InMemoryDataset.get
+        self.planetoid_probe.install()
 
         def observed(dataset, index):
             self.candidate = None
@@ -206,6 +212,7 @@ class LegacyPyGCompatibility:
         return None
 
     def close(self):
+        self.planetoid_probe.close()
         if self.cls is not None and self.cls.get is self.wrapper:
             self.cls.get = self.original
         if builtins.__import__ is self.import_wrapper:

@@ -1,0 +1,354 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper": "Tree Decomposed Graph Neural Network",
+  "product_runs": 0,
+  "author_training_runs": 0,
+  "browser_submissions": 0,
+  "paper_identity": {
+    "authors": [
+      "Yu Wang",
+      "Tyler Derr"
+    ],
+    "venue": "CIKM 2021",
+    "doi": "10.1145/3459637.3482487",
+    "arxiv": "2108.11022v1",
+    "pdf_url": "https://arxiv.org/pdf/2108.11022",
+    "pages": 10,
+    "pdf_bytes": 4347072,
+    "pdf_sha256": "3d9fd2d1d55ae7cad358e1b9b2e169c2abf6b228811ab6ed4033ca0524837f0f",
+    "author_repository_link_pages": [
+      1,
+      7
+    ]
+  },
+  "repository": {
+    "url": "https://github.com/YuWVandy/TDGNN",
+    "revision": "505b1af90255aace255744ec81a7033a5d682b90",
+    "release_at_preflight": "486721b5cd7d708011bf5bbe147b93a32752719f"
+  },
+  "holdout_screen": {
+    "scopes": [
+      "Pre-registration tracked registry, source, tests, documentation and examples",
+      "Local Git history across refs for the title, short name, repository and arXiv ID",
+      "Local project and recent acceptance-run report, manifest and ledger metadata inspected"
+    ],
+    "finding": "No previous development or acceptance run on this paper was located. One previous PDF cites this title in its bibliography (558049c), without using this paper as a target."
+  },
+  "browser_request": {
+    "method": "TDGNN-s",
+    "dataset": "Wisconsin",
+    "table": "3",
+    "strict": true
+  },
+  "target": {
+    "page": 8,
+    "table": 3,
+    "row": "TDGNN-s",
+    "printed_column": "Wisc.",
+    "dataset": "Wisconsin",
+    "mean_test_accuracy_percent": 85.47,
+    "std_percentage_points": 3.88,
+    "hops_in_cell": [
+      0,
+      4,
+      5
+    ],
+    "adjacent_checks": {
+      "TDGNN-s / Tex.": 82.95,
+      "TDGNN-w / Wisc.": 85.57
+    },
+    "paper_evidence": "Section 4.3 and Table 3 on page 8 specify ten published 48/32/20 splits, each evaluated ten times. The paper's footnote 4 explicitly corrects the earlier 60/20/20 description. The printed table annotates the selected hops. Section 4.1.3 on page 7 gives parameter ranges and links the exact per-dataset configurations to the official repository."
+  },
+  "protocol": {
+    "command_source": "README.md lines 16-24 and run.sh line 57",
+    "cwd": ".",
+    "command": "python main.py --dataset='Wisconsin' --epochs=500 --early_stopping=200 --hidden=128 --lr=0.01 --wd1=0.0001 --wd2=0.0001 --dropout1=0.5 --dropout2=0.5 --K=10 --tree_layer=10 --setting='full' --shuffle='random' --agg='sum' --layers 4 5",
+    "runs": 100,
+    "split_order": "Zero-based count modulo 10, repeated for ten cycles.",
+    "model": "TDGNN with prop_sum, no learned per-hop weights. The center-node feature contributes hop 0, and the CLI selects hops 4 and 5 with K/tree_layer 10.",
+    "optim": "Adam, lr 0.01 and 0.0001 weight decay on each of lin1 and lin2. Hidden size 128, both dropouts 0.5, normalized WebKB features, full setting.",
+    "epochs_max": 500,
+    "updates_per_epoch": 1,
+    "stopping": "At zero-based epochs above 250, stop if current validation NLL exceeds the mean of the previous 200 validation losses. Source main.py lines 97-110.",
+    "selection": "At a strict minimum of validation loss, retain the associated model and test_acc. learn.py computes argmax on every test_mask node and divides by mask.sum().",
+    "aggregation": "Arithmetic mean of all 100 test accuracies, with population standard deviation from numpy.std. The script reports fractions. The paper reports percentages.",
+    "randomness": "Section 4.1.3 removes fixed random seeds. main.py declares --seed=100 without applying it. The original command preserves the ten published masks and draws unseeded model initializations and dropout.",
+    "paper_detail_boundary": "The paper gives the learning rate, admissible parameters, selected hops, repetition/split protocol and output statistic. It refers to the author configurations for the per-dataset values. The Adam parameter groups and validation-loss selection/stopping rule are established by the linked code.",
+    "device": {
+      "preregistered": "cpu",
+      "author_source": "main.py:62 selects CUDA if available, CPU otherwise. run.sh:57 has no device flag. The ten-page paper specifies PyTorch/PyG and gives no training-device requirement. The README lists PyTorch 1.8.1+cu111, PyG 1.7.0 and NetworkX 2.5.1.",
+      "basis": "Before training, CPU was selected because model.args stores hop-index/weight tensors inside an argparse.Namespace. The strict exporter's CPU snapshot traverses plain lists, tuples and dictionaries but does not traverse arbitrary namespaces. The author's CPU path keeps these tensors on the replay device.",
+      "enforcement": "The browser request supplies method, dataset and table; no device field exists. Inspect the frozen runtime plan and actual device. With capture.device=cpu, the strict runner hides CUDA before the unchanged author command executes."
+    }
+  },
+  "data": {
+    "locations": {
+      "loader": "dataset.py::get_WebKB_dataset",
+      "pyg_source": "https://github.com/pyg-team/pytorch_geometric/blob/1.7.0/torch_geometric/datasets/webkb.py",
+      "raw_data_repository": "https://github.com/graphdml-uiuc-jlu/geom-gcn",
+      "revision_at_static_read": "1124af17444d7fd09686504ec46caa3f39f4f632",
+      "raw_directory": "new_data/wisconsin",
+      "upstream_split_directory": "splits",
+      "author_split_directory": "splits",
+      "preprocessing": "main.py calls utils.py::edge_info to generate ten-hop index/weight arrays in the tracked tree_info directory. dataset.py applies PyG NormalizeFeatures. The split code overwrites the PyG masks with the corresponding author NPZ."
+    },
+    "raw_files": {
+      "out1_node_feature_label.txt": {
+        "bytes": 856324,
+        "sha256": "a32b0aa38d42f0d36841e8a8cb646d197f0ff33a182ac75a2b4476aeed3c7e4b"
+      },
+      "out1_graph_edges.txt": {
+        "bytes": 3606,
+        "sha256": "ebd213511c88fce1eda450c2f920600c4b8cbb38f02384856bcc47c6ec1807ae"
+      }
+    },
+    "nodes": 251,
+    "features": 1703,
+    "classes": 5,
+    "class_counts": [
+      10,
+      70,
+      118,
+      32,
+      21
+    ],
+    "edges": {
+      "raw_directed_rows": 515,
+      "unique_directed_rows": 515,
+      "self_loops": 16,
+      "nonself_directed_edges": 499,
+      "table_1_edges": 499
+    },
+    "splits": [
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_0.npz",
+        "git_blob": "7075eb3f93c1d3b83e06da64668e210b227121b1",
+        "bytes": 805,
+        "sha256": "f66f641e191d35d491cd3b63d6c2cd93c4b436da398984b44c19a8d4d7e7b1a5",
+        "split": 0,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "7c736b63d74d8c6d7c763dbe46149a76f912c5bf1e11b205c8431f73eb9d5d9f",
+        "test_labels_int64_le_sha256": "c390cd66c32b16f3f4acea1e917c5e45f0c1b77e9b73124a9d3362eafe00e18e"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_1.npz",
+        "git_blob": "ab9f390a256fa1ae2424142d3a3dd28003bf72a9",
+        "bytes": 739,
+        "sha256": "534aeb97266bd5a85a8587adf8eebad3f2e001c1240610f24b62c0ad0c2466ee",
+        "split": 1,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "b679ae2e6de9e2bb75a4ed167cd5ca633dd0106e2e2eb613b5354c35a9edaf87",
+        "test_labels_int64_le_sha256": "2e66a831ff301955bb28d877059c2ba45895a2c96df0173694d754d70f4d3b19"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_2.npz",
+        "git_blob": "9f145e3f4a1bc7f4d946171d39af44b79e4cb1db",
+        "bytes": 747,
+        "sha256": "047a5b641778ec3a4c76055fd7f18ecb2424c0952f20dfff7e1b17749d8acbdd",
+        "split": 2,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "2eaaa945928ac462f09cdf95a044c37fa2b797e04177028a54038fc4c0dcb639",
+        "test_labels_int64_le_sha256": "effca0682bd5d21ca25ba14df00145ea073452b673ca99ae639a646d3eb921aa"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_3.npz",
+        "git_blob": "36eaef8112140da094d95131f9bba04569636900",
+        "bytes": 810,
+        "sha256": "706c27b4c51d046c0316f1e915f093e4a1fff48b3436b3e7c421eab596a99e77",
+        "split": 3,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "265cb6a02723b5e305245b4dcc61561dc1de11257dcd10619203e7823ba6cf5c",
+        "test_labels_int64_le_sha256": "fe6924dc5405442670bd0d64e3102952589e08332a88338935d2d0a97f5fd7f0"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_4.npz",
+        "git_blob": "19ba295b6a92e3a91f4bb5c359794427d797b6bc",
+        "bytes": 812,
+        "sha256": "7ee813605eec086457aaff022cf3837f2f893fcf8bd37e3a8d2ff0c80e4c4f87",
+        "split": 4,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "0f22275bc90122f2c2a558d029b6bcfa586390a6699e7108fedeae101dd3ba35",
+        "test_labels_int64_le_sha256": "77a9047afbaf46dfc8cc1906cc6c280852d764f5217915abb4f150eb50aee140"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_5.npz",
+        "git_blob": "357cf114cee0bd3fe236ba05916e006bfc4dc581",
+        "bytes": 749,
+        "sha256": "8094ac2bdaf2cbea8f7a48df66a0800c809b2fd5942740e6b0441b660d3a0dd5",
+        "split": 5,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "b93ab746c77a72d9f33d4b3dda646fee59faa1b69908e94ad5eaf489810b36dd",
+        "test_labels_int64_le_sha256": "d978bef641a063d70269c27f9fce5db02b13941057847aa5d3da68a8dd0ea9e2"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_6.npz",
+        "git_blob": "bd225997a9503295914bb6ffa0d94b99b7fe297a",
+        "bytes": 735,
+        "sha256": "c423a8deea9b18f9ecb6cfd703578e2159df167de01fe7e6195b88995010252d",
+        "split": 6,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "d8025f87d5f3e3c190a3a361e9b1af1ed6151d338f3d922d65f7fd23955d9d44",
+        "test_labels_int64_le_sha256": "6f9eb2357324c7c2489113e1b839e529777f3c81a399534ce3f70b27da77ba5a"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_7.npz",
+        "git_blob": "fd8e63a89afd4a1fa4a9f5478ec06ad05d020b94",
+        "bytes": 733,
+        "sha256": "57ad808c8d4dd94dc4404124370bbcebb3dcc597c2bea6457bf05f220adf1527",
+        "split": 7,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "ec204ddd0256f0f1a2d000b23dede0925fccd48080b149436b5146769f08cea8",
+        "test_labels_int64_le_sha256": "07e4be796742c408dac032b4ef33aa7c21845406466897106c107eac5c0348e1"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_8.npz",
+        "git_blob": "3103eb8c6bf0b293942045d364ce5e332ade24d0",
+        "bytes": 741,
+        "sha256": "27d4d62a2a6aea2cdc399302237512ab0d64fb0c84e648112f97c5896274e42f",
+        "split": 8,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "1354aa57e470c47e4db11153dca66b8dc6cbbbf01ccc7435a2eb40e2db1cef4d",
+        "test_labels_int64_le_sha256": "53af242fb2db9487ea9e84396f8090bb57289ea3547da18878abcf26aeb56274"
+      },
+      {
+        "path": "splits/Wisconsin_split_0.6_0.2_9.npz",
+        "git_blob": "33f296fe7cc603e6045a291af964902c31afe95a",
+        "bytes": 744,
+        "sha256": "3c149cd124a19021031609e0d7743a7be59aae4f88c8d38410138e8f06f5daaf",
+        "split": 9,
+        "train": 120,
+        "validation": 80,
+        "test": 51,
+        "test_indices_int64_le_sha256": "ef8b039ce6c65a1c55bb0fd3d7fd425f97355b6441b0195b36b9d1d468e547ea",
+        "test_labels_int64_le_sha256": "7bcfdb2b2e1e175c393879f913d62207b1c20a6d811a4d9e9ada21cac97a4d51"
+      }
+    ],
+    "per_split_repeat_count": 10,
+    "all_masks_disjoint_and_cover_every_node": true,
+    "all_ten_split_npz_equal_upstream_bytes": true,
+    "predictions_required": 5100,
+    "provenance_boundary": "The PyG 1.7.0 loader retrieves Geom-GCN master at run time. This snapshot establishes the inspected bytes; the actual run must identify the graph and masks it consumed."
+  },
+  "strict_capture_contract": {
+    "kind": "torch_classification_series",
+    "device": "cpu",
+    "model": "model",
+    "forward_args": [
+      "data"
+    ],
+    "labels": {
+      "name": "data",
+      "attributes": [
+        "y"
+      ]
+    },
+    "test_indices": {
+      "name": "data",
+      "attributes": [
+        "test_mask"
+      ]
+    },
+    "output_alignment": "full_dataset",
+    "expected_runs": 100,
+    "expected_test_samples": 51,
+    "aggregation": "mean",
+    "expected_optimizer_steps": 500,
+    "reported_metric": {
+      "label": "Acc:",
+      "unit": "fraction"
+    },
+    "scope": {
+      "path": "main.py",
+      "loop_counter": "count",
+      "selection": {
+        "validation_metric": {
+          "name": "eval_info",
+          "keys": [
+            "val_loss"
+          ]
+        },
+        "comparison": "lt",
+        "best_metric": "best_val_loss",
+        "result": "test_acc",
+        "result_unit": "fraction"
+      }
+    },
+    "completion": {
+      "kind": "author_epoch_counter",
+      "epoch_counter": "epoch",
+      "epoch_offset": 1,
+      "updates_per_epoch": 1
+    },
+    "boundary": "Prospective source-mapped capture fields only. Verify the winning validation step for each run and the CPU model outputs, labels, indices, argmax accuracy, all-run mean and original aggregate against independent replay."
+  },
+  "known_limits_before_any_trial": [
+    "The PDF prints Wisc. The current explicit table selector looks for the literal requested dataset or method in a column header. A request for Wisconsin and 3 may fail to bind this abbreviated header. The requested row and dataset must remain identifiable from the original PDF.",
+    "The original PyG WebKB loader puts data in ../data/Wisconsin relative to the repository. The graph is external; only the ten split masks are bundled. The strict path accepts a reviewed loader or cited HTTPS bytes in the workspace. Its reviewed loader classes omit WebKB and the author path is outside the repository. Registering the masks alone would not prove the raw graph. The author-code fallback can observe WebKB; its success does not establish the strict result.",
+    "The README pins old PyG and Torch versions. The frozen PyG Data flattener checks for an exact GlobalStorage-backed Data class. The available runtime must retain the author's behavior as well as support export. Package availability, MessagePassing tracing and CPU replay have not been exercised.",
+    "Exact selection of CPU, the full native series and its approximate runtime are untested. A strict-unavailable or author-only result records a failed strict trial; it does not establish 100 exported models or 5100 independent predictions."
+  ],
+  "acceptance": "A successful strict reproduction needs verified source/data identity, 100 validation-selected original models, 51 full test-node predictions each, independent per-model replay and mean, the exact Table 3 reference, and a positive frozen numerical comparison. Record the original spread separately.",
+  "author_files": [
+    {
+      "path": "README.md",
+      "git_blob": "ee17173a23c7909e4571172eeba43674c1121a7a",
+      "bytes": 1537,
+      "sha256": "d28ebd42b4ee2bee371938748112830426aa5ca2c936722fe186c5bbad8c3964"
+    },
+    {
+      "path": "run.sh",
+      "git_blob": "41b35f1f28f3e4c56a9adbf522616bf016a4a269",
+      "bytes": 5891,
+      "sha256": "820cb15302dab5d049f09c24f59461c9c33b36b9042ed430a0698664d0b90dce"
+    },
+    {
+      "path": "main.py",
+      "git_blob": "e797cf4d3f6c7a35e5d474219d09e5e26923248a",
+      "bytes": 4411,
+      "sha256": "9adbf5414a9c722010866267d565f012714e81358fd0a5451abfb910546c8070"
+    },
+    {
+      "path": "learn.py",
+      "git_blob": "47900f87a398d572044792bd57c95c92791c6c8c",
+      "bytes": 730,
+      "sha256": "21e5fb94e2efced41c8ed231196031b3e2fc7e3924605748a305f70a2ae20876"
+    },
+    {
+      "path": "model.py",
+      "git_blob": "7054d6056fb0e8a0fb4e737a44f83975a8eb0aa7",
+      "bytes": 2949,
+      "sha256": "101814e78051883995bfbd08087fed4fbd831d83cbb75106f386b79e37dab111"
+    },
+    {
+      "path": "dataset.py",
+      "git_blob": "57f41643c87f024348a49ee28d5d861dac8bdb44",
+      "bytes": 3744,
+      "sha256": "383dd8dc9368077c030e54ff78c2f617fa67dbf65f4126de003cf4ed7c595b8b"
+    },
+    {
+      "path": "utils.py",
+      "git_blob": "28cc08c13c3678507eec72cbdf79c88ebc2d970b",
+      "bytes": 4462,
+      "sha256": "8291d4d1b6598e9dec364f53f398da0afa458128bfd279f04232f069e02dbe67"
+    }
+  ]
+}

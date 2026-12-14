@@ -26,7 +26,6 @@ import shutil
 import stat
 import sys
 import tempfile
-import time
 import unicodedata
 import uuid
 import zipfile
@@ -37,6 +36,7 @@ from filelock import FileLock
 from src.project_paths import get_data_root
 from src.resource_events import ResourceEventLogger
 from src.safety.files import remove_tree
+from src.safety.files import replace_file as _replace_file
 from src.safety.paths import is_link, workspace_path
 from src.runtime_preparation import run_owned_process
 
@@ -133,18 +133,6 @@ def _archive_parts(name: str, aliases: Dict[str, str]) -> List[str]:
             raise ValueError(f"归档路径大小写或 Unicode 别名冲突: {name}")
         aliases[key] = prefix
     return parts
-
-
-def _replace_file(source: Path, destination: Path) -> None:
-    """Briefly retry Windows sharing conflicts; permanent locks still fail."""
-    for attempt in range(11):
-        try:
-            os.replace(source, destination)
-            return
-        except OSError as exc:
-            if attempt == 10 or getattr(exc, "winerror", None) not in (5, 32, 33):
-                raise
-            time.sleep(0.05)
 
 
 def _atomic_json(path: Path, value: Dict) -> None:

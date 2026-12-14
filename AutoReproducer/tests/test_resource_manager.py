@@ -618,7 +618,7 @@ def test_manifest_retries_only_transient_windows_sharing_errors(mgr, monkeypatch
         return original_replace(source, destination)
 
     monkeypatch.setattr("src.resource_manager.os.replace", locked_then_available)
-    monkeypatch.setattr("src.resource_manager.time.sleep", sleeps.append)
+    monkeypatch.setattr("src.safety.files.time.sleep", sleeps.append)
     mgr.save_manifest({"paper_id": "paper", "paper_title": "saved"})
     assert mgr.get_manifest("paper")["paper_title"] == "saved"
     assert len(attempts) == 3
@@ -635,7 +635,7 @@ def test_windows_sharing_retries_are_bounded(mgr, monkeypatch):
         raise error
 
     monkeypatch.setattr("src.resource_manager.os.replace", locked)
-    monkeypatch.setattr("src.resource_manager.time.sleep", sleeps.append)
+    monkeypatch.setattr("src.safety.files.time.sleep", sleeps.append)
     with pytest.raises(PermissionError, match="permanently locked"):
         mgr.save_manifest({"paper_id": "paper", "paper_title": "next"})
     assert mgr.get_manifest("paper")["paper_title"] == "previous"

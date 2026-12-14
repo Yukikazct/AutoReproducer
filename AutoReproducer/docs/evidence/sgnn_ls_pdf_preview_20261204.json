@@ -1,0 +1,37 @@
+{
+  "paper": "sgnn-ls",
+  "pdf_sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+  "pdf_bytes": 5032609,
+  "page_count": 20,
+  "upload_receipt_seconds": 0.218,
+  "routing_controls_visible_seconds": 50.285,
+  "mock_mode": false,
+  "api_key_supplied": false,
+  "task_submitted": false,
+  "cold_service": true,
+  "product_source_fingerprint": "b339159a685316b4aca34466123fbe2d0240e706de52bca0b033f762fe2a2cd5",
+  "app_sha256": "643999fce9e2573fbce107f4cd5a00e5ff3eb3340096badd2aa7ea7ffe012d59",
+  "browser": "Microsoft Edge through Playwright",
+  "python": "3.12.10",
+  "distributions": {
+    "streamlit": "1.65.0",
+    "PyPDF2": "3.0.1",
+    "pypdf": "6.10.0",
+    "pypdfium2": "5.14.0",
+    "pdfplumber": "0.11.10",
+    "markitdown": "0.1.9"
+  },
+  "date": "2026-12-04",
+  "milestone": "Time from setting the real upload input to the generic repository route controls becoming visible.",
+  "comparison_context": "Two previous cold browser uploads did not expose the route controls within the 240 second observation window.",
+  "secondary_cold_environment": {
+    "python": "3.12.10",
+    "additional_parsers": {
+      "pypdf": null,
+      "markitdown": null
+    },
+    "upload_receipt_seconds": 1.047,
+    "routing_controls_visible_seconds": 42.873,
+    "task_submitted": false
+  }
+}

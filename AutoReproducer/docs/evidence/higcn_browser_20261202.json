@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-02",
+  "run_id": "repository_d8fd9647cda04f788131654ffb72b056",
+  "input": "real_browser_pdf_upload",
+  "frozen_commit": "339052ca203d0d5d1bc3ed4dcfa6ba600daec8b9",
+  "frozen_product_sha256": "e5c4593747138fbadb6f71ada8f86bff4db6ed114eebb016ace58e0ba28b4785",
+  "pdf": {
+    "url": "https://arxiv.org/pdf/2309.12971",
+    "sha256": "56c15f8657d50a358c661ab993b201303dc4da80a543e459982ec7af1de20ed0"
+  },
+  "repository": {
+    "url": "https://github.com/Yiminghh/HiGCN",
+    "revision": "daa5e9fe0c1be752febf64d77934c6a887ef8476",
+    "unchanged_files": 151
+  },
+  "author_execution": {
+    "status": "completed",
+    "device": "cpu",
+    "cwd": "node_classify/src",
+    "argv": [
+      "python",
+      "run_node_exp.py",
+      "--RPMAX",
+      "100",
+      "--net",
+      "HiGCN",
+      "--dataset",
+      "cora",
+      "--lr",
+      "0.1",
+      "--alpha",
+      "0.5",
+      "--weight_decay",
+      "0.001",
+      "--dprate",
+      "0.3"
+    ],
+    "exit_code": 0,
+    "optimizer_updates": 20359,
+    "original_test_repetitions": 100,
+    "test_accuracy_percent_mean": 88.8604,
+    "test_accuracy_percent_sd": 1.2556,
+    "summary_stdout": "test acc mean = 88.8604 \t test acc std = 1.2556 \t val acc mean = 89.3007",
+    "stdout_sha256": "db90966e29444b395773106c3afb5b28397f3f4b4cb13f34dc3dcce41d5528df"
+  },
+  "strict": {
+    "requested": true,
+    "status": "unavailable",
+    "independently_evaluated": false,
+    "retained_reason": "Paper/repository experiment insufficient: The requested HiGCN/Cora protocol is Table 2 node classification: paper states random 60%/20%/20% train/validation/test partitions repeated 100 times (pdf_p6_0), and the README documents the Cora command with --RPMAX 100 (repo_b33563055168_0). The code path node_classify/src/run_node_exp.py calls random_planetoid_splits inside RunExp, i.e. a fresh random split per repetition (repo_e346c693e2d6_0), and random_planetoid_splits draws per-class train indices and a shuffled remainder for val/test (repo_b9581600bdd1_9955). However, the paper's Table 2 protocol also states hyperparameters were selected by RayTune on validation accuracy (pdf_p21_0), and the reviewed sources do not establish the exact selected hyperparameter values for the Cora 2-HiGCN row nor a documented launcher line binding them; the README command values (lr 0.1, alpha 0.5, weight_decay 0.001, dprate 0.3) are not shown to be the Table 2 selected configuration. Additionally, the reviewed run_node_exp.py selection branch does not retain/restore model weights (best_model_wts is commented out), so the evaluated weights at the validation-loss minimum are not established from the reviewed source. These unresolved material facts prevent a matched complete protocol."
+  },
+  "automatic_paper_comparison": {
+    "status": "unavailable",
+    "paired_rows": 0,
+    "attempts": [
+      {
+        "response_sha256": "6433e48173bde0c802278d25cfd71fcae9a08563bb59e6e62c9ef67e99cbf5dd",
+        "response_chars": 930,
+        "response_truncated": false,
+        "json_error": {
+          "message": "Unterminated string starting at",
+          "line": 25,
+          "column": 24,
+          "position": 820
+        }
+      },
+      {
+        "response_sha256": "b686b0ef4b336c8b4f23c6cbc037b306bc4ea9b9a17c81bb5d6a902799cf0d6a",
+        "response_chars": 444,
+        "response_truncated": false,
+        "json_error": {
+          "message": "Unterminated string starting at",
+          "line": 1,
+          "column": 427,
+          "position": 426
+        }
+      }
+    ]
+  },
+  "manual_reference": {
+    "status": "reference_only",
+    "page": 6,
+    "table": 2,
+    "row": "2-HiGCN",
+    "column": "Cora",
+    "accuracy_percent": 89.23,
+    "paper_95_percent_ci_half_width_percentage_points": 0.23,
+    "actual_minus_paper_percentage_points": -0.3696,
+    "author_default_order": 2,
+    "limitations": "The paper reports 100 random splits. The README example does not bind the selected hyperparameters to the published table. The rendered PDF reports a confidence interval and the original output reports population standard deviation."
+  },
+  "report_history": {
+    "label": "暂无可用论文指标配对",
+    "checks": {
+      "downloaded_markdown_equals_zip_member": true,
+      "downloaded_markdown_equals_disk_after_eol_normalization": true,
+      "archive_members_hashed": true,
+      "archive_members_listed_exactly_once": true,
+      "comparison_status_matches_archived_evidence": true,
+      "author_claim_comparison_status_matches": true,
+      "report_label_present": true,
+      "history_page_label_present": true,
+      "reloaded_label_present": true,
+      "history_table_preserved_on_reload": true
+    },
+    "markdown_sha256": "b956a36089ee5985e8d1457e61856063aabe11b25120821bd5b60e1b79d1c80b",
+    "zip_sha256": "21996edd9efa4d33b6a5be1fa3e9311fbc14412fdfaf530922f08bd1fb00fcca"
+  },
+  "cleanup": {
+    "verified_check_count": 18,
+    "status": "released",
+    "service_port_released": true
+  },
+  "artifact_sha256": {
+    "source_packet.json": "c4b963f17ebc53c427d98c90093475d63e4a5f666d13a068b760ba34b96b9924",
+    "experiment_spec.json": "f99585b74cd828791ad3f91a930ce81ec1038f515c1b26f6e64f1fa90fc0756c",
+    "execution.json": "4fe748f423799cdd5fad8170f8a706f0f0652de20af53b9ae96d0b9af6333c86",
+    "author_execution_verification.json": "1668d72050deab4eeedf9f46b04c80b3fddbfc54a0a1f41ac2ee6878352dd635",
+    "author_claim_comparison.json": "d00b94b41639cf6ecc999909f806476970239167112ba67d2baad246ff3e2cfb",
+    "strict_validation.json": "8c0001aaa0c392ed39b8dc29fb0fd7549d8bc1081c9e090781b077c6c0ee22ab",
+    "report.md": "444a44a05b9049dcf9abbc4d21c163c8a4be9461562e91d31fa9add9a814b00a",
+    "result.json": "e45e59c66bd1efe94386e358e9010bc0356aff40be8c194ffeb6ec2988c7c215",
+    "environment_cleanup.json": "79c9dcfb9e6985b75e43ce752b434ed80cf4cdb474da8a261113893bb0e0d110"
+  },
+  "transport_diagnostic": {
+    "scope": "A single official API request replayed the initial comparison prompt from the frozen trial. Historical calls did not preserve provider finish reason or reasoning token details.",
+    "request_prompt_sha256": "96c9b1c5ccdf0f1cc41fa3e32eb154ede465a6de662b29631d828ce9d66da92b",
+    "response_observed": {
+      "finish_reason": "length",
+      "provider_reasoning_tokens": 8192,
+      "visible_chars": 0,
+      "usage": {
+        "prompt_tokens": 63112,
+        "completion_tokens": 8192,
+        "total_tokens": 71304
+      },
+      "configured_output_limit": 8192,
+      "json": {
+        "valid_json": false,
+        "parser_reason": "Expecting value",
+        "position": 0
+      }
+    },
+    "receipt_sha256": "801d3d2923ed4d2474caca579591954c30758464c619c91dca4287850e145a60"
+  }
+}

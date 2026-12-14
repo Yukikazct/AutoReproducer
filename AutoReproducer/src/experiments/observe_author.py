@@ -61,11 +61,23 @@ for item in step.get('output_directories', []):
             raise ValueError('Author output parent contains a link or junction')
     target.mkdir(parents=True, exist_ok=True)
 updates = 0
+parameter_context = set()
+observed_optimizers = set()
+torch_seeds = set()
 
 
 def after_step(optimizer, args, kwargs):
     global updates
     updates += 1
+    # The default CPU generator is readable without advancing its state.
+    # Two distinct values suffice to rule out a single seed for this command.
+    if len(torch_seeds) < 2:
+        torch_seeds.add(torch.initial_seed())
+    if id(optimizer) not in observed_optimizers:
+        observed_optimizers.add(id(optimizer))
+        parameter_context.update((parameter.device.type, str(parameter.dtype).removeprefix('torch.'))
+                                 for group in optimizer.param_groups for parameter in group['params']
+                                 if isinstance(parameter, torch.Tensor) and parameter.is_floating_point())
 
 
 handle = register_optimizer_step_post_hook(after_step)
@@ -94,7 +106,10 @@ for namespace in config.get('repository_namespaces', []):
     package.__spec__ = ModuleSpec(name, loader=None, is_package=True)
     package.__spec__.submodule_search_locations = package.__path__
     sys.modules[name] = package
-outputs = AppendOutputCapture(workspace, runtime, config['source_files'], identifier, config.get('data_files', {}))
+# This mirror lives in the observed process. A later command must never see an
+# old checked-in result in place of its predecessor's new output.
+outputs = AppendOutputCapture(workspace, runtime, config['source_files'], identifier, config.get('data_files', {}),
+                              terminal_json=len(config['steps']) == 1)
 outputs.install()
 try:
     try:
@@ -136,14 +151,24 @@ finally:
     handle.remove()
     datasets.close()
     legacy_pyg.close()
+    if legacy_pyg.planetoid_probe.record is not None:
+        print(json.dumps({'dataset_transport_retry': legacy_pyg.planetoid_probe.record}), file=sys.stderr, flush=True)
 # Failed exits, exceptions and interrupted processes never create a receipt.
+devices = sorted({device for device, _ in parameter_context})
+# Parameter dtype is not evidence of the operation precision under AMP/TF32.
+runtime_settings = {'device': devices[0]} if len(devices) == 1 else {}
+if torch_seeds:
+    runtime_settings['torch_cpu_seed'] = next(iter(torch_seeds)) if len(torch_seeds) == 1 else 'multiple'
 receipt = {'spec_sha256': config['spec_sha256'], 'step': step,
            'natural_return': True, 'optimizer_steps': updates,
+           'runtime_settings': runtime_settings, 'parameter_dtypes': sorted({dtype for _, dtype in parameter_context}),
            'torch_version': torch.__version__, 'native_datasets': native_data,
            'output_files': output_files,
            'numeric_compatibility': config.get('numeric_compatibility', []),
            'path_compatibility': config.get('path_compatibility', []),
            'pyg_compatibility': config.get('pyg_compatibility', []),
            'pyg_conversions': legacy_pyg.applied}
+if legacy_pyg.planetoid_probe.record is not None:
+    receipt['dataset_transport_retry'] = legacy_pyg.planetoid_probe.record
 (runtime / ('author_' + identifier + '.json')).write_text(json.dumps(receipt, indent=2), encoding='utf-8')
 print(json.dumps({'author_command_finished': identifier, 'optimizer_steps': updates}), flush=True)

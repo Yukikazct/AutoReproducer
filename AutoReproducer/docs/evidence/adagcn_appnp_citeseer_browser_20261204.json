@@ -1,0 +1,212 @@
+{
+  "paper": "AdaGCN: Adaboosting Graph Convolutional Networks into Deep Models",
+  "date": "2026-12-04",
+  "pdf_sha256": "810db9684e02fbf360e4ab7aad7ab307fb973c50d1e7ef9e14dc93c63e681c81",
+  "repository": "https://github.com/datake/AdaGCN",
+  "repository_revision": "feae864a2cfa4c490f8da14f41dcef4ad9cd92a9",
+  "original_browser_run": {
+    "session_id": "20261204_191903",
+    "progress_file": "progress_1796383130866.jsonl",
+    "commit": "486721b5cd7d708011bf5bbe147b93a32752719f",
+    "source_sha256": "4d3736336c83da45294f8beb60f39106e8f760977176da68d161641324fcab99",
+    "frozen_product_files_rechecked_after_run": 229,
+    "submitted_as_unused": true,
+    "experiment_request": {
+      "method": "APPNP (ours)",
+      "dataset": "Citeseer"
+    },
+    "strict_requested": true,
+    "strict_status": "unavailable",
+    "failure_kind": "protocol_conflict",
+    "protocol_attempts": [
+      {
+        "attempt": 1,
+        "status": "parse_failed",
+        "transport": {
+          "output_token_limit": 8192,
+          "thinking_disabled": false,
+          "prompt_tokens": 47735,
+          "completion_tokens": 8192,
+          "total_tokens": 55927,
+          "reasoning_tokens": 8192,
+          "finish_reason": "length",
+          "visible_content_chars": 0
+        }
+      },
+      {
+        "attempt": 2,
+        "status": "validation_failed",
+        "transport": {
+          "output_token_limit": 8192,
+          "thinking_disabled": true,
+          "prompt_tokens": 47834,
+          "completion_tokens": 1340,
+          "total_tokens": 49174,
+          "finish_reason": "stop",
+          "visible_content_chars": 4108
+        }
+      }
+    ],
+    "paper_appendix_A6_APPNP": {
+      "patience": 100,
+      "max_epochs": 10000,
+      "adjacency_dropout": 0.5
+    },
+    "author_APPNP_command": {
+      "argv": [
+        "python",
+        "main.py",
+        "--trainsize",
+        "20",
+        "--dataset",
+        "citeseer",
+        "--niter",
+        "5",
+        "--nseed",
+        "20",
+        "--model",
+        "APPNP",
+        "--dropout",
+        "0.5",
+        "--early",
+        "1",
+        "--patience",
+        "300",
+        "--max",
+        "500",
+        "--reg",
+        "5e-3"
+      ],
+      "patience": 300,
+      "max_epochs": 500,
+      "adjacency_dropout": "PPRPowerIteration created without drop_prob; default None."
+    },
+    "rejection": "The frozen protocol planner rejected the early-stopping mismatch. Manual source audit also found the adjacency dropout mismatch. The initial static preflight overlooked these differences.",
+    "execution_scope": "author_code_execution",
+    "device": "cuda",
+    "exit_code": 0,
+    "natural_return": true,
+    "optimizer_steps": 50000,
+    "elapsed_seconds": 965.438,
+    "author_output_check": {
+      "source": "native stderr, per-iteration test accuracies rounded by the original logger; native stdout, complete aggregate",
+      "native_step_id": "train_1",
+      "native_execution_exit_code": 0,
+      "elapsed_seconds": 965.438,
+      "reported_optimizer_steps": 50000,
+      "sha256_native_stdout": "a474d2f7d6dc8ac0029dc5c758305394fac8b657468b5628125f52e8c8ab5d9c",
+      "sha256_native_stderr": "0ad569745156c4b7fb84e10d32e220b2d02191f1af5be7340c905e41907e611f",
+      "ordered_iterations_1_through_100": true,
+      "observed_accuracy_count": 100,
+      "min_percent": 71.5,
+      "max_percent": 78.5,
+      "mean_of_logged_one_decimal_accuracies_percent": 75.469,
+      "author_stdout_mean_percent": 75.47,
+      "author_stdout_bootstrap_95_percent_halfwidth_pp": 0.37,
+      "paper_citeseer_appnp_ours_percent": 75.41,
+      "paper_bootstrap_95_percent_halfwidth_pp": 0.35,
+      "mean_delta_percentage_points": 0.06,
+      "strict_independent_prediction_recalculation": false,
+      "count_six_decimal_stdout_fractions": 100,
+      "mean_percent_from_those_fractions": "75.465573"
+    },
+    "raw_comparison_status": "partial",
+    "cell_comparison_status": "reference_only",
+    "original_column_status": "unknown",
+    "original_metric_status": "unknown",
+    "original_ai_verdict": "ai_reproduced",
+    "strict_model_reloads": 0,
+    "independently_recalculated_predictions": 0,
+    "paper_metrics_verified": false,
+    "cleanup_passed": true,
+    "cleanup_checks_passed": 18,
+    "native_stdout_sha256": "d65857ded8b2adf477a1da7d85aa064b37fd7750e55caa2214a92638e4c74c5d",
+    "progress_sha256": "eca3d4b132bb1afb891f97280f8f245a528d47439a19fb195bb9fc62ef5676fd",
+    "protocol_attempts_sha256": "40724116db7ca8def89d8810740a3a9ffaa4fbd0b36f279dd56863efc98ddb83",
+    "strict_validation_sha256": "5f00043ff375be55ee90f194915b9e0c18c1aede45b682a28d80097f1d6cec55",
+    "result_sha256": "14e10ef5f023fa3b729bcb23b29e09fa69f9f34646b48927e9a87f44ff3380e8"
+  },
+  "browser_history_exports": {
+    "reconnected_original_task": true,
+    "new_submissions": 0,
+    "markdown_downloads_byte_identical": true,
+    "markdown_bytes": 24628,
+    "markdown_sha256": "0727a6b868d79bb00064e8fc26d87ffa4c87f1c4ade8c21d0e63fe55b99d4c88",
+    "report_and_history_zip_members_byte_identical": true,
+    "uncompressed_member_sha256": {
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903.md": "0727a6b868d79bb00064e8fc26d87ffa4c87f1c4ade8c21d0e63fe55b99d4c88",
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903_assets/paper_markdown_31c7a3faf601dcd2dd8d0bd3f64cf2bb64591bc0d5b843fa6d5531bff7409259.md": "31c7a3faf601dcd2dd8d0bd3f64cf2bb64591bc0d5b843fa6d5531bff7409259",
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903_assets/paper_markdown_8e4af610dae6bee4bbfe2fe961c359214fb19f4ff2306469b6682feb793452de.json": "8e4af610dae6bee4bbfe2fe961c359214fb19f4ff2306469b6682feb793452de",
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903_details.md": "c6e5f6898ef682c3e0b57e7de446cd96af4c4d015966475a04b4a5d7cf6e2569",
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903_execution.txt": "54a8e657fa59fcb9f15472074ffe589574ae5b3d64d63cba9b0bac99520c83ab",
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903.evidence.json": "69eca32dfa806fc76435d2bf9bcfaca373e358ee5d04c48b1b250ef73153c92a",
+      "AdaGCN_Adaboosting_Graph_Conv_20261204_191903.manifest.json": "497223dae3059553b478992368d2c76b63ff9b0f0997d29248cfde7bd9751054"
+    },
+    "exported_evidence_matches_saved_result": true
+  },
+  "archived_comparison_replay": {
+    "input": "Original immutable PDF, canonical packet, final recorded proposal, author sources and metrics.",
+    "model_calls": 0,
+    "training_runs": 0,
+    "status": "reference_only",
+    "column_evidence": {
+      "status": "verified",
+      "reason": "Complete same-page header and row identify one explicit value position",
+      "column_index": 0,
+      "column_labels": [
+        "Citeseer"
+      ],
+      "column_count": 4,
+      "orientation": "methods_in_rows",
+      "row_span": [
+        2806,
+        2862
+      ],
+      "header_span": [
+        2334,
+        2375
+      ],
+      "basis": [
+        "aligned_columns_in_frozen_pdf_layout"
+      ],
+      "cell_span": [
+        13,
+        23
+      ],
+      "cell_quote": "75.41±0.35",
+      "positioned_table": {
+        "labels": [
+          "Citeseer",
+          "Cora-ML",
+          "Pubmed",
+          "MS Academic"
+        ],
+        "layout_header": "Model               Citeseer      Cora-ML      Pubmed     MSAcademic",
+        "layout_row": "APPNP(ours)   75.41±0.35   84.28±0.28   79.41±0.34     92.98±0.07",
+        "verified_body_rows": 10,
+        "caption_quote": "Table 2: Average accuracy under 100 runs with uncertainties showing the 95 % confidence level\r\ncalculated by bootstrapping. OOM denotes “out of memory”. “(ours)” denotes the results based on\r\nour implementation, which are slight lower than numbers above from original literature (Klicpera\r\net al., 2018). P values of paired t test between APPNP (ours) and AdaGCN are provided in the last\r\nrow."
+      },
+      "value": 75.41,
+      "std": 0.35,
+      "page": 7,
+      "page_sha256": "bb1c0b94bd8393e462ff5b505e309c85a200eeb8176e3663fd80df19ab5f05dc",
+      "pdf_sha256": "810db9684e02fbf360e4ab7aad7ab307fb973c50d1e7ef9e14dc93c63e681c81"
+    },
+    "metric_evidence": {
+      "status": "verified",
+      "value": "accuracy",
+      "proposed_name": "accuracy",
+      "page": 7,
+      "quote": "Table 2: Average accuracy under 100 runs with uncertainties showing the 95 % confidence level\r\ncalculated by bootstrapping. OOM denotes “out of memory”. “(ours)” denotes the results based on\r\nour implementation, which are slight lower than numbers above from original literature (Klicpera\r\net al., 2018). P values of paired t test between APPNP (ours) and AdaGCN are provided in the last\r\nrow.",
+      "reason": "Explicit metric in the selected table context"
+    },
+    "unresolved_rows": [
+      {
+        "index": 1,
+        "actual_id": "train_1:stdout:1",
+        "error": "Every claim needs existing verified citation identifiers"
+      }
+    ],
+    "raw_report_rewritten": false
+  }
+}

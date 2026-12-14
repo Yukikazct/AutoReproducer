@@ -1,8 +1,4 @@
-"""A source-bound float reciprocal repair, enabled only after a real failure.
-
-The repository file stays unchanged. The retry compiles one recorded call as
-numpy.float_power instead of numpy.power; every other AST node stays original.
-"""
+"""Restore recorded NumPy operations after a source-bound author failure."""
 import ast
 import builtins
 import hashlib
@@ -66,6 +62,50 @@ def ragged_calls(tree, variable, alias):
             and type(node.keywords[0].value.value) is int and node.keywords[0].value.value == 0]
 
 
+def _scalar_column(statement, variable, alias, schema):
+    if (not isinstance(statement, ast.Assign) or len(statement.targets) != 1
+            or not isinstance(statement.targets[0], ast.Name) or not isinstance(statement.value, ast.Subscript)):
+        return None
+    subscript = statement.value
+    call, selector = subscript.value, subscript.slice
+    if (not isinstance(call, ast.Call) or call.keywords or len(call.args) != 1
+            or not isinstance(call.func, ast.Attribute) or call.func.attr != 'asarray'
+            or not isinstance(call.func.value, ast.Name) or call.func.value.id != alias
+            or not isinstance(call.args[0], ast.Name) or call.args[0].id != variable
+            or not isinstance(selector, ast.Tuple) or len(selector.elts) != 2):
+        return None
+    rows, index = selector.elts
+    columns = schema.get('columns')
+    if (not isinstance(rows, ast.Slice) or any((rows.lower, rows.upper, rows.step))
+            or not isinstance(index, ast.Constant) or type(index.value) is not int
+            or not isinstance(columns, list) or not 0 <= index.value < len(columns)
+            or columns[index.value] != {'kind': 'scalar'}):
+        return None
+    return subscript
+
+
+def _summary_columns(tree, reductions, variable, alias, schema):
+    """Only direct neighbors of an original module-scope reduction share its diagnosis."""
+    columns = []
+    for node in ast.walk(tree):
+        for _, suite in ast.iter_fields(node):
+            if not isinstance(suite, list):
+                continue
+            following_reduction = False
+            for stmt in suite:
+                column = _scalar_column(stmt, variable, alias, schema) if following_reduction else None
+                if column is not None:
+                    columns.append(column)
+                following_reduction = (isinstance(stmt, ast.Assign)
+                                       and any(n in reductions for n in ast.walk(stmt.value)))
+    return columns
+
+
+def _column_record(column, text):
+    return {'line': column.lineno, 'column': column.col_offset, 'scalar_index': column.slice.elts[1].value,
+            'original_expression': ast.get_source_segment(text, column)}
+
+
 def validate_ragged_repair(tree, repair, source_text):
     calls = ragged_calls(tree, repair.get('variable'), repair.get('numpy_alias'))
     actual = [{'line': node.lineno, 'column': node.col_offset, 'operation': node.func.attr,
@@ -74,6 +114,13 @@ def validate_ragged_repair(tree, repair, source_text):
         raise ValueError('Ragged compatibility does not match the original reductions')
     if any(isinstance(node, ast.Name) and node.id == RAGGED_HELPER for node in ast.walk(tree)):
         raise ValueError('Ragged compatibility helper conflicts with original code')
+    # Historical receipts authorized reductions only. A new receipt must also
+    # identify the complete original slice; never expand a previous repair.
+    if 'scalar_columns' in repair:
+        columns = _summary_columns(tree, calls, repair['variable'], repair['numpy_alias'], repair['schema'])
+        if not columns or [_column_record(c, source_text) for c in columns] != repair['scalar_columns']:
+            raise ValueError('Ragged scalar column differs from its original slice or observed schema')
+        calls.extend(column.value for column in columns)
     return calls
 
 
@@ -101,11 +148,16 @@ def diagnose_ragged_summary(exc, script, workspace, sources):
                     except (ValueError, TypeError, OverflowError):
                         return None
                     calls = ragged_calls(tree, node.args[0].id, node.func.value.id)
-                    return {'kind': RAGGED_KIND, 'path': relative, 'source_sha256': expected,
+                    source = script.read_text('utf-8')
+                    result = {'kind': RAGGED_KIND, 'path': relative, 'source_sha256': expected,
                         'variable': node.args[0].id, 'numpy_alias': node.func.value.id, 'schema': schema,
                         'calls': [{'line': call.lineno, 'column': call.col_offset, 'operation': call.func.attr,
-                                  'original_expression': ast.get_source_segment(script.read_text('utf-8'), call)} for call in calls],
+                                  'original_expression': ast.get_source_segment(source, call)} for call in calls],
                         'error': str(exc)}
+                    columns = _summary_columns(tree, calls, result['variable'], result['numpy_alias'], schema)
+                    if columns:
+                        result['scalar_columns'] = [_column_record(column, source) for column in columns]
+                    return result
         trace = trace.tb_next
     return None
 
@@ -117,6 +169,13 @@ def _legacy_ragged_array(values, encoded_schema):
     if result.shape != (len(values), len(values[0])):
         raise ValueError('Legacy object result table has an unexpected outer shape')
     return result
+
+
+def apply_ragged_repair(tree, repair, source_text):
+    for call in validate_ragged_repair(tree, repair, source_text):
+        original = call.args[0]
+        call.args[0] = ast.copy_location(ast.Call(func=ast.Name(id=RAGGED_HELPER, ctx=ast.Load()),
+            args=[original, ast.Constant(value=json.dumps(repair['schema'], sort_keys=True))], keywords=[]), original)
 
 
 def diagnose_numpy_alias_error(exc, script, workspace, sources):
@@ -242,10 +301,7 @@ def run_entrypoint(script, repairs, workspace, sources, path_repairs=()):
         if (repair.get('source_sha256') != sources.get(relative)
                 or hashlib.sha256(script.read_bytes()).hexdigest() != repair['source_sha256']):
             raise ValueError('Ragged compatibility does not match the pinned entrypoint')
-        for call in validate_ragged_repair(tree, repair, script.read_text('utf-8')):
-            original = call.args[0]
-            call.args[0] = ast.copy_location(ast.Call(func=ast.Name(id=RAGGED_HELPER, ctx=ast.Load()),
-                args=[original, ast.Constant(value=json.dumps(repair['schema'], sort_keys=True))], keywords=[]), original)
+        apply_ragged_repair(tree, repair, script.read_text('utf-8'))
     ast.fix_missing_locations(tree)
     # Preserve normal main-module identity for author classes and imports.
     main = types.ModuleType('__main__')

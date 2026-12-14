@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-04",
+  "issue": 78,
+  "entry": "DiscoveredRepositoryReproduction.run, original PDF, offline pinned author cache, mode=assess; automatic source planning without an LLM or browser",
+  "paper": "Large-Scale Spectral Graph Neural Networks via Laplacian Sparsification: Technical Report",
+  "experiment": "GPR-LS / Cora",
+  "pdf_sha256": "9e91e7f7792e9cde29cd47c9ae7e42d4a97b25cf13e0d59d3f6fffe0b15d885e",
+  "repository": {
+    "url": "https://github.com/Reynard1ng/SGNN-LS-release",
+    "revision": "b5213c21117444d36bf600b0e6d5ddca9dc52126"
+  },
+  "argv": [
+    "python",
+    "training.py",
+    "--dataset",
+    "Cora",
+    "--net",
+    "LSGPR",
+    "--device",
+    "0",
+    "--lr",
+    "0.05",
+    "--prop_lr",
+    "0.05",
+    "--weight_decay",
+    "0.0005",
+    "--prop_wd",
+    "0.0005",
+    "--dropout",
+    "0.8",
+    "--alpha",
+    "0.9",
+    "--hidden",
+    "64",
+    "--K",
+    "10",
+    "--ec",
+    "3"
+  ],
+  "cwd": ".",
+  "previous": {
+    "run": "repository_82efba04c80b491a83e905614575275f",
+    "resource_assessment_sha256": "26417b318c5f5e7794e244138a4804bd636796e86957d6ced06e7372545fc401",
+    "repetitions": {
+      "value": 5,
+      "source": {
+        "kind": "declared_default",
+        "path": "training.py",
+        "line": 163,
+        "sha256": "59a023194e3f107cb01c80ede4445954ec2c208d50706650f55623057eeda288"
+      }
+    }
+  },
+  "service_replay": {
+    "run": "repository_0b6e037be6694abbafb1e7ea6289dbfb",
+    "state": "COMPLETED",
+    "execution_occurred": false,
+    "data_prepared": false,
+    "llm_calls": 0,
+    "resource_assessment_sha256": "a9a59644ac0b2e4bfa0675e0d0b0f6b7229849758fe0535aa26f2f11097e25a5",
+    "report_sha256": "8e7038daf184083bec6f3d889dac7fe20fcfeaf4a9cd53441bde103b5303b894",
+    "argv_and_cwd_matched": true,
+    "repeat_count": 10,
+    "assignment": "args.runs = saver['train_mask'].shape[1]",
+    "entrypoint_sha256": "59a023194e3f107cb01c80ede4445954ec2c208d50706650f55623057eeda288",
+    "tensor": {
+      "path": "data_saved/Cora.pt",
+      "sha256": "fbc4707e8e7e4e39809dbf77ddc07515ab437095ac1d85b675f365bbca691f5f",
+      "bytes": 251615,
+      "tensor_key": "train_mask",
+      "shape": [
+        2708,
+        10
+      ],
+      "axis": 1,
+      "loop": "range(args.runs)"
+    },
+    "report_contains_bound": true
+  }
+}

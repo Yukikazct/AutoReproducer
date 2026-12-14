@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-12",
+  "paper_id": "igb",
+  "source": "real_browser_pdf_upload",
+  "browser_trial": 2,
+  "unused_candidate_at_submission": false,
+  "acceptance_passed": false,
+  "product_commit": "49f18be1d2c24282302168474dcc614b3302c784",
+  "product_sha256": "35e3065de25db2f12bc24ec620f85be42f8b4aea035230eb77fc70b7da2eec0a",
+  "registry_sha256": "d27e56280f157bbdf99180dc66f7eb41ea28d628c4dd4d44ce0abf7f6cf9bff7",
+  "frozen_product_files_rechecked_after_run": 236,
+  "session_id": "20261212_211634",
+  "submitted_at_utc": "2026-12-12T13:16:18.954478+00:00",
+  "pdf_sha256": "ea21b97aa8703008859ea4079491d0b26adf12add6df035ebfba2305b1de9870",
+  "author_repository": {
+    "url": "https://github.com/THUDM/IGB",
+    "revision": "0731be2b8f72f02205fb884a83c27c6be88aea54"
+  },
+  "experiment_request": {
+    "method": "GCN + ValidUtil",
+    "dataset": "Cora",
+    "table": "2"
+  },
+  "source_repair": false,
+  "state": "COMPLETED",
+  "accepted_protocol": {
+    "attempt": 3,
+    "page": 3,
+    "reference_accuracy_percent": 85.8,
+    "runs": 10,
+    "protocol_sha256": "7e1cd63a2b33e25c8993e338f33b4b5802585f83edd9a1e6bd9c79802cca959a"
+  },
+  "strict_outcome": {
+    "requested": true,
+    "status": "unavailable",
+    "terminal_browser_outcome": "strict_unavailable",
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "failure_kind": "invalid_evidence",
+    "reason": "The strict plan rejected the author loader declaration. It required an original path, function and supporting citations.",
+    "independent_model_reloads": 0,
+    "independent_test_predictions": 0
+  },
+  "author_execution": {
+    "validation": "author_code_completed",
+    "device": "cuda",
+    "dependency_added": "scipy==1.14.1",
+    "original_command_rerun": true,
+    "exit_code": 0,
+    "natural_return": true,
+    "optimizer_steps": 2000,
+    "elapsed_seconds": 180.875,
+    "reported_accuracy_fraction": 0.859,
+    "reported_std_fraction": 0.003
+  },
+  "automatic_comparison": {
+    "status": "unavailable",
+    "passed": false,
+    "reason": "The protocol identified the target, but the comparison could not verify the original Table 2 cell on the requested PDF page.",
+    "matched_cells": 0
+  },
+  "browser_history_exports": {
+    "history_reconnect": true,
+    "new_tasks": 0,
+    "downloaded_evidence_validated": true,
+    "markdown_sha256": "5b4ad82444186d8ce442d8c9b2d563719aef68fb462ce5c6c0cb9c85cb2d5280",
+    "zip_sha256": "dbeac2da16bf4cb3b93596dbb34f2dc9823c3d7cfd9480519b3c015b52be0761",
+    "markdown_in_zip_matches_download": true,
+    "zip_members": 7,
+    "zip_manifest_members_verified": 6
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released",
+    "freed_bytes": 4848989205
+  },
+  "evidence_sha256": {
+    "source_freeze": "1d03b227152430b8177e5b9607994a776d9ef1eab9ddaaf993f20f19b5318aee",
+    "progress": "501066419f00ac462a6e957e425bda99dde66526e3f4eb569471538d06ad8dce",
+    "result": "77c0e427abc512fa65808495194e2b1f6bd53c472d273eb38b0d4575ba7ee03e",
+    "experiment_spec": "137ce5548224ac2264c006db0a7dc9b0dd8dc2c9419863631d2c3279c901ac5d",
+    "execution": "f8f0b4df0a20e8238998a53e324d7ae7977131a1de3252680a8bffec1d7daae6",
+    "cleanup": "89cb88d4ffe5b5b7d9cd33629a9824700ca6c0c162e341761a3a3d6d7891714b",
+    "strict_validation": "1407aa240119a7ee4b240d80574fbb175270b229716ee0c7b9f11ace44c5921a",
+    "author_claim_comparison": "a2345125856a4c2444f16ce55fc701d45d552d2d8f789eeb17c2baafbbf60dbf",
+    "native_stdout": "ebaa18cecf73db765f744855053b3c4aa0659e4589eda1fb2b15a76499adc660"
+  }
+}

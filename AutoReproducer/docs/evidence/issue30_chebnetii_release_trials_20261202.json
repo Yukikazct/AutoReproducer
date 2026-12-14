@@ -1,0 +1,244 @@
+{
+  "issue": 30,
+  "scope": "ChebNetII / Cora, real Edge browser and official DeepSeek release regressions",
+  "pdf_sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+  "source": {
+    "url": "https://github.com/ivam-he/ChebNetII",
+    "commit": "ded6c18cbe9673234071031767d17826ad632aca",
+    "all_122_original_files_match_snapshot": true
+  },
+  "provider": "deepseek-flash at api.deepseek.com",
+  "cpu_threads": 1,
+  "trials": [
+    {
+      "freeze": {
+        "commit": "b650ba9b0a48ba28fd49497169285ba9cc9f28af",
+        "product_sha256": "50d0a8e7fa730c5df11634f6e0e358f98846f985591f60329c10ae1d56b750cb",
+        "product_files": 219
+      },
+      "strict_outcome": "unavailable before execution",
+      "stage": "deterministic_validation",
+      "model_responses": [
+        "first was invalid JSON, original text unavailable",
+        "last parsed candidate offered epoch_offset as the string 0"
+      ],
+      "validation": "Original candidate rejected on frozen code. With the fix it validated unchanged, and the original zero-based range compiled to integer 1.",
+      "offline_plan_sha256": "0e7d20b74a00f950450fac1b398c951bace4ebdefabe1f86c498a63de51507f3",
+      "cleanup": "released",
+      "report_delivery_verified": false,
+      "raw_sha256": {
+        "strict_validation.json": "eb95ab73a3527571d43d65646602b19b1775cba326a7124d5ef1cfa2408fce67",
+        "strict_rejection_packet.json": "2faa37fff25cd0403b0ba1d3bbcac1aff2117a1c35dfde9624aebfd08969565e",
+        "environment_cleanup.json": "2f5ba768afb83365db38de50d23744c2c944a42f130741ae763749aa3a3584f8"
+      }
+    },
+    {
+      "freeze": {
+        "commit": "f6f7d0b29424647c59de7336c11a33b7b375e8f9",
+        "product_sha256": "27f6fe4510fa14900182f4bce3bcadd333799429734e9746798ca8e120665e37",
+        "product_files": 219
+      },
+      "strict_outcome": "deterministically valid plan, no visible semantic-review response",
+      "stage": "semantic_review",
+      "finish_reason_in_browser_record": null,
+      "separate_frozen_review_transport_probe": {
+        "plan_sha256": "9a099891786188ade76fa2348b2bc4f58904096eae4ce849bd6c3a5533fda8f3",
+        "evidence_sha256": "a7f5cd277f555f9f5b21ddc4a07619d9545fabb589a28b4f14265e99a9498529",
+        "prompt_sha256": "2a6fb94dd8119a321f02c5fafe81c3470b5dd992362aa2f6ade78f163d058f4b",
+        "max_tokens": 8192,
+        "transport_attempts": [
+          {
+            "number": 1,
+            "finish_reason": "length",
+            "visible_chars": 0,
+            "confirmed_reasoning_only_cutoff": true,
+            "usage": {
+              "prompt_tokens": 157366,
+              "completion_tokens": 8192,
+              "total_tokens": 165558
+            }
+          },
+          {
+            "number": 2,
+            "finish_reason": "stop",
+            "visible_chars": 4929,
+            "confirmed_reasoning_only_cutoff": false,
+            "usage": {
+              "prompt_tokens": 157341,
+              "completion_tokens": 1471,
+              "total_tokens": 158812
+            }
+          }
+        ],
+        "review_outcome": "accepted"
+      },
+      "cleanup": "released",
+      "report_delivery_verified": false,
+      "raw_sha256": {
+        "strict_validation.json": "58bb62ad69b08ff658bdc9cf631e683583b282d556ee7911a3e07b0c30642d53",
+        "environment_cleanup.json": "7adde2901a3aa4aab8fcade0617d4a1ad90aa78996d6ec435988c1082cf2a990"
+      }
+    },
+    {
+      "freeze": {
+        "commit": "4c800cec562ff42dd9e245bcd450e1d5d687499e",
+        "product_sha256": "fa799c82927b7ae8bdd1b96997116ca423950e40265768d90201d8b3649a2324",
+        "product_files": 219
+      },
+      "outcome": "45-second wait for the connection-test success UI timed out before PDF submission",
+      "pipeline_started": false,
+      "subsequent_connection_only_check": {
+        "ok": true,
+        "scope": "offline same application connectivity check, no paper processing",
+        "response": [
+          {
+            "finish_reason": "stop",
+            "has_reasoning_content": true,
+            "visible_chars": 2,
+            "usage": {
+              "prompt_tokens": 37,
+              "completion_tokens": 29,
+              "total_tokens": 66
+            },
+            "elapsed": 0.94,
+            "configured_max_tokens": 64
+          }
+        ],
+        "response_category": "success"
+      },
+      "raw_sha256": {
+        "cheb_release_4c800ce_failure.json": "692e622d4b84b78529633a4ead806d1e96d8e7e777c48c42fd4d9b10f3dc2445"
+      }
+    },
+    {
+      "freeze": {
+        "commit": "9c6594ad23ef468ab22ac949908b90cef7c8cf62",
+        "product_sha256": "2d1aabccb0adefc50a6700f592235adc47abae99cd2babad38abae52e7364c35",
+        "product_files": 219
+      },
+      "browser_pdf_submission_confirmed": true,
+      "strict_outcome": "unavailable",
+      "stage": "deterministic_validation",
+      "validation_failures": [
+        "PlanEvidenceError: Planner response is not valid JSON",
+        "PlanEvidenceError: Planner response is not valid JSON"
+      ],
+      "last_parsed_candidate_available": false,
+      "provider_finish_reasons_for_these_two_calls": null,
+      "diagnosis": "Persisted errors establish two JSON parse failures. The response bodies, per-call finish reasons and token counts were not retained; their causes are undetermined.",
+      "fallback_scope": "author_code_execution",
+      "native_train": {
+        "argv": [
+          "python",
+          "training.py",
+          "--net",
+          "ChebNetII",
+          "--dataset",
+          "Cora",
+          "--K",
+          "10",
+          "--prop_lr",
+          "0.001",
+          "--prop_wd",
+          "0.05",
+          "--dprate",
+          "0.8",
+          "--semi_rnd",
+          "True"
+        ],
+        "cwd": "main"
+      },
+      "author_execution_attempts": [
+        {
+          "stdout_sha256": "6172d7f8cb5c7fa8695675db2c2dee513fccba593807c1a1b9d803fab37d56a4",
+          "stderr_sha256": "649d3546dc6f28d1d654ed2187b1946693ddd9e574251d2d9c04a246aee3b7be",
+          "observed_author_run_numbers": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "returncode": 1,
+          "error": "NumPy rejected the nonuniform 10x3 result array during the original summary"
+        },
+        {
+          "stdout_sha256": "e50e545e4639ae34b024295c1223f79bd4820f1313410008bc0b602854fec156",
+          "stderr_sha256": "629b4dc57bc3771c7190575cd8827ca12608197406c14dd6943603c93fa335af",
+          "observed_author_run_numbers": [
+            1
+          ],
+          "returncode": null,
+          "error": null
+        }
+      ],
+      "bounded_repair_kind": "numpy_ragged_summary",
+      "terminal_run_status": "interrupted",
+      "recovered_after_owner_exit": true,
+      "environment_cleanup": "unconfirmed",
+      "product_orphan_release_returned": false,
+      "root_retained": true,
+      "dedicated_listener_after_owner_exit": 0,
+      "final_result_present": false,
+      "independent_metrics_present": false,
+      "final_markdown_present": false,
+      "downloaded_zip_present": false,
+      "history_reconnect_verified": false,
+      "raw_sha256": {
+        "strict_validation.json": "d833062cbc2a6c0351461c704b523ee785620f5df74d9b3ea626a156adf5586b",
+        "experiment_spec.json": "4b1c5a41c1a3c9fa2ba8127bcfa5110e162def08d0fffb26edc5d633a1172e3d",
+        "repository.json": "66c4e861a836599b07f9626844b262fe2365e6afe037d741be1c8ae7c91ce51f",
+        "numeric_repairs.json": "009f49bd461d98953bfa9e7e2ea6ff8206d92b4df45128d61581d3ff16001ceb",
+        "recovery.json": "5d791b1764cee3d713138e1733749af81d02c228ae85281da0539242ae0bfe34",
+        "cheb_release_9c6594a_request.json": "2943cc1162685e3f0f0d4ce19f31f7761536d19e50230801825a6ae1aa9d74d4"
+      }
+    }
+  ],
+  "historical_verified_regression": {
+    "reference": "issue30_browser_regression_20261202.json",
+    "tracked_receipt_sha256": "5e367c397f4c9801bd11d0cc1ab1cc684c472fc1bf7df12a68f900f8a2b10564",
+    "browser_source": {
+      "base": "779728501602dba9a01ece6c23ce0512e18c721a",
+      "product_files": 218,
+      "sha256": "4362c4686c4926b9656193e1c03e4e77bf9bfb533d4e5147cc17911d308acdf6",
+      "client_sha256": "c42ff186c179d966fc2c129de2df55aeb7b3cfd709c11224693502ee8ca7a6d6",
+      "scope": "The frozen browser source could issue the retry inside a client call. The shipped version uses the next caller-budgeted request. Its protocol planner passed a separate live replay."
+    },
+    "paper_accuracy_percent": 82.42,
+    "observed_accuracy_percent": 82.44,
+    "runs": 10,
+    "optimizer_updates": 5316,
+    "samples_per_run": [
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000
+    ],
+    "strict_status": "verified",
+    "all_six_recorded_acceptance_hashes_rechecked": true,
+    "downloaded_zip_crc_checked": true,
+    "downloaded_markdown_matches_zip_member": true,
+    "strict_independent_predictions_match": true,
+    "history_reconnect_verified": true,
+    "cleanup": {
+      "state": "COMPLETED",
+      "active_workers": 0,
+      "active_runs": 0,
+      "active_executions": 0,
+      "checks_passed": true,
+      "num_checks": 18,
+      "receipt": "released"
+    }
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "issue": 30,
+  "paper": "ChebNetII / Cora; Table 6",
+  "mode": "Explicit execution of a previously accepted strict plan in a new isolated workspace. No browser or model planning calls in this replay.",
+  "product": {
+    "commit": "7ee9b37c00b5ddd093c2d27ff09956ca34c871a1",
+    "tracked_product_source_sha256": "04edbbd30da4e60f1c62e3704eb2695ee4578e776f3f46ed12cdcf314660176f",
+    "tracked_product_files": 219,
+    "clean_checkout_before_and_after": true
+  },
+  "full_historical_browser_receipt": "issue30_browser_regression_20261202.json",
+  "archived_source_and_execution_checked_by_current_product": {
+    "frozen_plan": {
+      "passed": true,
+      "result_type": "dict",
+      "status": "verified"
+    },
+    "historical_artifacts": {
+      "passed": true,
+      "result_type": "dict",
+      "status": "reproduced"
+    },
+    "browser_record_including_artifacts": {
+      "passed": true,
+      "result_type": "dict",
+      "status": "reproduced"
+    }
+  },
+  "frozen_inputs": {
+    "pdf_sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+    "experiment_spec_sha256": "dbedbf8ad965119663c0ed7749cbd6016b11e25e8fda646508026d1d407699fe",
+    "reviewed_plan_sha256": "fe422dd0da6b8644129c8ce40718808fd9e21790fa61d274222d7342b1d3e190",
+    "source_packet_sha256": "8d86a76a549ce0bc2d04ad5993d73d7b2317ca14f55977090120cfa939893c9b",
+    "protocol_sha256": "0d7c6feb9d146964db4e9c00ff5fdc8d96ae6033a40c72f781bffddad51e4683",
+    "spec_protocol_and_packet_bytes_equal_to_archive": true,
+    "author_repository": {
+      "url": "https://github.com/ivam-he/ChebNetII",
+      "revision": "ded6c18cbe9673234071031767d17826ad632aca"
+    },
+    "author_archive_sha256": "d080eb4e4e97e0abbccc1d8854ce1147019c92feaea0b10ac1637c797caa3b2c",
+    "original_files_reverified": 122,
+    "argv": [
+      "python",
+      "training.py",
+      "--net",
+      "ChebNetII",
+      "--dataset",
+      "Cora",
+      "--K",
+      "10",
+      "--prop_lr",
+      "0.001",
+      "--prop_wd",
+      "0.05",
+      "--dprate",
+      "0.8",
+      "--semi_rnd",
+      "True"
+    ],
+    "cwd": "main",
+    "cpu_thread_limit": 1
+  },
+  "new_execution": {
+    "product_entrypoint": "DiscoveredRepositoryReproduction._execute_frozen",
+    "model_client": null,
+    "execution_llm_calls": 0,
+    "capture_scope": {
+      "path": "main/training.py",
+      "function": "RunExp",
+      "selection": {
+        "validation_metric": "val_loss",
+        "comparison": "lt",
+        "best_metric": "best_val_loss",
+        "result": "test_acc",
+        "result_unit": "fraction"
+      }
+    },
+    "training_device": "cpu",
+    "torch_version": "2.5.1+cpu",
+    "native_preflight_passed": true,
+    "attempts": [
+      {
+        "stdout_sha256": "63dc48ca08ddb2de13ba8ce6d85da961c538926ceac375be32e8e342278a64f9",
+        "stderr_sha256": "f8b16adc19f1e774e35c93bf0e6a7b4914bdd328ce0050494959ac703f41abf8",
+        "observed_run_numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "original_ragged_array_summary_failure": true
+      },
+      {
+        "stdout_sha256": "a91cefd86d4c0857193e1fc37cdb0808186e9bf95deea18cb4d76a0ee5fa692c",
+        "stderr_sha256": "d1b7db6141b267e9c70e47f11c9d79d20e73bc872ee5e1a1bcba4378e217fefb",
+        "observed_run_numbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "original_ragged_array_summary_failure": false
+      }
+    ],
+    "bounded_source_checked_repair": [
+      {
+        "kind": "numpy_ragged_summary",
+        "path": "main/training.py",
+        "source_sha256": "5b5a3a9785922429526586bc2c33b8bd3235b81a2ff4f94d319c9c710d70118b"
+      }
+    ],
+    "new_run_count": 10,
+    "optimizer_updates": 5316,
+    "per_run_updates": [
+      536,
+      584,
+      497,
+      596,
+      449,
+      561,
+      509,
+      484,
+      528,
+      572
+    ],
+    "all_repetition_models_and_tensors_rehashed": 20,
+    "training_pid": 23364,
+    "independent_evaluator_pid": 46088,
+    "all_reloaded_predictions_match": true,
+    "numpy_torch_crosscheck": true,
+    "test_samples_per_run": [
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000,
+      1000
+    ],
+    "per_run_accuracy": [
+      0.824,
+      0.825,
+      0.843,
+      0.804,
+      0.795,
+      0.809,
+      0.857,
+      0.816,
+      0.841,
+      0.83
+    ],
+    "steps": [
+      {
+        "id": "train",
+        "exit_code": 0,
+        "executed": true,
+        "success": true,
+        "elapsed_seconds": 574.781
+      },
+      {
+        "id": "independent_evaluation",
+        "exit_code": 0,
+        "executed": true,
+        "success": true,
+        "elapsed_seconds": 4.516
+      }
+    ]
+  },
+  "strict_result": {
+    "strict_status": "verified",
+    "status": "reproduced",
+    "comparisons": [
+      {
+        "name": "accuracy",
+        "unit": "percent",
+        "reference": 82.42,
+        "actual": 82.44,
+        "direction": "maximize",
+        "tolerance_relative": 0.05,
+        "absolute_tolerance": 4.121,
+        "pass": true
+      }
+    ],
+    "is_reproduced": true,
+    "source_protocol_verified": true,
+    "paper_metrics_verified": true,
+    "independent_metrics_pass": true
+  },
+  "cleanup": {
+    "status": "released",
+    "errors": [],
+    "remaining": [],
+    "training_python": "released",
+    "freed_bytes": 1567696567
+  },
+  "raw_artifact_sha256": {
+    "experiment_spec.json": "9f93824f2b0c2b1c7e7981ffe83956864dce046b40f2a3fd55e8783d33c85e9f",
+    "experiment_protocol.json": "eebb45938eb3d6b46b8b2957483a035c6b74fd852299e8722b4c5108ae21b4c4",
+    "source_packet.json": "d99bb47122603721398b5bbd9a46edd4445a9cb51c38536e6f0cd5d38847c055",
+    "repository.json": "143e5e3a0aecbc6aca075a3e898f26b79b78b3baef245d6375d2cd963f37d0d9",
+    "dataset.json": "d23ccd8e79424173dd1aff2b53733b52810fffd14365cf803cf82de4c2563ea5",
+    "environment_preparation.json": "bcbb67f48947dd7a51676a50e575024a842aae6d268b51d26fd46accb7527da1",
+    "plan_consistency.json": "aaaacdd2c224d8865d1b0a6da9e3d53e03a6d36045c904474e37800fb08b5c2f",
+    "runtime_manifest.json": "fa4428cc98e9e7d94330ca5c1360877c84599df8df031b02daacbe9b73c6d90d",
+    "execution.json": "dfa8d1f938e1a4f2e94baa7aa33c6b00043383f36a2c20298fb10d33a576c67a",
+    "adapter_manifest.json": "734910d0e5b908a583ceecc0c8fae870b4fc07aec131eeb077362613ee0b5e38",
+    "numeric_repairs.json": "7922f8df4477b725090b2a7f9625d33e1c8ab2a6f0455a5e76db33af6b28e617",
+    "strict_execution_verification.json": "c65fad6fc342f28d9d3b9ad764c82c8af56b0e37dd055419e14041d909ceedf2",
+    "environment_cleanup.json": "e3e2b8d92d0d59192aad3989223af88d85366d8048a9b997d0eb3c8d63090254",
+    "repo/_autorepro_capture/preflight.json": "01104d85c7022c17e3174e37fa2c812d46a886ca16dc8d305d6c0fd2465d1cde",
+    "repo/_autorepro_capture/capture.json": "cb75329d450b4f23800bdfd7966f5825c0b3ba4160000dc2bf473ea9fd86108b",
+    "repo/_autorepro_capture/independent_metrics.json": "5609074f6668e75f9f184a525b82892baa1070992a17710823f24190f96b9ca3"
+  },
+  "read_only_recheck_at_later_integration": {
+    "commit": "cc6a1a49d34919d1d83d565064adf44c087ffbf0",
+    "product_source_sha256": "ec1559aa652d75e53b64cb1d5d419ba4fd29147d50502ccfe13439673a5f4961",
+    "clean_checkout": true,
+    "assert_strict_plan": "verified",
+    "verify_strict_execution": "reproduced",
+    "same_frozen_plan_and_new_execution_evidence": true,
+    "new_training_in_this_recheck": false
+  },
+  "external_driver_summary": {
+    "stage": "after product execution, independent validation and environment release",
+    "error": "Postprocessing read an unset optional lease attribute.",
+    "resolution": "Separate verification re-read the saved environment_cleanup.json and verified every strict execution result and new artifact digest."
+  }
+}

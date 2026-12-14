@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "pc-conv",
+  "status": "ERROR",
+  "product_commit": "b3b299c1d78f30d52b3f7e5d9a9f7d7ed618e142",
+  "product_sha256": "4ccc7e95095515d63c70c3d33fa0244734c5736765db444ed68a387aa8148f7d",
+  "pdf_sha256": "2dce938fcb06487015c61670a4e16b7f4bcda8c997034eb553198d4e60bc128d",
+  "source": "real browser PDF upload",
+  "progress_file": "progress_1796369465991.jsonl",
+  "independent_candidate_at_submission": true,
+  "experiment_request": {
+    "method": "PCNet",
+    "dataset": "Cora"
+  },
+  "target": "PDF Table 2, semi-supervised PCNet on Cora (82.81% with 95% CI half-width 0.50 pp).",
+  "repository": {
+    "selected_from": "PDF author code statement",
+    "url": "https://github.com/uestclbh/PC-Conv",
+    "revision": "3307b4fcd54f3f6cac5c6cd22b7f2087deefb323",
+    "pinned_author_files_matched_in_runtime": 7
+  },
+  "strict_validation": {
+    "requested": true,
+    "status": "unavailable",
+    "failures": [
+      "Planner response is not valid JSON",
+      "Author argv token has no source quote: training.py",
+      "Planner response is not valid JSON"
+    ],
+    "accepted_protocol": false
+  },
+  "fallback": {
+    "step": "pcnet_cora_table2",
+    "argv": [
+      "python",
+      "training.py",
+      "--dataset",
+      "Cora",
+      "--gnn_type",
+      "0",
+      "--split",
+      "0",
+      "--net",
+      "PCNet",
+      "--test",
+      "--reproduce",
+      "2"
+    ],
+    "cwd": ".",
+    "exit_code": 1,
+    "protocol_evidence": "The method and dataset fields alone also describe a full-supervised Cora experiment. The fallback cited the semi-supervised PDF Table 2, but its split 0 and preset 2 select the full-supervised regime. No accepted strict protocol or numerical comparison was produced.",
+    "dataset_failure": "dataset_loader.py:144 called the original PyG Planetoid constructor. Its fsspec/aiohttp HTTP operation raised ClientOSError [WinError 10054] before training began.",
+    "stderr_sha256": "28af971321457db799873d654e26f8ccb0477fcbaff202278df933f37310ed22",
+    "optimizer_update_observed": false
+  },
+  "validation": {
+    "status": "execution_failed",
+    "is_reproduced": null,
+    "comparison": "unavailable",
+    "independent": "unavailable"
+  },
+  "report": {
+    "fresh_browser_history_reconnect": true,
+    "new_tasks_on_reconnect": 0,
+    "markdown_matches_saved_report_text": true,
+    "markdown_and_zip_report_bytes_identical": true,
+    "zip_evidence_matches_saved_status_and_validation": true,
+    "zip_manifest_members_verified": 6,
+    "downloaded_markdown_sha256": "f1ff2aa23f43ce73bc2e42fdd692725fcec0ff239318eb874f997534a33fc80f",
+    "downloaded_zip_sha256": "d7657cf51a1cf6f95f65442990405e7676029f1f5d27c4f5122231653a0714ee"
+  },
+  "cleanup": {
+    "checks_passed": true,
+    "active_runs": 0,
+    "active_workers": 0,
+    "active_executions": 0,
+    "remaining_dependencies": [],
+    "remaining_training_roots": []
+  }
+}

@@ -1,0 +1,404 @@
+{
+  "date": "2026-12-04",
+  "issue": 78,
+  "akgnn": {
+    "original_browser_run": "repository_fdad23123d944552b100ba2c150b2353",
+    "original_product": "465bbf65599eecdf3a0b4c434b6445420f2f1e88",
+    "mode": "offline eligibility replay of the frozen ordinary browser run with a 15 second budget",
+    "artifacts_sha256": {
+      "experiment_spec.json": "fd447282702f713a68ee9ede66fe1b18a30678351bb71a5a24d181dc85ee3742",
+      "source_packet.json": "ccfb69d2a4a723d87e2f25b6f8157d0facf46ba63fd7cb33561db76e935590b7",
+      "execution.json": "4d176bf9a8126b1e778a9ecdbeef350abde54ec61dec3fe05bceb5288185e4b3",
+      "resource_assessment.json": "1d9b9d8104151c3d4506cb3f11e257dc349b97aa1dcbcf3aaab18cad7951c47d",
+      "dataset.json": "d110575a2a67f8588a08b1d39a8370ed0676c1748db66a6c719a150687c2966a",
+      "repository.json": "78829cbb3871f599785684907d2193921b7fe3d5bcdb74525a85703748c5a54f"
+    },
+    "fixed_source_sha256": {
+      "layers_custom.py": "8732233e827364e4737fdce34a5fb97ff94893cb0e15121bf6998646601aec36",
+      "models.py": "8d9781f00b87d7184bb5d24379733a9171a9fb219156d81c8117312479d1e0b3",
+      "train_cora.py": "d720e5c379c7da3436cf31060b114e8cada7eed111d820a5085242c1b1601fdf",
+      "utils.py": "6898ed4ce8e63502ea8c72726332b3e1b4dbb6814de50fc061129ffe190ea381",
+      "utils_pygcn.py": "4ae63f81e3c37537920054c2629bdc5408016a4cd6a848326b5d8fdbf5f7dd1e"
+    },
+    "entry": "python train_cora.py",
+    "source_lines": {
+      "lr": 30,
+      "seed": 27,
+      "torch_seed": [
+        50,
+        51
+      ],
+      "training_loss": 82,
+      "validation_loss": 93,
+      "validation_selection": 125,
+      "heldout_loss": 106,
+      "in_training_test_call": 129
+    },
+    "original_seed": 28,
+    "original_lr": 0.05,
+    "measured_original_full_process_seconds": 13.156,
+    "budget_seconds": 15,
+    "candidate_count": 0,
+    "status": "unsupported",
+    "optimized": false,
+    "additional_author_runs": 0,
+    "additional_model_requests": 0,
+    "reason": "train_cora.py:129 calls test() inside the training loop when validation improves; subsequent epochs can observe its side effects."
+  },
+  "pygcn": {
+    "scope": "Public PyGCN proof-of-concept training script and bundled Cora data. Executed the frozen README command through the real author command materializer, repository runner, verifier and ordinary-author exploration service. PDF discovery, browser interaction and paper table reproduction were outside this run.",
+    "repository": "https://github.com/tkipf/pygcn",
+    "revision": "1600b5b748b3976413d1e307540ccc62605b4d6d",
+    "git_archive_sha256": "8018fcc17412e03e75e4297ff1f10974814d934b70999813d92f774c33e1c448",
+    "input_sha256": {
+      "README.md": "5d16bacb5a9543971fd17c15f9512e00607be532ab0cf570ae9585c00e103251",
+      "data/cora/cora.cites": "316d45e0e48387392c70cc3e3915e43f6f5c147ea45c973971e2c9140aaadacf",
+      "data/cora/cora.content": "0955f03baddbea9911f53814d7781129b71b066e5b442d0a5bd51f439c442082",
+      "pygcn/__init__.py": "a2ed05f936229238c203d99564757a33b7a3d5b07aee54d971938f0e7677a851",
+      "pygcn/layers.py": "280545e3da99b45d5f1304ae879bb1bafc16162ee75f681e88b258bb5ae1ec94",
+      "pygcn/models.py": "94156dde0809aa2aa647247be9574364c5a86d12d90c5f43f3d4c162c7b7cdf1",
+      "pygcn/train.py": "9ae73db2f653e9942b850a5741df1e7b3eb13115ef4c2e3392350196aebda6ad",
+      "pygcn/utils.py": "9a167db2977016dac6b65d34be7b0881442e648267f52af8957e91654c9cf17d",
+      "setup.py": "747704975e140c8ceea90e1cb85e706cd63b63923c8e8997caf62258b30873fa"
+    },
+    "source_unchanged_in_all_six_runs": true,
+    "runtime": {
+      "device": "cpu",
+      "python": "3.12",
+      "torch": "2.5.1+cpu",
+      "numpy": "1.26.4",
+      "scipy": "1.14.1",
+      "model_requests": 0
+    },
+    "original_author_baseline": {
+      "argv": [
+        "python",
+        "train.py"
+      ],
+      "cwd": "pygcn",
+      "learning_rate": 0.01,
+      "seed": 42,
+      "epochs": 200,
+      "optimizer_steps": 200,
+      "natural_return": true,
+      "training_process_s": 14.688,
+      "exit_code": 0,
+      "timed_out": false,
+      "cleanup_confirmed": true,
+      "stdout_final_metric": "Test set results: loss= 0.7704 accuracy= 0.8060",
+      "author_evidence_sha256": "d391fd108da5ef4b26e5a66034c3d331cea0f816b44d89d938a7f9cb15a74080"
+    },
+    "epoch_selection": "last",
+    "source_lines": {
+      "function_line": 62,
+      "train_loss_line": 67,
+      "validation_loss_line": 78,
+      "test_function_line": 88,
+      "terminal_test_line": 106,
+      "lr_line": 24,
+      "seed_line": 21,
+      "torch_seed_lines": [
+        37,
+        39
+      ]
+    },
+    "study_budget_s": 360,
+    "study_elapsed_s": 247.687,
+    "confirmation_reserve_s": 69,
+    "search_space": {
+      "lr": [
+        0.005,
+        0.02
+      ]
+    },
+    "candidate_limit": 2,
+    "planned_study_seeds": [
+      2021,
+      2022
+    ],
+    "split_sha256": "dde52cf67877c3b3b5c2f5f30a737d143b0300bbbddd37be379645ad713d2a61",
+    "frozen_selection": {
+      "study_sha256": "63b459d29322d77820181d5bc966351c29b3e8c22f1916fb588370298bb9482f",
+      "selected_run": "candidate_2_2021",
+      "metric": "accuracy",
+      "validation_value": 0.81
+    },
+    "selected_learning_rate": 0.02,
+    "trials": [
+      {
+        "label": "baseline_2021",
+        "learning_rate": 0.01,
+        "seed": 2021,
+        "validation_accuracy": 0.8,
+        "epochs": 200,
+        "selected_epoch": 200,
+        "natural_return": true,
+        "optimizer_steps": 200,
+        "exit_code": 0,
+        "process_cleanup_confirmed": true,
+        "trial_elapsed_s": 52.141,
+        "trial_sha256": "080e38881b081abb282864dc12d29ef2304a459501ca527d145fafd777fb4928",
+        "stdout_sha256": "27b43eb8130bd3dc17a5f9f6a7d717f03f630baab36890566b7f089b62610808",
+        "heldout_accuracy": 0.817,
+        "heldout_samples": 1000,
+        "holdout_sha256": "256c2c06c229a66341b0976988c5db6331a45ae665a4fb1da530396bce22ad33"
+      },
+      {
+        "label": "candidate_1_2021",
+        "learning_rate": 0.005,
+        "seed": 2021,
+        "validation_accuracy": 0.8033333333333333,
+        "epochs": 200,
+        "selected_epoch": 200,
+        "natural_return": true,
+        "optimizer_steps": 200,
+        "exit_code": 0,
+        "process_cleanup_confirmed": true,
+        "trial_elapsed_s": 56.985,
+        "trial_sha256": "e57ac91bc231fa5431ce4b3561179f5789dad186ffcb64468a9c61551cf3a60e",
+        "stdout_sha256": "2b80bf9a4280f090c15b8746dd0c501dcbbd13135b7924034b331ba25650dbe3"
+      },
+      {
+        "label": "candidate_2_2021",
+        "learning_rate": 0.02,
+        "seed": 2021,
+        "validation_accuracy": 0.81,
+        "epochs": 200,
+        "selected_epoch": 200,
+        "natural_return": true,
+        "optimizer_steps": 200,
+        "exit_code": 0,
+        "process_cleanup_confirmed": true,
+        "trial_elapsed_s": 57.563,
+        "trial_sha256": "511b88405f4d5b8e4908ae794957d05be7019cc8d1fc8ab9fac7c3332ad74766",
+        "stdout_sha256": "3e28583fc521d45df7de165d8ea568ebc528f108f0dbbc8a20ae74b6662f3d40",
+        "heldout_accuracy": 0.835,
+        "heldout_samples": 1000,
+        "holdout_sha256": "6655d42125bfe2a5c2dce339e33c823a2ea1fceb2245b006c5fe161e2329a6a7"
+      },
+      {
+        "label": "baseline_2022",
+        "learning_rate": 0.01,
+        "seed": 2022,
+        "validation_accuracy": 0.8166666666666667,
+        "epochs": 200,
+        "selected_epoch": 200,
+        "natural_return": true,
+        "optimizer_steps": 200,
+        "exit_code": 0,
+        "process_cleanup_confirmed": true,
+        "trial_elapsed_s": 40.469,
+        "trial_sha256": "04d78c72585cab6a82777d0c8fd0768f7f0220eb2fc12122494dfca383742d39",
+        "stdout_sha256": "caf5b46c54451dde13cd72201fdc9b55b41d0afdedf22bb79c30dce4e4281325",
+        "heldout_accuracy": 0.831,
+        "heldout_samples": 1000,
+        "holdout_sha256": "6aec379c5a293a9f08b50d5a6e51bab1486119c99f8d7445fc0db14f8d726be7"
+      },
+      {
+        "label": "candidate_2022",
+        "learning_rate": 0.02,
+        "seed": 2022,
+        "validation_accuracy": 0.8066666666666666,
+        "epochs": 200,
+        "selected_epoch": 200,
+        "natural_return": true,
+        "optimizer_steps": 200,
+        "exit_code": 0,
+        "process_cleanup_confirmed": true,
+        "trial_elapsed_s": 40.375,
+        "trial_sha256": "93ae7cc594d1df223ed4447a4bbfb5aad7ec700a5923829185b044781841007e",
+        "stdout_sha256": "c0a3eb66035b2c14378713a685d9daeb1804eaf7997c24df37853e7569a52bcd",
+        "heldout_accuracy": 0.842,
+        "heldout_samples": 1000,
+        "holdout_sha256": "26da12ceae601052d8030550415472156e71ae7c517fa29883eec67cffd75b94"
+      }
+    ],
+    "confirmation": [
+      {
+        "seed": 2021,
+        "metric": "accuracy",
+        "status": "completed",
+        "baseline": 0.817,
+        "candidate": 0.835,
+        "pass": true
+      },
+      {
+        "seed": 2022,
+        "metric": "accuracy",
+        "status": "completed",
+        "baseline": 0.831,
+        "candidate": 0.842,
+        "pass": true
+      }
+    ],
+    "status": "validated_gain",
+    "artifacts_sha256": {
+      "experiment_spec.json": "6c528bab1b266bcbcf7eeeaf5d7294f8d683a0f772900d854ee6d6ac7b04bfa2",
+      "source_packet.json": "7e43584dccaa681563dac34b6d53718ef4dd1a4e9cefb0ae5176da5900fdc51e",
+      "repository.json": "3efbdc454b3fad9ce3590d6a3cf60323a675f120dc1f246cdd37af25cdf32dfd",
+      "dataset.json": "0a5eb8c5548ed9e3d2a5b98eabfe118ec8fc02fcdf8bce4f7f741623a616139c",
+      "execution.json": "3fdf13d159571118971282be3b24c034d4197f5e95f4cbd78d3f15b3759d701a",
+      "optimization_spec.json": "70b6f1c4994f1349e0408394d5fb1337b5c935f92b7c2d90d43b18c11e448e65",
+      "selection.json": "768c2a08de0592d78c372a20db08fd71aef3158b2b1176c82d87d593ffb63f67",
+      "optimization.json": "eef82d5e071d1d6db2c5cfde12f94d3be18d18753da0608b7375d856c0c37ed7"
+    },
+    "terminal_verification_rerun": {
+      "scope": "Fresh six-run CPU replay of the frozen public README command with terminal prediction verification. Each original author process reads the test indices and prints its terminal accuracy. Candidate ranking only uses validation accuracy. Study timing starts after the original baseline.",
+      "source_revision": "1600b5b748b3976413d1e307540ccc62605b4d6d",
+      "original": {
+        "learning_rate": 0.01,
+        "seed": 42,
+        "process_seconds": 14.25,
+        "updates": 200,
+        "accuracy": 0.841,
+        "exit_code": 0,
+        "natural_return": true
+      },
+      "budget_seconds": 360,
+      "study_elapsed_s": 191.687,
+      "selection": {
+        "study_sha256": "58de83d8172f0b320b9f933be6637c63f89b9d4c5054f12e9abb3050db4e080f",
+        "selected_run": "candidate_2_2021",
+        "metric": "accuracy",
+        "validation_value": 0.81
+      },
+      "selected_learning_rate": 0.02,
+      "terminal_accuracy_binding": {
+        "source": "local",
+        "name": "acc_test"
+      },
+      "terminal_prediction_check": "all_node_classes_match_selected_epoch",
+      "trials": [
+        {
+          "label": "baseline_2021",
+          "seed": 2021,
+          "learning_rate": 0.01,
+          "validation_accuracy": 0.8,
+          "updates": 200,
+          "terminal_predictions_sha256": "b42343113f8f32745e0700100c6f8bb7cf02b1e3e35d14c7d6ce8f46cf524290",
+          "trial_sha256": "a9a97b0fa087644e7a0dec3720ea506eecc5b1895eafe124455e4d8d97b2e016",
+          "stdout_sha256": "521be47db82759323f82fbc574c7ed8acf9dab40f8726e800587aff7270fd3a8",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.817,
+          "author_accuracy": 0.817,
+          "heldout_samples": 1000,
+          "holdout_sha256": "4068cdbc647aec3e4cbdfeac0bc754950f16d57edaa1fcd186eb7de63a409beb"
+        },
+        {
+          "label": "candidate_1_2021",
+          "seed": 2021,
+          "learning_rate": 0.005,
+          "validation_accuracy": 0.8033333333333333,
+          "updates": 200,
+          "terminal_predictions_sha256": "867d70a24963d75f71e6420890f937f8e7b825a64680ab747270406218bf682f",
+          "trial_sha256": "b38d324d55e8ecca9075daa5cb65700bd05e48a42122a7f5c32844897ef0d0b9",
+          "stdout_sha256": "c0ce2a5ac925503083e0edde3351ef3fabd99fa3a62559a65015e52211382b6a",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true
+        },
+        {
+          "label": "candidate_2_2021",
+          "seed": 2021,
+          "learning_rate": 0.02,
+          "validation_accuracy": 0.81,
+          "updates": 200,
+          "terminal_predictions_sha256": "883107a81fd68dae99fcfc42e47df45033082856763dd38969c13b10ab05105b",
+          "trial_sha256": "cd41171af95e9a4000275a73638ac4b0574908fc1552faaca16bae3da8f68010",
+          "stdout_sha256": "39b7292bf4ef28514d3d361855f042492942121e125576095fdd48c90a366b4d",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.835,
+          "author_accuracy": 0.835,
+          "heldout_samples": 1000,
+          "holdout_sha256": "42f31b7cd19cb885e5cf3543e35b170a57f53fadab43bef66a08813276adbf30"
+        },
+        {
+          "label": "baseline_2022",
+          "seed": 2022,
+          "learning_rate": 0.01,
+          "validation_accuracy": 0.8166666666666667,
+          "updates": 200,
+          "terminal_predictions_sha256": "1345857037759f1446f6367ac8169146e981e75523661b076c74438fe61df041",
+          "trial_sha256": "1f58fc38ff5b9e24c356e0e150ca1cfe57d6d61560ff0896abb85e11af73f457",
+          "stdout_sha256": "d41720a77881ac5cdb020214087799e60cb045dc6f29c1dc39329adad5bf4f49",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.831,
+          "author_accuracy": 0.831,
+          "heldout_samples": 1000,
+          "holdout_sha256": "b84d87cf176124ba4dea3f647173a93977efda24ea026ff8c97f09c8b8e8014b"
+        },
+        {
+          "label": "candidate_2022",
+          "seed": 2022,
+          "learning_rate": 0.02,
+          "validation_accuracy": 0.8066666666666666,
+          "updates": 200,
+          "terminal_predictions_sha256": "aec849e4333107dfc1e10d29b09fe5d97af5697825eefa3c9f1551d6fc30df6c",
+          "trial_sha256": "138fdb301e690d2e82a00a6e1bdd8a5222e8a6f53ac62b1462b970b4fd1af4e3",
+          "stdout_sha256": "bdf117e6a0acca2fd589c1ceb6103880a628bb3eb913d6c34c3b730a4717a475",
+          "exit_code": 0,
+          "process_cleanup_confirmed": true,
+          "heldout_accuracy": 0.842,
+          "author_accuracy": 0.842,
+          "heldout_samples": 1000,
+          "holdout_sha256": "f9d751148365051d45d95447d95fc2bb1a9f4720d07fff7949d707aef078ea6b"
+        }
+      ],
+      "confirmation": [
+        {
+          "seed": 2021,
+          "metric": "accuracy",
+          "status": "completed",
+          "baseline": 0.817,
+          "candidate": 0.835,
+          "pass": true
+        },
+        {
+          "seed": 2022,
+          "metric": "accuracy",
+          "status": "completed",
+          "baseline": 0.831,
+          "candidate": 0.842,
+          "pass": true
+        }
+      ],
+      "status": "validated_gain",
+      "artifacts_sha256": {
+        "experiment_spec.json": "6c528bab1b266bcbcf7eeeaf5d7294f8d683a0f772900d854ee6d6ac7b04bfa2",
+        "source_packet.json": "7e43584dccaa681563dac34b6d53718ef4dd1a4e9cefb0ae5176da5900fdc51e",
+        "execution.json": "b9f982a50a491b802a2a18309871896d64e1513e9c89afceaffe6079122d9b7b",
+        "dataset.json": "0a5eb8c5548ed9e3d2a5b98eabfe118ec8fc02fcdf8bce4f7f741623a616139c",
+        "optimization_spec.json": "c09cb8f0ef4e77925cf961cf7d2e6973c6ba08e2895a7c8c067ac82e5b9d8f2a",
+        "selection.json": "2d659367b0add363db04853f37422afe7b827e1a48f79cc468e5fdd167f3e7a0",
+        "optimization.json": "ffab265c859092ce85cbf8940cdf3cbaa30e2e7fe950e46cfc72082f4277e800"
+      },
+      "comparison_scope": "The untouched seed-42 baseline printed 0.8060 in the first run and 0.8410 here. The original command does not pin PYTHONHASHSEED and pygcn/utils.py enumerates a set of class labels. The study pins PYTHONHASHSEED=0 across all five copies, verifies identical labels and split hashes and compares only matched study seeds. The cause of the original run-to-run difference was not isolated."
+    }
+  },
+  "synthetic_pdf_integration": {
+    "scope": "Synthetic PDF and frozen repository with a scripted planner, real service, CPU subprocesses, saved report and report ZIP export.",
+    "run_id": "repository_67903e895f934cd290f1bab06790f79e",
+    "report_sha256": "d6fc593383e8c8e93d7ed40fd0ee64aa0e614b5aa017add20d17ec25cd67cb94",
+    "optimization_sha256": "26aea3ce2ab3476f4cbe241732dffd14fa8007be0a0da6848f83cdb04ef137a4",
+    "zip_payload_sha256": "7e3ac673f8989c862c11023d1f8582a26837035dfc01efeaba4d1cc4e81b0a20",
+    "manifest_members_verified": 5,
+    "exported_trial_receipts": 5,
+    "original_argv": [
+      "python",
+      "train.py"
+    ],
+    "status": "validated_gain"
+  },
+  "synthetic_terminal_mismatch": {
+    "scope": "Synthetic PDF and native CPU training. The final training callback negates model weights after computing validation logits.",
+    "run_id": "repository_69b4b974efa54d788f552c34e5c2e01a",
+    "original_author_exit_code": 0,
+    "study_status": "failed",
+    "selection_created": false,
+    "trial_measurement_created": false,
+    "stderr_sha256": "81d2203a011bf7a013c0c3f9694a8707a2fdf9601e4634dd364ac74021952cda",
+    "optimization_sha256": "53ce6e1d76e836b2fb5499aa8932538b4ac98dc1f780ac68ec43490075b56326"
+  }
+}

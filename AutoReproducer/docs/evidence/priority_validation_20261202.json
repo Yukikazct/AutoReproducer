@@ -1,0 +1,128 @@
+{
+  "recorded_on": "2026-12-02",
+  "chebnetii_strict_browser_regression": "issue30_browser_regression_20261202.json",
+  "tgs_dgl_data_verification": "tgs_dgl_input_acceptance_20261202.json",
+  "gmi_browser_and_replay": {
+    "run_id": "repository_634d965bf1d5426c86c7ef9e0cf851e0",
+    "frozen_commit": "37d36af9b2b2410e762d7a5cadb43146597b1e68",
+    "frozen_product_sha256": "5ff337eb8e5bbdbbfb14e13d1e0731fd8ffb3d1ba134abe5e1271d9147a81e2e",
+    "repository_url": "https://github.com/zpeng27/GMI",
+    "repository_revision": "3491e8ca0bd722f053a5b5cf86d85b687b232e73",
+    "state": "COMPLETED",
+    "environment_cleanup": "released",
+    "evidence_sha256": {
+      "source_packet.json": "b3088d3047a75fa6b29b2b014edbd67f64e025ebfe1e1571466606df264532c9",
+      "result.json": "23f860c2a8d80ac074ea72beff95497a9ab987857b1d71ec2da6bcc0eaf31eb1",
+      "execution_plan.json": "1feebf02f0f724f3b465aa67bf66028cb0b641251783094f6f28b41408e4b141",
+      "report.md": "2ab6e1310903bb308000c400ada93d6d19520f0cd3f5d00cff87ac00c21df17f",
+      "environment_cleanup.json": "6d434123ee23c234fc34946a8871cfb99caa69ed70096fc1b4166f897da13525"
+    },
+    "command": [
+      "python",
+      "execute.py"
+    ],
+    "optimizer_updates": 21950,
+    "exit_code": 0,
+    "extracted_stdout": [
+      "Average accuracy: tensor(82.7420, device='cuda:0')",
+      "STD: tensor(0.1864, device='cuda:0')"
+    ],
+    "comparison_replay": "gmi_task_metric_replay_20261202.json",
+    "independent_metric_verification": null
+  },
+  "homogcl_browser_dependency_failure": {
+    "run_id": "repository_1b7bac8be7a14c82800b769349faadc1",
+    "frozen_commit": "37d36af9b2b2410e762d7a5cadb43146597b1e68",
+    "frozen_product_sha256": "5ff337eb8e5bbdbbfb14e13d1e0731fd8ffb3d1ba134abe5e1271d9147a81e2e",
+    "repository_url": "https://github.com/wenzhilics/HomoGCL",
+    "repository_revision": "a253ee1a0c0cbbb75850398ae7b680248f42277a",
+    "state": "ERROR",
+    "environment_cleanup": "released",
+    "evidence_sha256": {
+      "source_packet.json": "c5f32006adf6b6d3ad659c28bb0cc3e7818ab30f35ea37fb33096d9aff55fda6",
+      "result.json": "747216fd3ac9f4f85285fa7551b6e3325f73dd79e6561b33d243632f932ce925",
+      "execution_plan.json": "16d85068274c29394076aecfdfb8f20322ded4de812665ab8fd2ab2dc18f0992",
+      "report.md": "a7eae8f3c149992f69bffc68d3d8936e51420767ceef01c12569e5fec6335230",
+      "environment_cleanup.json": "dd480d4e299068cf1b5531331d8e7cda31dce5f0deeea665ce65ee7727673578"
+    },
+    "outcome": "Stopped during dependency preparation; faiss==1.7.2 did not install.",
+    "diagnosis": "Anonymous pip Requires-Python lines from a multi-package install had been attributed to the wrong distribution. Regression tests replay the diagnostic after the fix.",
+    "optimizer_updates": 0,
+    "independent_metric_verification": null
+  },
+  "cgnn_author_command_planning": {
+    "pdf_sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+    "repository_revision": "a82332eb5d85e80fd233ab35e4d155f34eb1275d",
+    "wrapper": "src/run_cora_cgnn.py",
+    "accepted_steps": [
+      {
+        "argv": [
+          "python",
+          "train.py",
+          "--dataset",
+          "../data/cora",
+          "--hidden_dim",
+          "16",
+          "--input_dropout",
+          "0.5",
+          "--dropout",
+          "0",
+          "--optimizer",
+          "rmsprop",
+          "--lr",
+          "0.0047",
+          "--decay",
+          "0.0005",
+          "--self_link_weight",
+          "0.555",
+          "--alpha",
+          "0.918",
+          "--epoch",
+          "400",
+          "--time",
+          "12.1",
+          "--seed",
+          "1"
+        ],
+        "cwd": "src"
+      }
+    ],
+    "model_calls": 1,
+    "scope": "PDF and fixed source planning replay; compared complete arguments and working directory with the original launcher."
+  },
+  "neural_ode_cpu_resource_assessment": {
+    "run_id": "repository_456cd4ee1c7d4d29ae2faf09ae23dca0",
+    "device": "cpu",
+    "protocol_sha256": "1f601cc18b978369fb4571de7080899f301757b2783411b0e8a8765111d1805f",
+    "observed_steps": 2000,
+    "estimated_elapsed_seconds": [
+      59.745,
+      175.494
+    ],
+    "actual_elapsed_seconds": 148.51599999999962,
+    "estimated_peak_ram_bytes": [
+      228370022,
+      356828160
+    ],
+    "actual_peak_ram_bytes": 272900096,
+    "resource_assessment_sha256": "7640926815e40f844ba2ddcc893cafce0bf6e1a663028e2e5b4f17dee52d769a"
+  },
+  "dlinear_etth1_full_author_run": {
+    "run_id": "repository_dcb332598da740e683d437ce0b6b0a16",
+    "author_revision": "0c113668a3b88c4c4ee586b8c5ec3e539c4de5a6",
+    "metrics": {
+      "mse": {
+        "reference": 0.375,
+        "actual": 0.3841443955898285
+      },
+      "mae": {
+        "reference": 0.399,
+        "actual": 0.40471312403678894
+      }
+    },
+    "status": "reference_only",
+    "independent_verification": null,
+    "result_sha256": "d1140a58fa9a4bd4bc515e76ef1be641a3157bc03d1bfc4e2d1a82b0fadf6221",
+    "report_sha256": "7a98ee394ac93c9f4c2cead3679b4224be89f08f75991c0b566e4a320f84ff7a"
+  }
+}

@@ -92,8 +92,8 @@ def _numeric_compatibility_lines(validation):
             + '；原仓库文件未改写。')
     lines = [] if note in (validation.get('warnings') or []) else ['- **运行说明**: ' + note]
     for item in records:
-        locations = [item.get('line'), *(call.get('line') for call in item.get('calls', [])
-                                        if isinstance(call, dict))]
+        locations = [item.get('line'), *(call.get('line') for field in ('calls', 'scalar_columns')
+                                        for call in item.get(field, []) if isinstance(call, dict))]
         locations = sorted({line for line in locations if type(line) is int and line > 0})
         source = _txt(item.get('path'))
         if locations:
@@ -514,6 +514,22 @@ def _runtime_dataset_lines(evidence):
                 f'{name} {count}' for name, count in record['mask_counts'].items())))
         if record.get('source_url'):
             lines.append('- **框架下载来源**: ' + _markdown_text(str(record['source_url'])))
+        benchmark = source.get('benchmark_reference_audit')
+        if benchmark:
+            for field, label in [('raw_files_match', '固定 GCN 基准 raw 文件'),
+                                 ('public_masks_match', '固定 GCN 基准公开划分 mask'),
+                                 ('processed_tensors_match', '固定基准节点特征与标签'),
+                                 ('topology_match', '固定基准逐边拓扑')]:
+                state = benchmark.get(field)
+                lines.append(f"- **{label}**: " + {True: '一致', False: '存在差异', None: '未知'}.get(state, '未知'))
+            lines.append('- 基准使用原节点顺序和双向边。核验对象为构造器返回前的原生图。')
+            choices = [item.get('native_options') or {} for item in observations]
+            if any(option.get('reorder') or option.get('reverse_edge') is False for option in choices):
+                lines.append('- 作者构造器选用了不同的节点排序或边方向，比较结果反映其与默认基准的差异。')
+            if any(option.get('getitem_transform') for option in choices):
+                lines.append('- 作者配置了取样时执行的变换，变换后的训练输入需要另行核验。')
+            if benchmark.get('reference_url'):
+                lines.append('- **GCN 基准版本**: ' + _markdown_text(benchmark['reference_url']))
         reference = source.get('canonical_reference_audit')
         if reference:
             current = reference.get('current_source_match')
@@ -968,7 +984,8 @@ def _optimization_lines(optimization, *, is_rezero=False):
         lines += [f"- **状态**: {_markdown_text(_txt(optimization.get('status')))}",
                   f"- **说明**: {_markdown_text(_txt(optimization.get('reason')))}",
                   f"- **已验证提升**: {'是' if optimization.get('optimized') else '否'}"]
-        for index, suggestion in enumerate(optimization.get("suggestions", []), 1):
+        suggestions = [] if optimization.get('resource_plan') else optimization.get('suggestions', [])
+        for index, suggestion in enumerate(suggestions, 1):
             suggestion_status = {"untested": "尚未验证", "tested": "已完成候选试验", "failed": "试验失败",
                                  "validated_gain": "两种子留出确认通过"}.get(suggestion.get("status"), "尚未验证")
             lines += ["", f"### 建议 {index}（{suggestion_status}）",
@@ -1107,6 +1124,7 @@ class ReportGeneratorAgent(BaseAgent):
                                         recovery_contribution_lines, report_metric_lines)
         from src.result_conclusion import conclusion_markdown
         from src.report_view_model import report_overview_markdown
+        from src.assessment_report import assessment_lines
         artifact_resolver = artifact_resolver or markdown_image_target
         readable = presentation_data(data)
         paper = view.experiment['paper_info']
@@ -1253,6 +1271,9 @@ class ReportGeneratorAgent(BaseAgent):
         lines += _outcome_recovery_lines(readable)
         lines += _result_analysis_lines(readable)
         lines += _legacy_repair_lines(readable)
+        lines += assessment_lines({'resource_assessment': view.resource_assessment,
+                                   'reproducibility_analysis': view.reproducibility_analysis,
+                                   'adaptive_optimization': view.adaptive_optimization})
         if data.get('optimization'):
             lines += _optimization_lines(readable['optimization'], is_rezero=spec.get('adapter_id') == 'rezero')
         if view.collaboration['messages_recorded']:
@@ -1591,7 +1612,8 @@ class ReportGeneratorAgent(BaseAgent):
                            "（论文证据不足，未获得实现）" if execution.get("evidence_status") == "insufficient_evidence" else
                           "（代码未通过执行前检查）"))
             lines.append(f"- **未运行原因**: {execution.get('reason', 'N/A')}")
-        elif execution.get("mode") == "repository" and execution.get("executed") is False:
+        elif ((execution.get("mode") == "repository" and execution.get("executed") is False)
+              or (not execution and validation.get("status") == "analysis_failed")):
             lines.append("- **执行状态**: ⏳ 未运行（训练尚未开始）")
         else:
             state = "⏹ 已中断" if final.get("cancelled") else "✅ 成功" if final.get("success") else "❌ 失败"
@@ -1713,7 +1735,11 @@ class ReportGeneratorAgent(BaseAgent):
         elif validation.get("status") == "reference_not_met":
             state_text = "⚠️ 选定论文实验已完成，数值参考未达到"
         elif validation.get("status") == "analysis_failed":
-            state_text = "⏳ 未进入训练（公开协议分析未通过）"
+            gate = (data.get("repository_analysis") or {}).get("gate") or {}
+            if gate.get("pass") is False or data.get("analysis_status") == "public_readiness_rejected":
+                state_text = "⏳ 未进入训练（公开协议分析未通过）"
+            else:
+                state_text = "⏳ 未进入训练（论文或实验协议分析未完成）"
         elif validation.get("status") == "inconclusive":
             state_text = "⚠️ 参考实验已完成（实验协议仍待核验）"
         elif validation.get("is_reproduced"):
@@ -1726,7 +1752,8 @@ class ReportGeneratorAgent(BaseAgent):
         strict = data.get('strict_validation')
         if isinstance(strict, dict) and strict.get('requested'):
             status = {'pending': '等待检查', 'eligible': '协议已固定，尚未完成独立运行',
-                      'unavailable': '未完成；保留普通作者执行结果',
+                      'unavailable': ('未完成；保留普通作者执行结果' if data.get('repository_executed')
+                                      else '未完成'),
                       'verified': '完整独立复算证据已核验', 'failed': '未通过'}.get(
                           strict.get('status'), '未完成')
             lines.append('- **增强独立核验（可选）**: ' + status)

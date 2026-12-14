@@ -263,7 +263,7 @@ def retry_requested_python_conflict(packet, managed_root, environment, selected_
         conflict = None
         for item in reversed(effective.get('dependency_install_attempts') or []):
             if item.get('failure_kind') == 'python_incompatible':
-                conflict = _requested_python_conflict(item.get('diagnostic', ''),
+                conflict = item.get('python_conflict') or _requested_python_conflict(item.get('diagnostic', ''),
                     effective.get('requirements_txt', ''))
                 if conflict:
                     break

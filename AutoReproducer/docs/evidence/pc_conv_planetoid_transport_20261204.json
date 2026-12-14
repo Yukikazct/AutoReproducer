@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-04",
+  "paper_id": "pc-conv",
+  "scope": "Regression of the original author Cora dataset loader called from a loader-only driver through the generated ordinary author observer. No author training, strict protocol selection or paper metric assessment was performed.",
+  "original_browser_receipt": "docs/evidence/pc_conv_browser_20261204.json",
+  "original_browser": {
+    "state": "ERROR",
+    "product_commit": "b3b299c1d78f30d52b3f7e5d9a9f7d7ed618e142",
+    "pdf_sha256": "2dce938fcb06487015c61670a4e16b7f4bcda8c997034eb553198d4e60bc128d",
+    "author_revision": "3307b4fcd54f3f6cac5c6cd22b7f2087deefb323",
+    "fallback_argv": [
+      "python",
+      "training.py",
+      "--dataset",
+      "Cora",
+      "--gnn_type",
+      "0",
+      "--split",
+      "0",
+      "--net",
+      "PCNet",
+      "--test",
+      "--reproduce",
+      "2"
+    ],
+    "strict_protocol_accepted": false,
+    "fallback_exit_code": 1,
+    "pinned_loader_sha256": "ff218b9fe913d7d903d24ef69e0dacb64cd29e93cb4b01e12b5f6ac3297fa07f",
+    "traceback_call_chain": [
+      "dataset_loader.py:144 DataLoader -> Planetoid",
+      "torch_geometric/datasets/planetoid.py:154 download -> fs.cp",
+      "torch_geometric/io/fs.py:114 cp -> isdir(path1)",
+      "fsspec/implementations/http.py:159 _ls_real -> session.get",
+      "aiohttp.ClientOSError caused by ConnectionResetError [WinError 10054]"
+    ],
+    "original_stderr_sha256": "28af971321457db799873d654e26f8ccb0477fcbaff202278df933f37310ed22",
+    "cleanup_checks_passed": 18,
+    "cleanup_status": "released",
+    "freed_bytes": 1624343053,
+    "remaining_training_roots": [],
+    "remaining_dependencies": []
+  },
+  "regression": {
+    "supplemental_test_dependencies": {
+      "bytes": 49337585,
+      "files": 1889,
+      "active_python_processes_after_runs": 0,
+      "cleanup": "The automatic command policy rejected removal of the separate regression dependency directory. It was retained. The original browser trial cleanup above is unchanged."
+    },
+    "source_files_checked_in_each_scratch_copy": 12,
+    "versions": {
+      "torch_geometric": "2.6.1",
+      "fsspec": "2024.10.0",
+      "aiohttp": "3.10.10",
+      "numpy": "1.26.4",
+      "torch": "2.5.1+cu121"
+    },
+    "device": "Both loader-only runs used CPU tensors with CUDA hidden; the original trial used the CPU PyTorch distribution.",
+    "entrypoint": "materialize_author_execution -> observe_author.py -> check_loader.py -> original dataset_loader.DataLoader(\"cora\")",
+    "fresh_empty_data_directories": true,
+    "sources_unchanged_after_each_run": true,
+    "dataset_shape": {
+      "nodes": 2708,
+      "edges": 10556,
+      "features": 1433,
+      "classes": 7
+    },
+    "raw_sha256": {
+      "ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+      "ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+      "ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+      "ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+      "ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+      "ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+      "ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+      "ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1"
+    },
+    "crosscheck": "All eight original network downloads matched each other and SHA-256 of independently retained ReNode Cora raw files.",
+    "runs": [
+      {
+        "scenario": "Direct unmodified public-source transfer; no synthetic transport faults.",
+        "training_updates": 0,
+        "loader_exit_code": 0,
+        "retry": null,
+        "stdout_sha256": "4ab5874d90d68208cde23071b5b34ba5f381cad09da267f743a58513f99e6b40",
+        "stderr_sha256": "3c3150ec61216fb57153cb16b103f13a020c0ad7b998a1b62698581238885a86",
+        "observer_receipt_sha256": "3ae0194d1ef5bcd12867418a3fc9743847d84b38b313780da8e9aa039f0ccc2d",
+        "new_driver_sha256": "0c7d46cf51904ffedbea7e0e91a777400f8e62a333dc05cc7f53873e12e62f29"
+      },
+      {
+        "scenario": "One controlled ClientOSError caused by ConnectionResetError at the first real fsspec HTTP lookup for ind.cora.x. Subsequent calls used the unchanged same-source HTTP implementation and downloaded all eight real files.",
+        "training_updates": 0,
+        "loader_exit_code": 0,
+        "retry": {
+          "caller_path": "dataset_loader.py",
+          "caller_line": 144,
+          "caller_sha256": "ff218b9fe913d7d903d24ef69e0dacb64cd29e93cb4b01e12b5f6ac3297fa07f",
+          "url": "https://github.com/kimiyoung/planetoid/raw/master/data/ind.cora.x",
+          "dataset": "cora",
+          "pyg_version": "2.6.1",
+          "kind": "pyg_planetoid_source_probe_reset",
+          "optimizer_steps_at_retry": 0,
+          "status": "probe_completed"
+        },
+        "stdout_sha256": "4ab5874d90d68208cde23071b5b34ba5f381cad09da267f743a58513f99e6b40",
+        "stderr_sha256": "0acc147ae3ceef058e2dacca14a727d0a9b737d116c7ab9841bb64dbe6878edb",
+        "observer_receipt_sha256": "d6a3d3f9aa008f413437a0664eac9507f56b785ead801ac7b11f0f6869166d8b",
+        "new_driver_sha256": "9d2a5b14f9376d2c3da0bd7e5904a19139caeb398df8560d33dd02a7ce2f0b55"
+      }
+    ]
+  }
+}

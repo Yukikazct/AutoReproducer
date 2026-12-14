@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-04",
+  "stage": "static_preflight",
+  "paper": "Self-Tuning Graph Filters via State-Dependent Operator Composition",
+  "pdf": {
+    "source": "https://amir-ghz.github.io/PDFs/CASTOR.pdf",
+    "conference": "https://neurips.cc/virtual/2026/poster/153395",
+    "openreview": "https://openreview.net/forum?id=LfgU9MTrxj",
+    "sha256": "cb8181f447697b07162ae7f7f829b626ea7e2446a8ade2620e9b115fbfb5ba3f",
+    "bytes": 1033662,
+    "pages": 56,
+    "first_author_site_tree": "d9297a72dc8c2b93c64afe6a34da26d481c0b93a",
+    "first_author_site_pdf_blob": "2e1edc9ce64f4684a4d341952bb9bcf5ca911c3f",
+    "repository_declaration_pages": [
+      1,
+      54
+    ]
+  },
+  "repository": {
+    "url": "https://github.com/amir-ghz/CASTOR",
+    "revision": "d29c5a9e93e8ee7f4a69856db931f0aac49647ef"
+  },
+  "experiment": {
+    "page": 9,
+    "table": 1,
+    "row": "Cornell",
+    "column": "CASTOR",
+    "metric": "Mean test accuracy (%) across 10 fixed splits",
+    "reference_value_percent": 81.67,
+    "displayed_95_percent_bootstrap_interval_half_width_pp": 4,
+    "dataset": "Cornell",
+    "method": "CASTOR",
+    "canonical_command": [
+      "python",
+      "train.py",
+      "--dataset",
+      "cornell"
+    ],
+    "author_command_with_selected_epoch_checkpoints": [
+      "python",
+      "train.py",
+      "--dataset",
+      "cornell",
+      "--save-dir",
+      "runs/cornell"
+    ],
+    "cwd": ".",
+    "parameter_source": "configs/table1/cornell.yaml, loaded by train.py for both documented commands. No hyperparameter sweep.",
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "transformation": "castor/data.py calls WebKB with NormalizeFeatures, uses data.x and data.y, symmetrizes the edge list and selects the bundled BernNet masks.",
+    "splits": "All ten original Cornell masks partition 183 nodes without overlap. Each has 88 training, 59 validation and 36 test rows. The WebKB downloaded masks do not determine the selected experiment.",
+    "model": "castor.model.Castor",
+    "inputs": [
+      "cache.x",
+      "cache.w_hat",
+      "curvature"
+    ],
+    "labels": "cache.y",
+    "test_indices": "test_mask",
+    "input_evidence": "castor.train.train_split calls model(cache.x, cache.w_hat, curvature). The second input is a normalized torch sparse COO tensor. Cornell uses a tensor for curvature.",
+    "selection": "Each epoch does one Adam update. A strictly lower validation loss selects that epoch. After 200 epochs, a loss above the preceding 200-epoch mean can stop the run; maximum 1000. The documented --save-dir command clones that state's weights, restores them before the run returns and writes one checkpoint per split.",
+    "evaluation": "castor.metrics.evaluate uses argmax of full-graph log probabilities on the original test mask. run_config aggregates all ten returned test results and prints a percentage mean and 95% bootstrap interval. Static reported and retrained numbers in the README and YAML cannot establish a runtime result."
+  },
+  "author_files": {
+    "README.md": {
+      "sha256": "5ce713b4ac7deb4520439f7b937acd1d2d01fd082a58dbc75f57f3db6edb0905",
+      "git_blob": "fbd7ae771b16aba1cdf3e3d46e6e2959b30be7b9"
+    },
+    "train.py": {
+      "sha256": "a28d4352b8cf8535b8dd50f8ac528d4bdd028cb00f1a852dfe18bfb9013464de",
+      "git_blob": "5cde335c661223c7d2d83bbdefedee918920ec90"
+    },
+    "configs/table1/cornell.yaml": {
+      "sha256": "6675719e258bd83b16f6d45f94d6a1c5129a4f040a38c938f502f5931733890d",
+      "git_blob": "2ef21db3fb9e321d786e2f0ac760f755dcb9737a"
+    },
+    "castor/train.py": {
+      "sha256": "e7748644a64eacf83adde9690f66d88d46821cb6ca1bcaddadafcc80fcd1a4d6",
+      "git_blob": "2594f25daf054ef24e9ca57ea2b3e369cf4e5a50"
+    },
+    "castor/data.py": {
+      "sha256": "1a265daf8a3916821a992cc933baad19fc27c6d4771266751b528a79f6f6f88f",
+      "git_blob": "f765dea6b9f1bfc467b4361035257692e2058bd2"
+    },
+    "castor/metrics.py": {
+      "sha256": "4cfbbce57af40725b445da3ab402e296432d6d12747f01e93bb117aecbba7fbf",
+      "git_blob": "098c2d9947c1e5a04ffc41b6eb201dbb1ba92cae"
+    },
+    "castor/graph.py": {
+      "sha256": "6f15d7209a0d3c47eef407e478966445db9ea114872b16891f57592b63c64600",
+      "git_blob": "57f7fa00b18bf98ab10bef5016d20bd6b6686f68"
+    },
+    "castor/block.py": {
+      "sha256": "01a4cf200ab0aa744a9860face6035bfb75688d9c54374e1b869d587d72ca921",
+      "git_blob": "c90ee26d8a8fb9466a1375994462ff13590628bb"
+    },
+    "castor/model.py": {
+      "sha256": "1a51dee71e2b76493934e1f4bbbf7270b69096851cdf4e5d594011454991dfd8",
+      "git_blob": "ec99687680a5d44625c520ce0dc4a96ed6042d8d"
+    }
+  },
+  "author_split_files": {
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_0.npz": {
+      "sha256": "3eef31d27d76d4999f6745be4c481b0e20271ab1e70971d20503319209fe22a3",
+      "git_blob": "776ee7c6fe9a2cf9ffb3a5baad362c4aa5af18ec"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_1.npz": {
+      "sha256": "03a961c7a3c8d443fe664dd0b1dc1510478cc8fbfe5d93b1c5ff750a724e1e68",
+      "git_blob": "12838b68fcaab695405a1e9dbb82e7e889aad8a0"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_2.npz": {
+      "sha256": "3ed41507b83fd48ccfe867b38c9c8f04e853abf1815bf4948aea4ca211d49b4c",
+      "git_blob": "877f5e418b4c0ff767e9a7bb335d08630f039382"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_3.npz": {
+      "sha256": "0db8c05e256d3694eed8b18b5269794debfc97581fd017bfaf7bdc3c1e2e0057",
+      "git_blob": "a81c93fbdc440a45796e3c4f514113674b7e934f"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_4.npz": {
+      "sha256": "31f257a3e022cb4dd6cb3d85bfd93767cefbb1d00f5b3b1198501395e396d965",
+      "git_blob": "6b2d9fd79794f2f388f6b032f444caf167140672"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_5.npz": {
+      "sha256": "11ce40b82f3cbed5fa5a13d6ebd630ec36d1ede67040d159cdde5cf438cfe8d0",
+      "git_blob": "54a8b062b1b318769955fd4b7b2687549d0dd665"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_6.npz": {
+      "sha256": "29b4ee34751bb651315bbf1ba70c00e5055ae5fcd5d74b4f8bb29525c08d9679",
+      "git_blob": "dbd71928c92cabda29d6523989233bf290b06271"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_7.npz": {
+      "sha256": "bf8a641c9e77d74fedb6bf32e264d7de7db2e0e3d0ec16a980f232cbaa13eba3",
+      "git_blob": "40a473a80ffcf81c18137a0d23328c0d5020059e"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_8.npz": {
+      "sha256": "1103c2dcbe413d4b57c6a372447d5d03cbd661f33c89fac63e40953de54629aa",
+      "git_blob": "590fbeb1bc712ba301a950adf1a04070858f003c"
+    },
+    "splits/bernet_48_32_20/cornell_split_0.48_0.32_9.npz": {
+      "sha256": "92379b614c52664baa87bcb424ed407e4ac70efb9d7eed42569a3ffed90123e7",
+      "git_blob": "4e89a7df254a28e99cd1b68be84f79002bec63c7"
+    }
+  },
+  "upstream_data_reference": {
+    "source": "https://github.com/graphdml-uiuc-jlu/geom-gcn",
+    "purpose": "The PyG 2.6.1 WebKB downloader reads the two Cornell node/edge files and ten standard masks from its published HTTPS source. The pinned author selects the separately bundled experiment masks. These are reference hashes from the actual public endpoints, collected before the product trial.",
+    "geom_gcn_tree": "1124af17444d7fd09686504ec46caa3f39f4f632",
+    "pyg_2_6_1_loader_git_blob": "b0d17ee148b55ad096d567e052c325d8ac310721",
+    "files": {
+      "new_data/cornell/out1_node_feature_label.txt": {
+        "sha256": "38561ad44e29199a826ccef7f94f469b94a912076f83fbc453a69b8ac2b4b858",
+        "git_blob": "8944a0aa155bee13beab80942ed49ccdfb378599",
+        "bytes": 624308
+      },
+      "new_data/cornell/out1_graph_edges.txt": {
+        "sha256": "12dc60defc4f8a1f18499e3695bfd62ef0421f9b722297276e7f02dec7ae3dca",
+        "git_blob": "70ea992309dad666b0613f4b5c6ec3cf71bacd2a",
+        "bytes": 1989
+      },
+      "splits/cornell_split_0.6_0.2_0.npz": {
+        "sha256": "14022a1e19ec7fc0a07a2c06a785a2f9dc52809dbcd1c14fc318f7800675d73f",
+        "git_blob": "0ff8b4c668caf018df8bec19d2ecea1e550ce6cf",
+        "bytes": 704
+      },
+      "splits/cornell_split_0.6_0.2_1.npz": {
+        "sha256": "5568fa27e968a724c92211bf97026a36a08893cf94b218043e49b4c973c35cfb",
+        "git_blob": "e56ff45d76c4b9ca16803ad8e9f7dc771acb78e8",
+        "bytes": 700
+      },
+      "splits/cornell_split_0.6_0.2_2.npz": {
+        "sha256": "763fc1f423395e4172617fa5b6bc0d7adad2241e5fedd1a4f0a098a67f9dc8e9",
+        "git_blob": "a8b5b48c3dd99be72a3675b769596e920fb5ae6e",
+        "bytes": 695
+      },
+      "splits/cornell_split_0.6_0.2_3.npz": {
+        "sha256": "4334321cd9ec42de9d51107fb9a6dc310512e0921bc1cff0f390301ee37315fa",
+        "git_blob": "7a139fa8a6015205f276605359f14ff99a41bd16",
+        "bytes": 701
+      },
+      "splits/cornell_split_0.6_0.2_4.npz": {
+        "sha256": "2b6b3ef396f4dc7fcdc276fb16b88bb87409b25879dd672b3a506eca844dd8d7",
+        "git_blob": "ab74f035705cd8ceb3877bae75e5e02c9eb26dc8",
+        "bytes": 759
+      },
+      "splits/cornell_split_0.6_0.2_5.npz": {
+        "sha256": "1a40ef8b20aa9e1aa850e1abdaba3efac1f66c98ef2c6a59eadefa21136ece6b",
+        "git_blob": "d6cc9d39c43b1145b7490b9492546138269bfb65",
+        "bytes": 754
+      },
+      "splits/cornell_split_0.6_0.2_6.npz": {
+        "sha256": "bcddf4ab59eae4c7d47b8a6cec9025a54ec0e6d3f3bdcd7678e201f25ace4642",
+        "git_blob": "e2d15117be12e4132aca5c49cd1d669536279b2c",
+        "bytes": 758
+      },
+      "splits/cornell_split_0.6_0.2_7.npz": {
+        "sha256": "2b497e12dfc123d7e7c9bb4fc4a82b5bee18409e109a3e3a04da439cacec964d",
+        "git_blob": "a55eabc6528e738fa4e651a488f0986ad734ee47",
+        "bytes": 693
+      },
+      "splits/cornell_split_0.6_0.2_8.npz": {
+        "sha256": "5c4e110d252d7ad156b2e4cd34b6dbd1cecbcc1755f8d72e932cc2a54f2b643c",
+        "git_blob": "eedda431e57392f7d4e69106209f8775255b3263",
+        "bytes": 701
+      },
+      "splits/cornell_split_0.6_0.2_9.npz": {
+        "sha256": "80f1531807194d301affbf6f879a4ab4f56a19bdccb62d192e3ecd1b5275f052",
+        "git_blob": "3c5f5320e6c10a5a27770811a84ddf7b413b5812",
+        "bytes": 704
+      }
+    }
+  }
+}

@@ -51,3 +51,19 @@ def test_unresolved_or_external_environment_does_not_execute_or_escape(tmp_path,
     assert 'AUTHORDATA' not in records
     assert not (fixture['workspace'] / 'should_not_exist').exists()
     assert warnings
+
+
+def test_only_readme_linked_shells_enter_the_initial_source_queue(tmp_path):
+    source = {'README.md': 'See setup.sh for the training environment.',
+              'setup.sh': 'export CUBLAS_WORKSPACE_CONFIG=:16:8',
+              'unused.sh': 'export CUBLAS_WORKSPACE_CONFIG=:4096:8'}
+    inventory = {}
+    for name, content in source.items():
+        raw = content.encode('utf-8')
+        (tmp_path / name).write_bytes(raw)
+        inventory[name] = {'sha256': hashlib.sha256(raw).hexdigest()}
+    files = {'README.md': {'text': source['README.md'], **inventory['README.md']}}
+    records, warnings = author_environment({'repository': {'files': files}, 'file_inventory': inventory}, tmp_path)
+    assert not warnings
+    assert records['CUBLAS_WORKSPACE_CONFIG']['value'] == ':16:8'
+    assert 'unused.sh' not in files

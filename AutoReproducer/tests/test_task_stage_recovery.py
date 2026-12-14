@@ -104,6 +104,26 @@ def _orchestrator(tmp_path):
         resource_manager=ResourceManager(data_root=str(tmp_path / 'data')))
 
 
+def test_reader_failure_persists_only_completed_ranges_and_the_original_text(paper, tmp_path):
+    from src.paper_reading import PaperReadingError
+    orch = _orchestrator(tmp_path)
+    coverage = {'complete': False, 'read_characters': 3, 'total_characters': 6, 'spans': [[0, 3]],
+                'capacity_events': [{'primary_span': [3, 6], 'finish_reason': 'length', 'action': 'incomplete'}]}
+    originals = {'paper_chars_0_3': {'start': 0, 'end': 3, 'text': 'abc'}}
+    batches = [{'notes': [{'detail': 'first range', 'source_ids': list(originals)}]}]
+    failure = PaperReadingError('Paper batch response was truncated by the model', coverage, batches, originals, text='abcdef')
+    from src.pdf_input import extract_pdf_input
+    doc = extract_pdf_input(paper['pdf_path'])
+    failure.result['pdf_input'] = {'sha256': doc.sha256, 'pages': doc.page_count, 'bytes': doc.byte_size,
+                                   'readable': True, 'extraction': doc.extraction}
+    orch.agents['reader'].run = Mock(side_effect=failure)
+    result = orch.run({**paper, 'intelligent_recovery': False})
+    assert result['state'] == 'ERROR'
+    assert result['data']['raw_text'] == 'abcdef' and result['data']['reading_coverage'] == coverage
+    assert result['data']['reading_batches'] == batches and result['data']['reading_originals'] == originals
+    assert result['data']['pdf_input'] == failure.result['pdf_input']
+
+
 def test_orchestrator_and_nested_repository_share_preparation_budget(paper, tmp_path, monkeypatch):
     import src.discovered_repository_reproduction as service
     orch = _orchestrator(tmp_path)

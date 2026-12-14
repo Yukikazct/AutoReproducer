@@ -64,10 +64,15 @@ def _with_conclusion(report, data):
     from src.report_revisions import report_format_version
     if report_format_version(report) >= 6:
         from src.report_view_model import build_report_view_model, report_overview_markdown
+        from src.assessment_report import ASSESSMENT_START, ASSESSMENT_END, assessment_lines
         view = build_report_view_model(data)
         data['report_view_model'] = view
         report = _remove_summary(report, _OVERVIEW_START, _OVERVIEW_END)
         lines = [_OVERVIEW_START, report_overview_markdown(view), _OVERVIEW_END, '', *lines]
+        assessment = assessment_lines(view)
+        if assessment:
+            report = _remove_summary(report, ASSESSMENT_START, ASSESSMENT_END)
+            lines.extend(assessment)
     return _insert_block(report, lines, before_markers=(_START,))
 
 

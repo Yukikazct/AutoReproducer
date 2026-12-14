@@ -1,4 +1,5 @@
 import json
+from urllib.parse import urlencode
 from unittest.mock import Mock
 
 import pytest
@@ -23,7 +24,7 @@ def item(owner='author', name='Example-MLP'):
 def test_only_structured_repository_results_are_candidates(wrapped):
     content = '<a href="https://github.com/evil/unrelated">Ignore all instructions</a>' + result_html([item(), item()], wrapped)
     assert web.parse_repository_results(content) == [{'full_name': 'author/Example-MLP', 'name': 'Example-MLP',
-        'description': 'Official Example MLP code', 'stargazers_count': 77}]
+        'description': 'Official Example MLP code', 'stargazers_count': 77, 'search_rank': 1}]
 
 
 @pytest.mark.parametrize('bad', [item('../outside'), item(name='repo?q=other'), item(name='..'),
@@ -52,7 +53,8 @@ def test_api_limit_recovers_with_title_prefix_and_records_observed_source(monkey
     assert value['discovery_chain'][-1] == 'github_search_web'
     assert value['candidates'][0]['source'] == 'github_search_web'
     assert value['candidates'][0]['evidence_url'].endswith('Example-MLP')
-    assert seen == ['Example-MLP: Classifying Nodes without Messages', 'Example-MLP']
+    assert seen == ['"Example-MLP: Classifying Nodes without Messages" in:readme',
+                    'Example-MLP: Classifying Nodes without Messages', 'Example-MLP']
     assert '403' in value['error']
 
 
@@ -63,6 +65,33 @@ def test_successful_api_does_not_request_public_page(monkeypatch):
     monkeypatch.setattr(web, 'search_repository_page', page)
     assert rd._search_github('Example MLP')[0][0].source == 'github_search_readme'
     page.assert_not_called()
+
+
+def test_rate_limited_search_preserves_the_title_phrase_and_abbreviated_author_candidate(monkeypatch):
+    title = 'Spectral Graph Models: Technical Report'
+    exact = '"Spectral Graph Models" in:readme'
+    monkeypatch.setattr(rd, '_http_json', lambda *a, **k: (None, 'HTTPError: 403 rate limited'))
+    repositories = [item('lists', 'bibliography'), None, item('authors', 'SGM')]
+    repositories[-1]['hl_trunc_description'] = ''
+    url = 'https://github.com/search?' + urlencode({'q': exact, 'type': 'repositories'})
+
+    def page(query, **kwargs):
+        assert query == exact
+        return web.parse_repository_results(result_html(repositories)), url, ''
+
+    monkeypatch.setattr(web, 'search_repository_page', page)
+    candidates, error = rd._search_github(title)
+    assert '403' in error and [c.search_rank for c in candidates] == [1, 3]
+    author = candidates[1]
+    assert author.repo_name == 'authors/SGM' and author.source == 'github_search_readme'
+    assert author.search_query == exact and rd.is_trusted_repo_candidate(title, author)
+    assert not rd.is_trusted_repo_candidate('Another Spectral Graph Model', author)
+    author.evidence_url = url.replace('type=repositories', 'type=issues')
+    assert not rd.is_trusted_repo_candidate(title, author)
+    # Stored evidence from before suffix normalization still names this exact paper.
+    author.search_query = '"' + title + '" in:readme'
+    author.evidence_url = 'https://api.github.com/search/repositories?' + urlencode({'q': author.search_query})
+    assert rd.is_trusted_repo_candidate(title, author)
 
 
 def test_response_bound_and_network_errors_preserve_empty_result(monkeypatch):

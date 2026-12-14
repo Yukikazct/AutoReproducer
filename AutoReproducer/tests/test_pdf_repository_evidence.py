@@ -90,6 +90,7 @@ def test_plural_baseline_code_declarations_stay_unverified(declaration):
 
 @pytest.mark.parametrize("declaration", [
     "Code is avail-\nable at:", "Code is avail- able at:",
+    "1Our code and data are released at ", "Our code and data are publicly available at: ",
     "Our implemen-\ntation is publicly avail-\nable at:",
     "Our soft-\nware is re-\nleased at:", "Code is avail\u00adable at:",
 ])
@@ -103,6 +104,12 @@ def test_hyphenated_author_declarations_keep_original_context_and_repository_hyp
     assert evidence["is_author_code"] and evidence["evidence_type"] == "author_code_statement"
     # Downstream routing receives the preserved, whitespace-collapsed snippet.
     assert is_author_code_statement(evidence["context"])
+
+
+@pytest.mark.parametrize('prefix', ['References\n', 'Third-party ', 'Previous work: '])
+def test_joint_code_and_data_needs_an_author_statement(prefix):
+    line = prefix + 'Code and data are released at https://github.com/example/baseline'
+    assert not extract_repository_links([line])[0]['is_author_code']
 
 
 @pytest.mark.parametrize("prefix", ["References\n[1] ", "Our base-\nline ", "Third-\nparty "])

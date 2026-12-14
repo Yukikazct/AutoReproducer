@@ -36,7 +36,7 @@ def _declaration_pattern(pattern):
 
 
 _AUTHOR_CODE = re.compile(_declaration_pattern(
-    r"(?<![\w])(?:\d{1,3})?(?:source\s+code(?:s)?|our\s+(?:code(?:s)?|implementation(?:s)?|software|library)|"
+    r"(?<![\w])(?:\d{1,3})?(?:source\s+code(?:s)?|our\s+(?:code(?:s)?(?:\s+and\s+data)?|implementation(?:s)?|software|library)|"
     r"(?:code(?:s)?|implementation(?:s)?|software|library)(?:\s+for\s+[^.!?]{1,80})?)"
     r"\s+(?:(?:is|are|was|has\s+been|can\s+be|will\s+be)\s+)?"
     r"(?:publicly\s+|freely\s+|openly\s+)?(?:available|published|released|provided|found|downloaded|accessed)\b"

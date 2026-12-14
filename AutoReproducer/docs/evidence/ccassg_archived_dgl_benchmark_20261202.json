@@ -1,0 +1,197 @@
+{
+  "audited_at": "2026-12-02T09:29:38+00:00",
+  "scope": "Read-only archived input verification; no new training or model metric validation.",
+  "author_repository": {
+    "url": "https://github.com/hengruizhang98/CCA-SSG",
+    "revision": "ce5b2c0ad4f05811008559f66e5e114dbd71a82b"
+  },
+  "pdf_sha256": "be3dfcecb83ac87ca01131895b08385383a9f428d6b5dafb318788d864e99855",
+  "auditor": {
+    "git": "8ba8260aad5a31955b028f6bb3c0625a59d6a64f",
+    "function": "src.runtime_dataset_reference.audit_dgl_benchmark",
+    "verifier_sha256": "aaf4009ede91dad61bbecedda7eb3cd4da1fdf72e0009b86d91a6b83996c530f",
+    "reference_manifest_sha256": "a0f9df851af6b2a214b6e8ecfd616987b5298c39492150493352d35839bb866c",
+    "upstream_revision": "39a4089fe72ad9f055ed6fdb9746abdcfebc4d81"
+  },
+  "pdf_backend_run": {
+    "entry": "frontend.backend_pipeline.run_pipeline_background with original PDF",
+    "started_at": "2026-10-31T13:47:09.544469+00:00",
+    "completed_at": "2026-10-31T13:52:00.574631+00:00",
+    "run_id": "repository_1a0eff6d42614cd6af71374a2d9552b6",
+    "producer_snapshot": {
+      "before_and_after_source_map_sha256": "58baafacb25ece13df5c156de07c115d856c794d222f9146c53d14cae3bd5fb9",
+      "hash_encoding": "SHA-256 of compact key-sorted UTF-8 JSON of the 201 recorded relative paths and their SHA-256 values",
+      "matching_git_source_revision": "31249f572ebdd8b77762d819423509c9395dd41b",
+      "files_verified": 201,
+      "exact_matches": 166,
+      "matches_after_line_ending_conversion": 35
+    },
+    "execution": {
+      "argv": [
+        "python",
+        "main.py",
+        "--dataname",
+        "cora",
+        "--epochs",
+        "50",
+        "--lambd",
+        "1e-3",
+        "--dfr",
+        "0.1",
+        "--der",
+        "0.4",
+        "--lr2",
+        "1e-2",
+        "--wd2",
+        "1e-4"
+      ],
+      "representation_epochs": 50,
+      "linear_evaluation_epochs": 2000,
+      "optimizer_updates": 2050,
+      "natural_return": true,
+      "paper_metrics_verified": false
+    },
+    "dataset_class": "CoraGraphDataset",
+    "framework_version": "1.1.2",
+    "independent_public_benchmark": {
+      "status": "verified",
+      "raw_files_match": true,
+      "public_masks_match": true,
+      "reference_url": "https://github.com/tkipf/gcn/tree/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/data",
+      "split_source_url": "https://github.com/tkipf/gcn/blob/39a4089fe72ad9f055ed6fdb9746abdcfebc4d81/gcn/utils.py",
+      "dataset": "cora",
+      "observations": 1,
+      "raw_mismatches": [],
+      "mask_mismatches": []
+    },
+    "on_disk_files_rehashed": {
+      "ind.cora_v2.x": {
+        "sha256": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+        "bytes": 22119,
+        "role": "raw"
+      },
+      "ind.cora_v2.y": {
+        "sha256": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+        "bytes": 4054,
+        "role": "raw"
+      },
+      "ind.cora_v2.tx": {
+        "sha256": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+        "bytes": 148025,
+        "role": "raw"
+      },
+      "ind.cora_v2.ty": {
+        "sha256": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+        "bytes": 28135,
+        "role": "raw"
+      },
+      "ind.cora_v2.allx": {
+        "sha256": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+        "bytes": 257305,
+        "role": "raw"
+      },
+      "ind.cora_v2.ally": {
+        "sha256": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+        "bytes": 47959,
+        "role": "raw"
+      },
+      "ind.cora_v2.graph": {
+        "sha256": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+        "bytes": 59847,
+        "role": "raw"
+      },
+      "ind.cora_v2.test.index": {
+        "sha256": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+        "bytes": 5000,
+        "role": "raw"
+      },
+      "cora_v2_dgl_graph.bin": {
+        "sha256": "815dcf76f7036ad9a69cb3edb559d44fc22e2c67275ca52f0c558802e10c7988",
+        "bytes": 15726120,
+        "role": "processed"
+      },
+      "cora_v2_dgl_graph.pkl": {
+        "sha256": "558645f950c66edb97c190741bc43ceb194dcfb462d229eca9c6dbc7740e1166",
+        "bytes": 31,
+        "role": "processed"
+      }
+    },
+    "public_masks": {
+      "train_mask": {
+        "count": 140,
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.bool",
+        "sha256": "b211325c561d6f73f978a4b0f3d44571c58eb70ca55a2aa27b9d4988344476c1"
+      },
+      "val_mask": {
+        "count": 500,
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.bool",
+        "sha256": "96c8f5dc197fc3c014b3d655f1c28d0d276221e867ca01d64f74edb39cfb7173"
+      },
+      "test_mask": {
+        "count": 1000,
+        "shape": [
+          2708
+        ],
+        "dtype": "torch.bool",
+        "sha256": "ec05c123cc125ff38ad3963cba5d85415a2e7b125dc68064bbf65fb0661644e6"
+      }
+    },
+    "processed_file_scope": "Both processed cache files matched their original run records. The independent benchmark checks the eight raw files and three recorded public masks.",
+    "original_artifact_sha256": {
+      "runtime_dataset_evidence.json": "7b23702d94912523fa5664c8758704f8110de42f5ccad33c572fe7170731f3f0",
+      "result.json": "6b4ee31c81f86f56f5e42ac8c9d038cbbda8d2f31f67c2f82ffe73861fd9a719",
+      "From_Canonical_Correlation_Ana_20261031_214719.result.json": "6b4ee31c81f86f56f5e42ac8c9d038cbbda8d2f31f67c2f82ffe73861fd9a719",
+      "issue34_ccassg_canonical_real_pdf_final3_20261031.json": "5df1b1555147b06914cf1439591efeb858c39205cddde7ba9b015fa9a91a16b7",
+      "issue34_ccassg_canonical_final_audit_final3_20261031.json": "941d5c6c54269c84d1256bd764e3fd358f9f7f2b37c1c7b86eb48b6130a1ce1b"
+    },
+    "original_audit": {
+      "passed": 66,
+      "total": 66
+    }
+  },
+  "native_maintenance_run": {
+    "date": "2026-10-16",
+    "entry": "Original author command, native maintenance regression",
+    "producer_git": "f6cf0b985518cbd15c695a4dbfe7a9e2f0d14a0c",
+    "receipt": "docs/evidence/ccassg_dgl_dataset_regression_20261016.json",
+    "receipt_sha256": "844cd65b1c441cf1ead826cef4e8f309b99e16d8f331ff93d251d6f66f292c4d",
+    "representation_epochs": 50,
+    "linear_evaluation_epochs": 2000,
+    "optimizer_updates": 2050,
+    "original_stdout_sha256": "9b1eb93a7562f0886a21b0ad91c92b0123665c3fc687ade4f564d6d44f05f52e",
+    "benchmark_status": "verified",
+    "raw_files_verified": 8,
+    "public_masks_verified": 3,
+    "processed_files_rehashed": {
+      "cora_v2_dgl_graph.bin": {
+        "sha256": "1dbb3eeb05d07824b52f8edc38461b44ce1acdf8673bb04db0b63a2e13fd195c",
+        "bytes": 15726120,
+        "role": "processed"
+      },
+      "cora_v2_dgl_graph.pkl": {
+        "sha256": "558645f950c66edb97c190741bc43ceb194dcfb462d229eca9c6dbc7740e1166",
+        "bytes": 31,
+        "role": "processed"
+      }
+    }
+  },
+  "browser_upload_run": {
+    "date": "2026-10-12",
+    "entry": "real_browser_pdf_upload",
+    "run_id": "repository_3e3ee28e63ab44d882bd61e31dac039f",
+    "producer_git_base": "49beb9a940ebf3bbb5b699553429fa66812eec93",
+    "source_freeze_sha256": "1b6f1a3af95f8136b6f0aa382b3feb4c73bee239ce0d4c70a064a32456f29879",
+    "receipt": "docs/ccassg_author_execution_20261012.json",
+    "receipt_sha256": "b6550a1aba923d07ac2c65761407493ea66ef60c7bf63d93ed4c8d942576b620",
+    "optimizer_updates": 2050,
+    "dataset_provenance_verified": false,
+    "benchmark_status": "unavailable",
+    "reason": "Retained browser receipt contains dataset counts but no per-file or mask digests. The Oct 31 observation belongs to another run."
+  }
+}

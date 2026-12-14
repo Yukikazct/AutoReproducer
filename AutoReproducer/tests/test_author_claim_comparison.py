@@ -1,6 +1,7 @@
 """Comparisons are evidence bound and never replace code completion checks."""
 from copy import deepcopy
 import hashlib
+import io
 import json
 from unittest.mock import Mock
 
@@ -370,6 +371,90 @@ def test_flat_table_value_must_belong_to_the_correct_dataset_column(sources):
         validate_comparisons(payload, packet, fixture['workspace'], records)
 
 
+@pytest.mark.parametrize('previous_table,caption,matching_caption', [
+    pytest.param('', 'Table 2: Training time in seconds to reach a target accuracy.', True,
+                 id='accuracy-is-a-target'),
+    pytest.param('Table 1: Average accuracy across splits.\nDataset Accuracy\nOld 100\n',
+                 'Table 2: Training time in seconds.', False, id='accuracy-belongs-to-previous-table'),
+])
+def test_positioned_cell_without_reported_metric_keeps_values_without_difference(
+        sources, previous_table, caption, matching_caption):
+    fixture, packet, records, payload = sources
+    header = 'Method SignGrid Other Grid'
+    row = 'Signal Linear 81.5 79.4'
+    citation = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(p for p in packet['pdf']['pages'] if p['page'] == citation['page'])
+    page['text'] = previous_table + '\n'.join([header, row, caption])
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    citation['quote'] = page['text']
+    proposal = payload['comparisons'][0]['reference']
+    proposal.update(value=81.5, value_quote=row, column_quote=header, runs=None, aggregation='unknown')
+    physical_caption = caption if matching_caption else caption.removesuffix('.')
+    layout = previous_table + '\n'.join([physical_caption, 'Method           SignGrid       OtherGrid',
+                                         'Signal Linear    81.5           79.4'])
+
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records,
+                                   allow_reference_only=True, layout_reader=lambda _: layout)
+    compared, = rows
+    paper = compared['reference']
+    assert paper['column_verified'] is True
+    located = paper['column_evidence']
+    assert located['cell_quote'] == '81.5'
+    assert located['positioned_table'].get('caption_quote') == (caption if matching_caption else None)
+    assert paper['metric_evidence']['status'] == 'unknown'
+    assert paper['value'] == 81.5 and compared['actual']['value'] == 1.0
+    assert compared['status'] == 'reference_only'
+    assert compared['difference'] is None and compared['relative_difference'] is None
+
+
+@pytest.mark.parametrize('target', ['1', '2', 'different_method'])
+def test_ordinary_comparison_keeps_the_requested_table_selection(sources, target):
+    fixture, packet, records, payload = _flat_table(sources)
+    ref = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(page for page in packet['pdf']['pages'] if page['page'] == ref['page'])
+    page['text'] = page['text'].replace(ref['quote'], 'Table 1: Results.\n' + ref['quote'])
+    page['text'] += '\nTable 2: Alternative split.\nMethod OtherGrid SignGrid\nSignal Linear test 92 89\n'
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    packet['experiment_request'] = {'method': 'Signal Linear', 'dataset': 'SignGrid', 'table': target}
+    if target == 'different_method':
+        packet['experiment_request'].update(table='1', method='Signal Linear+')
+    if target != '1':
+        with pytest.raises(ValueError, match='requested'):
+            validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+        return
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    assert rows[0]['reference']['requested_table_evidence']['table'] == '1'
+
+
+def test_numbered_table_resolves_only_the_paper_dataset_label(sources):
+    fixture, packet, records, payload = sources
+    caption = 'Table 3: Mean test accuracy (%) over 2 datasets.'
+    header = 'Method Other. Sign. Avg. Rank'
+    row = 'Linear 89±2 (0) 95±3 (0, 3-4) 1.0'
+    page = next(p for p in packet['pdf']['pages'] if p['page'] == 3)
+    page['text'] = '\n'.join([caption, header, 'Baseline 76±2 (0) 84±3 (0) 2.0', row,
+        'We evaluate using 2 datasets: OtherGrid and SignGrid. We report the mean in Table 3. '
+        'The values in the parentheses denote neighborhood layers.'])
+    page['sha256'] = hashlib.sha256(page['text'].encode()).hexdigest()
+    next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')['quote'] = page['text']
+    packet['experiment_request'] = {'table': '3', 'method': 'Linear', 'dataset': 'SignGrid'}
+    proposal = payload['comparisons'][0]
+    proposal['actual_context'].update(method='Linear')
+    proposal['reference'].update(method='Linear', dataset='Sign.', value=95, std=3, value_quote=row,
+                                 column_quote=header, column_labels=['Sign.'], metric_quote=caption)
+    checked, _ = validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+    result, = checked
+    reference = result['reference']
+    assert result['status'] == 'reference_only' and result['within_tolerance'] is False
+    assert result['meets_reference'] is True
+    assert result['difference'] == pytest.approx(5.0)
+    assert reference['dataset'] == 'SignGrid' and reference['requested_table_evidence']['table'] == '3'
+    assert reference['column_evidence']['dataset_definition']['label'] == 'Sign.'
+    proposal['actual_context']['dataset'] = 'OtherGrid'
+    with pytest.raises(ValueError, match='Actual experiment'):
+        validate_comparisons(payload, packet, fixture['workspace'], records, allow_reference_only=True)
+
+
 @pytest.mark.parametrize('separator', ['±', '+/-', '\x06'])
 def test_reference_deviation_cannot_come_from_another_dataset_column(sources, separator):
     import hashlib
@@ -570,6 +655,37 @@ def _replace_comparison_table(sources, header, row, caption='Test accuracy (%) i
     paper['quote'] = text
     payload['comparisons'][0]['reference'].update(value_quote=row, column_quote=header)
     return fixture, packet, records, payload
+
+
+@pytest.mark.parametrize('paper, actual, direction, within, met', [
+    (100.0, .95, 'higher', True, True),
+    (80.0, .76, 'higher', True, True),
+    (60.0, .63, 'lower', True, True),
+    (60.0, .630001, 'lower', False, False),
+    (60.0, .630001, 'higher', False, True),
+    (80.0, .759999, 'higher', False, False),
+    (80.0, .759999, 'lower', False, True),
+    (0.0, 0, 'lower', True, True),
+    (0.0, .001, 'lower', False, False),
+    (0.0, .001, 'higher', False, True),
+])
+def test_comparison_and_score_share_the_inclusive_boundary(sources, paper, actual, direction, within, met):
+    from src.reproducibility_analysis import analysis_config, build_analysis
+
+    fixture, packet, records, payload = _replace_comparison_table(
+        sources, 'Method SignGrid OtherGrid', f'Signal Linear test {paper} 98.0')
+    payload['comparisons'][0]['reference']['value'] = paper
+    payload['comparisons'][0]['direction'] = direction
+    record = next(row for row in records if row['split'] == 'test')
+    record['value'] = actual
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records)
+    assert rows[0]['within_tolerance'] is within
+    assert rows[0]['meets_reference'] is met
+    comparison = {'metric_records': [record], 'comparisons': rows}
+    data = {'reproducibility_analysis_config': analysis_config(),
+            'validation': {'author_claim_comparison': comparison}}
+    analysis = build_analysis(data, {'execution': {'status': 'completed'}})
+    assert analysis['metrics'][0]['score'] == (100 if within else 0)
 
 
 def test_complete_multilevel_header_is_bound_to_hashed_page(sources):
@@ -795,6 +911,51 @@ def test_malformed_comparison_response_is_retained_and_corrected_with_current_fe
     assert 'BROKEN_CURRENT_RESPONSE' in feedback and 'line 1' in feedback
     assert 'valid JSON object' in feedback and len(feedback) <= 12000
     assert attempts[1]['status'] == 'validated' and attempts[1]['proposal'] == payload
+
+
+@pytest.mark.parametrize('partial', [
+    '{\n  "citations": [{"quote":"first line ends in an open string',
+    '{"comparisons":[{"settings":{"reason":"line with an escaped quote \\"',
+    '{"comparisons":[{"actual_id":',
+    None,
+])
+def test_measured_reasoning_cutoff_uses_existing_comparison_correction(sources, monkeypatch, partial):
+    from src.llm import llm_client
+    fixture, packet, _, good = sources
+    rejected_semantics = deepcopy(good)
+    rejected_semantics['comparisons'][0]['actual_id'] = 'absent_from_original_execution'
+    requests = []
+    usage = []
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        assert len(requests) <= 2
+        first = len(requests) == 1
+        first_content = partial if partial is not None else json.dumps(rejected_semantics)
+        message = {'content': first_content if first else json.dumps(good), 'reasoning_content': 'private provider text'}
+        return io.BytesIO(json.dumps({'choices': [{'message': message, 'finish_reason': 'length' if first else 'stop'}],
+            'usage': {'prompt_tokens': 20, 'completion_tokens': 100, 'total_tokens': 120,
+                      'completion_tokens_details': {'reasoning_tokens': 85 if first else 0}}}).encode())
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = llm_client.LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash',
+        api_key='test-credential-for-comparison', usage_hook=lambda **kw: usage.append(kw))
+    result = compare_author_claims(client, packet, fixture['proposal'], fixture['workspace'], actual_execution())
+    rejected, accepted = result['extraction_attempts']
+    assert client.get_call_count() == len(requests) == len(usage) == 2
+    if partial is None:
+        assert result['status'] == 'partial' and result['validation_errors']
+        assert rejected['status'] == 'validation_failed' and 'correction_transport' not in rejected
+        assert 'thinking' not in requests[1]
+    else:
+        assert result['status'] == 'compared' and accepted['status'] == 'validated'
+        assert rejected['correction_transport'] == 'disable_thinking_after_truncated_json'
+        assert requests[1]['thinking'] == {'type': 'disabled'}
+    assert rejected['transport'] == {'prompt_tokens': 20, 'completion_tokens': 100, 'total_tokens': 120,
+                                     'reasoning_tokens': 85, 'finish_reason': 'length'}
+    assert accepted['transport']['finish_reason'] == 'stop' and client.total_completion_tokens == 200
+    assert 'thinking' not in requests[0]
+    assert 'Correction feedback' in requests[1]['messages'][-1]['content']
+    assert not client.has_reasoning_cutoff_retry('author_claim_comparison')
+    assert 'private provider text' not in json.dumps(result) and client.api_key not in json.dumps(result)
 
 
 def test_each_malformed_response_has_its_own_attempt_and_finite_retry(sources):

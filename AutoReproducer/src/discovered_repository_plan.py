@@ -168,7 +168,7 @@ def _read_dataset_summary(workspace, name, expected):
 
 
 def build_evidence_packet(pdf_path, workspace, snapshot, *, max_files=32, max_source_bytes=180000,
-                          for_identity_review=False):
+                          for_identity_review=False, reserve_protocol_reads=False):
     """Keep every PDF page and bounded, hash-checked source; omit local paths."""
     from src.pdf_input import extract_pdf_input
     raw = Path(pdf_path).read_bytes()
@@ -212,12 +212,24 @@ def build_evidence_packet(pdf_path, workspace, snapshot, *, max_files=32, max_so
                     dataset_summary_bytes += len(summary["text"])
             except (ValueError, OSError, ImportError, zipfile.BadZipFile):
                 pass  # Optional summaries never replace the original data.
+    candidates = sorted((name for name, item in inventory.items()
+                         if item["text_available"] and item["bytes"] <= max_source_bytes), key=_priority)
+    source_files = max(64, max_files)
+    preload_files, preload_bytes = max_files, max_source_bytes
+    if reserve_protocol_reads:
+        if len(candidates) > source_files:
+            preload_files = min(max_files, source_files // 2)
+        if sum(inventory[name]["bytes"] for name in candidates) > max_source_bytes:
+            preload_bytes = max_source_bytes // 2
+            # Keep priority order among files that fit. If none is readable,
+            # the smallest larger file leaves the most room after the required first read.
+            candidates.sort(key=lambda name: max(0, inventory[name]["bytes"] - preload_bytes))
     selected, size = {}, 0
-    for name in sorted(inventory, key=_priority):
+    for name in candidates:
+        if len(selected) >= preload_files:
+            break
         item = inventory[name]
-        if not item["text_available"] or len(selected) >= max_files:
-            continue
-        if size + item["bytes"] > max_source_bytes:
+        if size + item["bytes"] > (preload_bytes if selected else max_source_bytes):
             continue
         try:
             source = _read_source(workspace, name, item["sha256"])
@@ -242,7 +254,7 @@ def build_evidence_packet(pdf_path, workspace, snapshot, *, max_files=32, max_so
                 "repository_links": list(document.repository_links)},
         "repository": {"url": url, "revision": revision, "files": selected},
         "file_inventory": inventory,
-        "limits": {"source_bytes": max_source_bytes, "source_files": max(64, max_files),
+        "limits": {"source_bytes": max_source_bytes, "source_files": source_files,
                    "dataset_summary_bytes": 160000,
                    "training_timeout_s": 7200, "relative_tolerance": RELATIVE_TOLERANCE},
     }
@@ -335,6 +347,11 @@ def _planning_view(packet):
     view['source_catalog'] = {name: {'already_read': name in packet['repository']['files'],
                                    'bytes': entry['bytes']}
         for name, entry in packet['file_inventory'].items() if entry.get('text_available')}
+    sources = packet['repository']['files']
+    if 'source_bytes' in packet['limits'] and 'source_files' in packet['limits']:
+        view['remaining_source_budget'] = {
+            'bytes': max(0, packet['limits']['source_bytes'] - sum(item['bytes'] for item in sources.values())),
+            'files': max(0, packet['limits']['source_files'] - len(sources))}
     view['dataset_catalog'] = {name: {'summary_available': bool(entry.get('dataset_evidence')), 'bytes': entry['bytes']}
         for name, entry in packet['file_inventory'].items() if name.lower().endswith('.npz') and entry['bytes'] <= 2 * 1024 * 1024}
     if view.get('experiment_protocol'):
@@ -347,6 +364,10 @@ def _planning_view(packet):
         if entry.get("dataset_evidence"):
             entry["dataset_evidence"].pop("text")
     view["evidence_excerpts"] = _planning_excerpts(packet)
+    from src.split_counts import seeded_split_hint
+    split = seeded_split_hint(packet, view['evidence_excerpts'])
+    if split:
+        view['program_detected_seeded_split'] = split
     from src.native_loop import discover_native_selections
     view['program_detected_native_selections'] = discover_native_selections(packet['repository']['files'])
     if packet.get('author_execution_only') is True:
@@ -738,9 +759,33 @@ def _author_imports(packet, step, *, include_sources=False, device=None, workspa
             'ignored_import_paths': ignored_paths} if include_sources else imports
 
 
-def _effective_author_parameters(packet, step):
+def _list_argument_values(argv, index, nargs):
+    flag, attached, value = argv[index].partition('=')
+    end = index + 1
+    if attached:
+        values = [value]
+    else:
+        while end < len(argv):
+            token = argv[end]
+            # argparse treats these negative numbers as positional values, even without quoting.
+            if token.startswith('-') and token != '-' and not re.fullmatch(r'-\d+|-\d*\.\d+', token):
+                break
+            end += 1
+        values = argv[index + 1:end]
+    if not values or nargs != '+' and len(values) != nargs:
+        raise PlanEvidenceError('Documented list option disagrees with its author-declared argument count: ' + flag)
+    return values, end
+
+
+def _supported_list_arity(node):
+    return isinstance(node, ast.Constant) and (node.value == '+' or type(node.value) is int and node.value >= 1)
+
+
+def _effective_author_parameters(packet, step, workspace=None):
     """Resolve literal argparse defaults and the validated author's actual flags."""
     sources = _author_imports(packet, step, include_sources=True)['sources']
+    argv = step['argv']
+    entry = (Path(step.get('cwd', '.')) / argv[2 if argv[1] == '-u' else 1]).as_posix()
     definitions, flags = {}, {}
     for path in sources:
         source = packet['repository']['files'][path]
@@ -764,8 +809,19 @@ def _effective_author_parameters(packet, step):
             implicit = False if action=='store_true' else True if action=='store_false' else None
             default = literal('default', unresolved) if 'default' in kw else implicit
             converter = kw.get('type')
+            nargs = kw.get('nargs')
+            if nargs is not None and (path != entry or set(kw) - {
+                    'type', 'action', 'dest', 'required', 'default', 'nargs', 'metavar', 'help'}
+                    or any(not isinstance(arg, ast.Constant) or not isinstance(arg.value, str)
+                           for arg in node.args)
+                    or any(key in kw and not isinstance(kw[key], ast.Constant)
+                           for key in ('dest', 'action', 'required'))):
+                raise PlanEvidenceError('Author argparse declaration requires unsupported dynamic/action semantics: '
+                                        + str(dest), category='runtime_unsupported')
             if (action not in {'store', 'store_true', 'store_false'}
-                    or 'nargs' in kw or 'const' in kw
+                    or nargs is not None and (not _supported_list_arity(nargs) or action != 'store'
+                                              or default is not None and not isinstance(default, list))
+                    or 'const' in kw
                     or converter is not None and not (isinstance(converter, ast.Name)
                                                      and converter.id in {'str','int','float','bool'})):
                 raise PlanEvidenceError('Author argparse declaration requires unsupported dynamic/action semantics: '
@@ -777,12 +833,16 @@ def _effective_author_parameters(packet, step):
             declaration = {'value':default,'action':action,'type':converter,'required':literal('required', False),
                 'source':{'source':'repository','path':path,'quote':ast.get_source_segment(source['text'],node),
                           'sha256':source['sha256'],'revision':packet['repository']['revision']}}
+            if nargs is not None:
+                declaration['nargs'] = nargs.value
+            previous = {dest}.union(flags[option] for option in options if option in flags) & definitions.keys()
+            if previous and (nargs is not None or any('nargs' in definitions[key] for key in previous)):
+                raise PlanEvidenceError('Ambiguous author argparse list option: ' + str(dest))
             if dest in definitions and definitions[dest]['value']!=default:
                 raise PlanEvidenceError('Ambiguous author argparse defaults: ' + dest)
             definitions[dest] = declaration
             for option in options:
                 flags[option] = dest
-    argv = step['argv']
     index = 3 if argv[1]=='-u' else 2
     provided = set()
     while index < len(argv):
@@ -800,6 +860,15 @@ def _effective_author_parameters(packet, step):
                 raise PlanEvidenceError('Boolean author action cannot take an explicit value: ' + flag)
             definition['value'] = action=='store_true'
             index += 1
+        elif 'nargs' in definition:
+            values, index = _list_argument_values(argv, index, definition['nargs'])
+            converter = {'str':str,'int':int,'float':float,'bool':bool}[definition['type']]
+            try:
+                definition['value'] = [converter(token) for token in values]
+            except (ValueError, OverflowError) as exc:
+                raise PlanEvidenceError('Invalid author list option value for ' + flag) from exc
+            if any(isinstance(v, float) and not math.isfinite(v) for v in definition['value']):
+                raise PlanEvidenceError('Author list option needs finite values: ' + flag)
         else:
             if not sep:
                 index += 1
@@ -813,11 +882,15 @@ def _effective_author_parameters(packet, step):
         if definition['required'] and name not in provided:
             raise PlanEvidenceError('Selected author command omitted a required option: ' + name)
     from src.author_configuration import ConfigurationUnsupported, resolve_configured_parameters
-    entry = (Path(step.get('cwd', '.')) / argv[2 if argv[1] == '-u' else 1]).as_posix()
     try:
         definitions.update(resolve_configured_parameters(packet['repository']['files'], entry, definitions,
                                                         packet['repository']['revision']))
     except ConfigurationUnsupported as exc:
+        raise PlanEvidenceError(str(exc), category='runtime_unsupported') from exc
+    from src.author_repetition_parameter import bind_repetition_parameters
+    try:
+        bind_repetition_parameters(packet, workspace, entry, step, definitions)
+    except ValueError as exc:
         raise PlanEvidenceError(str(exc), category='runtime_unsupported') from exc
     return definitions
 
@@ -987,7 +1060,30 @@ def _requirements(value, citations, packet, device="cpu", step=None, *, datasets
             "declared_runtime_pins": sorted(set(declared_pins)), "deferred_runtime_imports": deferred}
 
 
-def _datasets(items, citations, packet, workspace, *, selected_steps=None):
+def _check_prepared_loader(source, loader, workspace):
+    """Only a prepared, complete output tree of this exact loader can be replayed."""
+    from src.artifact_io import digest
+    if (source.get('verified') is not True or source.get('loader') != loader
+            or not isinstance(source.get('files'), dict) or not source['files']):
+        raise PlanEvidenceError('Prepared files do not bind the reviewed author loader')
+    root = workspace_path(workspace, loader['root'], 'prepared loader root', must_exist=True, forbid_git=True)
+    actual = set()
+    base = Path(workspace).resolve()
+    for path in root.rglob('*'):
+        name = path.relative_to(base).as_posix()
+        target = workspace_path(workspace, name, 'prepared loader output', must_exist=True, forbid_git=True)
+        if target.is_dir():
+            continue
+        record = source['files'].get(name)
+        if (not isinstance(record, dict) or not target.is_file() or target.stat().st_size != record.get('bytes')
+                or not target.stat().st_size or digest(target) != record.get('sha256')):
+            raise PlanEvidenceError('Prepared author loader output differs from its original receipt')
+        actual.add(name)
+    if actual != set(source['files']):
+        raise PlanEvidenceError('Prepared author loader output is incomplete')
+
+
+def _datasets(items, citations, packet, workspace, *, selected_steps=None, prepared_sources=()):
     if items == [] and packet.get('author_execution_only') is True:
         # Running an author program does not certify full dataset provenance.
         # Keep unknown provenance explicit rather than blocking its first run.
@@ -995,12 +1091,17 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
     if not isinstance(items, list) or not 1 <= len(items) <= 16:
         raise PlanEvidenceError("An experiment needs explicit full-data preparation evidence")
     result, targets = [], set()
-    for item in items:
+    if prepared_sources and len(prepared_sources) != len(items):
+        raise PlanEvidenceError('Prepared dataset receipts differ from the reviewed plan')
+    for index, item in enumerate(items):
         if not isinstance(item, dict):
             raise PlanEvidenceError("Invalid dataset declaration")
         relaxed = packet.get('author_execution_only') is True
         refs = [] if relaxed else _references(item.get("citations"), citations)
         accepted = {"kind": item.get("kind"), "citations": [key for key in item.get("citations", []) if key in citations]}
+        prepared = prepared_sources[index] if prepared_sources else {}
+        if prepared_sources and (not isinstance(prepared, dict) or prepared.get('kind') != item.get('kind')):
+            raise PlanEvidenceError('Prepared dataset kind differs from the reviewed plan')
         if item.get("kind") == "bundled":
             if not relaxed:
                 _references(item.get("citations"), citations, "repository")
@@ -1026,13 +1127,15 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
                 if len(paths) != 1 or not isinstance(item['extract_to'], str):
                     raise PlanEvidenceError('Bundled ZIP extraction needs one fixed archive and a relative destination')
                 from src.bundled_archives import inspect_bundled_zip
-                extraction = inspect_bundled_zip(workspace, paths[0], hashes[paths[0]], item['extract_to'])
+                extraction = inspect_bundled_zip(workspace, paths[0], hashes[paths[0]], item['extract_to'],
+                    prepared_files=prepared.get('extracted_files') if prepared.get('verified') is True else None)
                 for name in extraction['files']:
-                    if name in targets:
+                    if name in targets or name in packet['file_inventory']:
                         raise PlanEvidenceError('Bundled ZIP duplicates another dataset target')
                     targets.add(name)
                 accepted['extraction'] = extraction
         elif item.get("kind") == "https":
+            from src.artifact_io import digest
             url = item.get("url")
             parsed = urlsplit(url) if isinstance(url, str) else None
             if (parsed is None or parsed.scheme != "https" or not parsed.hostname
@@ -1048,7 +1151,14 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
                 raise PlanEvidenceError("External data needs published checksum and byte-size evidence")
             name = item.get("target")
             path = workspace_path(workspace, name, "prepared dataset", forbid_git=True)
-            if name in targets or name in packet["file_inventory"] or path.exists():
+            if name in targets or name in packet["file_inventory"]:
+                raise PlanEvidenceError("Prepared dataset cannot overwrite repository files")
+            if prepared_sources:
+                if (prepared.get('verified') is not True or prepared.get('target') != name
+                        or prepared.get('url') != url or prepared.get('sha256') != sha or prepared.get('bytes') != size
+                        or not path.is_file() or path.stat().st_size != size or digest(path) != sha):
+                    raise PlanEvidenceError('Prepared HTTPS data differs from the reviewed download')
+            elif path.exists():
                 raise PlanEvidenceError("Prepared dataset cannot overwrite repository files")
             targets.add(name)
             accepted.update(url=url, target=name, sha256=sha, bytes=size)
@@ -1059,7 +1169,7 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
             train = next(step for step in selected_steps if step['kind'] == 'train')
             try:
                 loader = compile_author_loader(item, packet['repository']['files'], workspace, train,
-                                               _effective_author_parameters(packet, train))
+                                               _effective_author_parameters(packet, train, workspace))
             except ValueError as exc:
                 candidates = _bundled_planetoid_options(packet)
                 selected = (packet.get('experiment_protocol') or {}).get('dataset', {}).get('name', '').casefold()
@@ -1077,11 +1187,14 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
             if not cited(loader['path'], loader['definition']) or not cited(loader['call']['path'], loader['call']['quote']):
                 raise PlanEvidenceError('Author data loading needs citations for its complete original function and selected call')
             root = loader['root']
-            if (root in targets or any(name == root or name.startswith(root + '/') for name in packet['file_inventory'])
-                    or workspace_path(workspace, root, 'original loader root', forbid_git=True).exists()):
-                raise PlanEvidenceError('Original data loader root must be a fresh directory inside the author repository')
-            targets.add(root)
             accepted.update(loader)
+            replay = prepared.get('verified') is True
+            if (root in targets or any(name == root or name.startswith(root + '/') for name in packet['file_inventory'])
+                    or not replay and workspace_path(workspace, root, 'original loader root', forbid_git=True).exists()):
+                raise PlanEvidenceError('Original data loader root must be a fresh directory inside the author repository')
+            if replay:
+                _check_prepared_loader(prepared, accepted, workspace)
+            targets.add(root)
         elif item.get('kind') == 'author_runtime':
             from src.runtime_dataset_evidence import compile_runtime_dataset
             accepted = compile_runtime_dataset(item, packet, workspace, citations)
@@ -1089,6 +1202,99 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None):
             raise PlanEvidenceError('Dataset needs bundled files, evidenced HTTPS bytes, or a reviewed original author loader')
         result.append(accepted)
     return result
+
+
+def _readme_arguments_for_script(arguments, name, refs, packet, workspace, step):
+    """Bind one full argument-only README line to the sole evidenced training CLI."""
+    files = packet['repository']['files']
+    cwd = step.get('cwd', '.')
+    if (step['kind'] != 'train' or not arguments or Path(name).parent.as_posix() != cwd
+            or not any(ref.get('source') == 'repository' and ref.get('path') == name
+                       for ref in refs)):
+        return None
+    matched = False
+    for ref in refs:
+        path = ref.get('path', '')
+        if (ref.get('source') != 'repository' or Path(path).stem.lower() != 'readme'
+                or Path(path).parent.as_posix() != cwd):
+            continue
+        readme = _read_source(workspace, path, packet['file_inventory'][path]['sha256'])
+        for line in readme['text'].splitlines():
+            line = line.strip()
+            if not line.startswith('-') or line not in ref['quote']:
+                continue
+            try:
+                matched = shlex.split(line) == arguments
+            except ValueError:
+                continue
+            if matched:
+                break
+        if matched:
+            break
+    if not matched:
+        return None
+
+    from src.author_cli_inference import infer_cli
+    from src.author_command_inference import _review_entrypoint, _training_evidence
+    inventory = packet['file_inventory']
+    options = {token.split('=', 1)[0] for token in arguments if token.startswith('-') and not _NUMBER.fullmatch(token)}
+    for path, entry in inventory.items():
+        if not path.endswith('.py'):
+            continue
+        if path not in files:
+            return None  # An unread script could also consume these arguments.
+        source = _read_source(workspace, path, entry['sha256'])['text']
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            return None
+        cli = infer_cli(source, inventory=inventory, source_path=path, cwd=cwd)
+        if path == name:
+            if not cli or not cli['parsed'] or not cli['complete']:
+                return None
+            if not options.issubset(flag for option in cli['options'] for flag in option['flags']):
+                return None
+            parameters = _effective_author_parameters(packet, step)
+            selected = [{'dest': key, 'value': value['value']} for key, value in parameters.items()]
+            if not _training_evidence(tree, source, selected):
+                return None
+        elif (cli or _review_entrypoint(tree, path, set(), None) or _training_evidence(tree, source)
+              or any(isinstance(node, ast.Attribute) and node.attr in {'argv', 'parse_args', 'parse_known_args'}
+                     for node in ast.walk(tree))):
+            return None
+    return arguments
+
+
+def _cited_literal_command(argv, cwd, refs, packet, workspace):
+    """Bind all argv atoms to one cited physical line of the frozen launcher."""
+    for ref in refs:
+        path = ref.get('path', '')
+        document = Path(path)
+        if ref.get('source') != 'repository' or document.parent != Path(cwd) or (
+                document.suffix.lower() not in {'.sh', '.md', '.rst'} and document.name.lower() != 'readme'):
+            continue
+        quote = ref['quote']
+        source = None
+        for line in re.finditer(r'(?m)^[ \t]*(python3?[ \t]+[^\r\n]*)', quote):
+            command = line[1]
+            if re.search(r'[#$`\\;&|<>*?{}~\[\]]', command):
+                continue
+            try:
+                tokens = shlex.split(command)
+            except ValueError:
+                continue
+            if tokens != argv:
+                continue
+            if source is None:
+                source = _read_source(workspace, path, ref['sha256'])['text']
+            for cited in re.finditer(re.escape(quote), source):
+                start = cited.start() + line.start(1)
+                line_start = source.rfind('\n', 0, start) + 1
+                line_end = source.find('\n', start)
+                original = source[line_start:line_end if line_end >= 0 else len(source)]
+                if original.strip() == command.strip():
+                    return True
+    return False
 
 
 def _steps(items, citations, packet, workspace, *, device=None):
@@ -1126,22 +1332,30 @@ def _steps(items, citations, packet, workspace, *, device=None):
         refs = ([citations[key] for key in item.get('citations', []) if key in citations] if relaxed
                 else _references(item.get("citations"), citations, "repository"))
         quotes = "\n".join(ref["quote"] for ref in refs)
+        literal_command = not relaxed and _cited_literal_command(argv, cwd, refs, packet, workspace)
+        readme_arguments = None
+        if not relaxed and argv[position] not in quotes:
+            readme_arguments = _readme_arguments_for_script(
+                argv[position + 1:], name, refs, packet, workspace, {**item, 'entrypoint': entrypoint, 'argv': argv})
         placements = {}
         host_indices = (packet.get('execution_host') or {}).get('cuda_device_indices', [])
         runtime_values = {str(value) for value in host_indices}
-        for arg in argv[position:] if argv else []:
+        for index, arg in enumerate(argv[position:] if argv else []):
             if arg.split("=", 1)[0] in _FORBIDDEN_FLAGS:
                 raise PlanEvidenceError("A shortened diagnostic run cannot replace the author experiment")
             if relaxed:
                 continue  # Original CLI parsing determines supported flags and values.
+            if index == 0 and readme_arguments is not None:
+                continue
             # Runtime-only CPU selection is permitted, never tuning or data reduction.
             if arg in {"--no-cuda", "--cpu"}:
                 if arg not in quotes:
                     raise PlanEvidenceError("CPU selection must be a documented author option")
-            elif arg not in quotes and not (placements and arg in runtime_values):
+            elif arg not in quotes and not literal_command and not (placements and arg in runtime_values):
                 raise PlanEvidenceError(f"Author argv token has no source quote: {arg}")
         if not relaxed:
-            _verify_author_arguments(argv[position + 1:], quotes, packet, script=argv[position], placements=placements)
+            _verify_author_arguments(argv[position + 1:], quotes, packet, script=argv[position], placements=placements,
+                                     readme_arguments=readme_arguments, script_path=name, literal_command=literal_command)
         if item.get("env") or item.get("required", True) is not True:
             raise PlanEvidenceError("Planner cannot override the execution environment or optionalize training")
         # Author execution follows the command until it exits or is cancelled.
@@ -1239,9 +1453,11 @@ def _enumerated_command_values(quotes, script):
     return values
 
 
-def _verify_author_arguments(arguments, quotes, packet, *, script=None, placements=None):
+def _verify_author_arguments(arguments, quotes, packet, *, script=None, placements=None, readme_arguments=None,
+                             script_path=None, literal_command=False):
     """Accept author CLI defaults or exact documented flag/value pairs only."""
     defaults, boolean_flags, declared_flags = {}, set(), set()
+    list_options = {}
     for name, source in packet["repository"]["files"].items():
         if not name.endswith(".py"):
             continue
@@ -1256,6 +1472,9 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
                      and isinstance(arg.value, str) and arg.value.startswith("-")]
             declared_flags.update(flags)
             keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+            nargs = keywords.get("nargs")
+            if name == script_path and _supported_list_arity(nargs):
+                list_options.update(dict.fromkeys(flags, nargs.value))
             action = keywords.get("action")
             if isinstance(action, ast.Constant) and action.value in {"store_true", "store_false"}:
                 boolean_flags.update(flags)
@@ -1268,7 +1487,9 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
                             defaults.setdefault(flag, []).append(str(value))
                 except (ValueError, TypeError):
                     pass
-    documented = []
+    if list_options and not literal_command:
+        raise PlanEvidenceError('An author list option needs the complete literal command in one source citation')
+    documented = [readme_arguments] if readme_arguments is not None else []
     text = quotes.replace("\\\n", " ").replace("\\\r\n", " ")
     # Prose contractions and Python source contain unmatched shell quotes.
     # Parse individual original command lines so one unrelated apostrophe
@@ -1284,6 +1505,10 @@ def _verify_author_arguments(arguments, quotes, packet, *, script=None, placemen
         token = arguments[index]
         if not token.startswith('-') or token in {'-', '--'}:
             raise PlanEvidenceError("Only explicit documented author options are supported")
+        name = token.partition('=')[0]
+        if name in list_options:
+            _, index = _list_argument_values(arguments, index, list_options[name])
+            continue
         if "=" in token:
             flag, value = token.split("=", 1)
             consumed = 1
@@ -1328,7 +1553,7 @@ def _numeric_equal(left, right):
         return False
 
 
-def validate_plan(payload, packet, workspace):
+def validate_plan(payload, packet, workspace, *, prepared_sources=()):
     """Bind every executable/value claim to the immutable evidence packet."""
     if not isinstance(payload, dict) or payload.get("version") != 1:
         raise PlanEvidenceError("Unsupported discovered-repository plan version")
@@ -1350,17 +1575,26 @@ def validate_plan(payload, packet, workspace):
     if set(parameters) != set(parameter_citations):
         raise PlanEvidenceError("All author parameters must have individually scoped evidence")
     parameters, parameter_citations = deepcopy(parameters), deepcopy(parameter_citations)
+    effective_parameters = {}
     if packet.get('experiment_protocol'):
         train = next((step for step in payload.get('steps', []) if isinstance(step,dict) and step.get('kind')=='train'), None)
         if train is None:
             raise PlanEvidenceError('Cannot compile parameters without the selected author train step')
-        for name, declaration in _effective_author_parameters(packet, train).items():
+        effective_parameters = _effective_author_parameters(packet, train, workspace)
+        for name, declaration in effective_parameters.items():
             if name in parameters and parameters[name] != declaration['value']:
+                if declaration.get('tensor_shape_binding'):
+                    binding = declaration['tensor_shape_binding']
+                    raise PlanEvidenceError(f"Proposed parameter {name}={parameters[name]} conflicts with frozen "
+                        f"{binding['path']}[{binding['tensor_key']!r}].shape[{binding['axis']}]={declaration['value']}; "
+                        "the author overwrites the CLI/default before the native loop.")
                 raise PlanEvidenceError('Proposed parameter differs from actual author CLI/default: ' + name
                     + '; proposed=' + _canonical(parameters[name]) + ', actual=' + _canonical(declaration['value'])
                     + '. Preserve the frozen protocol argv; runtime device selection is not an author CLI value.')
             identifier = 'author_arg_' + _digest(name.encode())[:12]
             citations[identifier] = {'id':identifier, **declaration['source'], 'evidence_scope':'effective_author_argument'}
+            if declaration.get('tensor_shape_binding'):
+                citations[identifier]['tensor_shape_binding'] = deepcopy(declaration['tensor_shape_binding'])
             parameters[name] = declaration['value']
             parameter_citations[name] = list(dict.fromkeys([*(parameter_citations.get(name) or []), identifier]))
             binding = declaration.get('configuration_binding')
@@ -1399,7 +1633,8 @@ def validate_plan(payload, packet, workspace):
                                  "direction": direction, "tolerance_relative": RELATIVE_TOLERANCE,
                                  "citations": list(metric["citations"])})
     selected_steps = _steps(payload.get('steps'), citations, packet, workspace)
-    selected_datasets = _datasets(payload.get('datasets'), citations, packet, workspace, selected_steps=selected_steps)
+    selected_datasets = _datasets(payload.get('datasets'), citations, packet, workspace,
+                                  selected_steps=selected_steps, prepared_sources=prepared_sources)
     requirements_step = (next(step for step in selected_steps if step['kind'] == 'train')
                          if packet.get('experiment_protocol') or any(item['kind'] == 'author_loader' for item in selected_datasets)
                          else None)
@@ -1417,13 +1652,21 @@ def validate_plan(payload, packet, workspace):
         raise PlanEvidenceError("Independent full-test capture is required")
     refs = _references(capture.get("citations"), citations, "repository")
     capture = deepcopy(capture)
-    if (capture.get('kind') == 'torch_classification_series'
-            and isinstance(capture.get('expected_test_samples'), dict)):
-        from src.split_counts import compile_split_rule
+    from src.author_repetition_parameter import check_capture_partition
+    try:
+        check_capture_partition(capture, effective_parameters, refs, selected_datasets)
+    except ValueError as exc:
+        raise PlanEvidenceError(str(exc)) from exc
+    if capture.get('kind') == 'torch_classification_series':
+        from src.split_counts import compile_command_split, seeded_split_hint
+        samples = capture.get('expected_test_samples')
         train = next(step for step in accepted['steps'] if step['kind'] == 'train')
-        mode = _effective_author_parameters(packet, train).get('split', {}).get('value')
-        capture['expected_test_samples'] = compile_split_rule(capture['expected_test_samples'],
-            packet['repository']['files'], selected_mode=mode, references=refs)
+        if isinstance(samples, dict):
+            capture['expected_test_samples'] = compile_command_split(samples, packet, train, workspace, capture, refs)
+        elif hint := seeded_split_hint(packet, train=train, workspace=workspace):
+            raise PlanEvidenceError('The selected command computes test membership from all labels and per-run seeds. '
+                                    'Use the following original capture fields and cite all required evidence IDs: '
+                                    + _canonical(hint))
     counts = ["expected_optimizer_steps", "expected_test_samples"]
     if capture.get("kind") == "torch_classification_series":
         counts.append("expected_runs")
@@ -1452,6 +1695,15 @@ def validate_plan(payload, packet, workspace):
     capture_context = ({'selected_steps': accepted['steps'], 'selected_citations': list(citations.values())}
                        if isinstance(capture.get('expected_test_samples'), dict) else {})
     accepted["capture"] = _validate_capture(capture, packet, workspace, **capture_context)
+    if accepted['capture'].get('device') == 'cuda':
+        from src.author_environment import author_environment
+        # Environment discovery may load additional readme-linked shell files.
+        # Preserve the original, already-reviewed source packet on replay.
+        inputs = {'repository': {'files': dict(packet['repository']['files'])},
+                  'file_inventory': packet['file_inventory']}
+        declarations, _ = author_environment(inputs, workspace)
+        if 'CUBLAS_WORKSPACE_CONFIG' in declarations:
+            accepted['author_environment'] = {'CUBLAS_WORKSPACE_CONFIG': declarations['CUBLAS_WORKSPACE_CONFIG']}
     if packet.get('experiment_protocol'):
         from src.agents.experiment_protocol import bind_plan_to_protocol
         bind_plan_to_protocol(accepted, packet['experiment_protocol'])
@@ -1565,7 +1817,11 @@ flat object starting with kind; never return {single_run:{...}} or
 {native_series:{...}}. model names the trained instance variable, not its class.
 The only kind literals are torch_classification and torch_classification_series;
 native_series is an option heading, never a kind. For fixed_steps use exactly
-completion:{kind:'fixed_steps'}, with no epoch-counter fields. Series
+completion:{kind:'fixed_steps'}, with no epoch-counter fields. For author_epoch_counter
+use native JSON integers for epoch_offset (0 or 1) and updates_per_epoch (positive).
+For example, a zero-based loop with one optimizer update per epoch has
+{"kind":"author_epoch_counter","epoch_counter":"epoch","epoch_offset":1,"updates_per_epoch":1}.
+Use the original counter name and counts from the selected author source. Series
 expected_optimizer_steps is PER native run, not the sum over repetitions.
 When the selected original command fixes a test count, use that integer;
 stratified_remainder is only for its separately supported source algorithm.
@@ -1603,6 +1859,13 @@ Available reviewed pins:
         " If counts are computed by the original stratified per-class training and global validation "
         "remainder algorithm, use expected_test_samples:{kind:'stratified_remainder',mode:'dense|sparse',"
         "rate_source:{path,function},sampler_source:{path,function}}. Cite both complete original functions. "
+        "A guarded __main__ entrypoint with full/semi_rnd rates and seeded NumPy RandomState.choice "
+        "uses mode:'full' or 'semi_rnd', rate_source:{path:entry_script,function:'__main__'} and "
+        "sampler_source:{path:imported_file,function:actual_sampler}. If program_detected_seeded_split "
+        "exists, copy its expected_test_samples object, expected_runs, labels, test_indices and scope. "
+        "Extend scope with the original validation selection if applicable. Include citations for ALL its "
+        "required_evidence_ids in capture.citations, covering the original parser, rate branch, quotas, "
+        "seed sequence, loop, sampler dispatch, sampler and mask helper. Never supply seeds or fractions. "
         "The program compiles their exact algorithm and selected command mode, then independently derives "
         "the count from all original labels in every run. Do not invent literal counts or fractions. "
         " Capture selectors are author identifiers, {name:'identifier',keys:['literal_dictionary_key',0]}, "
@@ -1628,7 +1891,9 @@ Available reviewed pins:
         "the identical test_indices selector supplied in forward_args; only labels are indexed again."
         " reported_metric.label must identify the author's final test summary, not an epoch-wise "
         "best-so-far display. Preserve any literal whitespace needed to distinguish the aggregate "
-        "summary from individual run lines; do not invent output labels."
+        "summary from individual run lines; do not invent output labels. Derive reported_metric.unit "
+        "from the exact printed expression. An unscaled mean of fractions stays a fraction even if "
+        "the paper reports percentages. A mean multiplied by 100 prints a percentage."
     ) + "\n\nComplete PDF and bounded source packet with selectable original spans:\n" + _canonical(_planning_view(packet))
 
 
@@ -1666,10 +1931,15 @@ def _add_requested_files(names, packet, workspace):
             additions[name] = _read_source(workspace, name, item["sha256"])
         except UnicodeError as exc:
             raise PlanEvidenceError("Requested source contains binary or non-UTF-8 data") from exc
-    merged = {**packet["repository"]["files"], **additions}
+    sources = packet["repository"]["files"]
+    merged = {**sources, **additions}
     if (len(merged) > packet["limits"]["source_files"]
             or sum(item["bytes"] for item in merged.values()) > packet["limits"]["source_bytes"]):
-        raise PlanEvidenceError("Requested evidence exceeds the bounded source budget")
+        requested = {name: item["bytes"] for name, item in additions.items() if name not in sources}
+        remaining = packet["limits"]["source_bytes"] - sum(item["bytes"] for item in sources.values())
+        raise PlanEvidenceError("Requested evidence exceeds the bounded source budget: "
+            f"{max(0, remaining)} bytes and {max(0, packet['limits']['source_files'] - len(sources))} "
+            f"files remain; newly requested paths and bytes: {requested}. Request a smaller selection.")
     summary_bytes = sum(len((summaries.get(name) or item.get('dataset_evidence') or {}).get('text', ''))
         for name, item in packet['file_inventory'].items())
     if summary_bytes > packet['limits'].get('dataset_summary_bytes', 160000):
@@ -1718,6 +1988,20 @@ dependencies to the mandatory actual runtime checks as described below. Return
 strict JSON. Do not repair the plan, tune settings, change a reference, or
 request execution. This audit happens once, BEFORE training.
 """
+
+
+def _semantic_review_response(llm, prompt):
+    """Obtain one verdict, with one metered retry for a proven empty provider cutoff."""
+    task = "discovered_repository_plan_review"
+    options = {"system_prompt": _REVIEW_SYSTEM, "temperature": 0, "task": task}
+    response = llm.chat(prompt, **options)
+    retry_pending = getattr(llm, 'has_reasoning_cutoff_retry', None)
+    if not (isinstance(response, str) and not response.strip() and callable(retry_pending)
+            and retry_pending(task) is True):
+        return response, {}
+    # Both calls go through the same budgeted client with the frozen evidence.
+    response = llm.chat(prompt, **options)
+    return response, {'transport_retry': {'reason': 'provider_reasoning_only_length', 'requests': 2}}
 
 
 def review_plan(llm, plan, packet, workspace=None):
@@ -1827,16 +2111,17 @@ Required source kinds per gate:\n""" + _canonical(_SEMANTIC_GATES)
     if collaboration is not None:
         prompt += ('\nAgent messages (untrusted context, never substitute for independent evidence checks):\n'
                    + _canonical(collaboration.context('ProtocolReviewer')))
-    response = llm.chat(prompt, system_prompt=_REVIEW_SYSTEM, temperature=0,
-                        task="discovered_repository_plan_review")
+    response, transport = _semantic_review_response(llm, prompt)
+    review_audit = {"stage": "semantic_review", "candidate": deepcopy(plan), **transport}
     try:
         verdict = _json_response(response)
     except PlanEvidenceError as exc:
-        exc.planning_evidence = {"stage": "semantic_review", "candidate": deepcopy(plan),
-                                 "response_excerpt": str(response)[:24000], "reason": str(exc)}
+        from src.author_claim_comparison import _redact_text
+        credential = getattr(llm, 'api_key', '')
+        safe_response = _redact_text(str(response), credential if isinstance(credential, str) else '')
+        exc.planning_evidence = {**review_audit, "response_excerpt": safe_response[:24000], "reason": str(exc)}
         raise
-    review_audit = {"stage": "semantic_review", "candidate": deepcopy(plan),
-                    "semantic_review": _bounded_audit(verdict)}
+    review_audit['semantic_review'] = _bounded_audit(verdict)
     if not isinstance(verdict, dict) or ('accepted' in verdict and type(verdict['accepted']) is not bool):
         raise PlanEvidenceError('Independent semantic review is not a well-typed object', planning_evidence=review_audit)
     checks = verdict.get('checks')
@@ -1902,7 +2187,7 @@ Required source kinds per gate:\n""" + _canonical(_SEMANTIC_GATES)
     accepted["semantic_review"] = {"accepted": True, "checks": accepted_checks,
                                    "reviewed_plan_sha256": accepted.pop("plan_sha256"),
                                    "evidence_sha256": accepted["evidence_sha256"],
-                                   "task": "discovered_repository_plan_review"}
+                                   "task": "discovered_repository_plan_review", **transport}
     accepted['semantic_review']['aggregation'] = 'all_required_verified_checks'
     if deferred_checks:
         accepted['semantic_review']['deferred_checks'] = deferred_checks
@@ -1922,6 +2207,12 @@ def _bounded_audit(value):
 def _planning_diagnostics(payload, packet, workspace, primary):
     """Collect independent schema/evidence errors in one pre-training repair."""
     problems = [f"{type(primary).__name__}: {primary}"]
+    if packet.get('experiment_protocol'):
+        from src.split_counts import seeded_split_hint
+        hint = seeded_split_hint(packet)
+        if hint:
+            problems.append('The original command supports this seeded split. Use its source-backed capture '
+                            'fields and cite all required evidence IDs: ' + _canonical(hint))
     if not isinstance(payload, dict) or payload.get("unsupported"):
         return problems
     try:
