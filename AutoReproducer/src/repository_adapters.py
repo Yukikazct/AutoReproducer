@@ -47,6 +47,9 @@ _ADAPTERS = {"dlinear": DLinearAdapter}
 
 def get_adapter(profile) -> ExperimentAdapter:
     name = profile.get("adapter_id", "dlinear")
+    if name == "sgc":
+        from src.sgc_adapter import SGCAdapter
+        return SGCAdapter()
     if name == "siren":
         from src.method_adapters import SirenAdapter
         return SirenAdapter()

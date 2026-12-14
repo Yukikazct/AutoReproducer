@@ -37,6 +37,20 @@ def report_details_bytes(report, report_path):
     return result
 
 
+def execution_output(execution, stream):
+    """Include all repository steps, without repeating the selected final step."""
+    final = execution.get('final') or {}
+    output = final.get(stream) or ''
+    steps = [step for step in execution.get('steps') or [] if isinstance(step, dict)]
+    if execution.get('mode') != 'repository' or len(steps) < 2:
+        return output
+    parts = [f"[{step.get('id') or index}]\n{step[stream]}" for index, step in enumerate(steps, 1)
+             if step.get(stream)]
+    if output and not any(step.get(stream) == output for step in steps):
+        parts.append(f"[final]\n{output}")
+    return '\n'.join(parts)
+
+
 def presentation_data(data):
     """Keep interpreted settings and results, moving literal payloads to details."""
     def visit(node):

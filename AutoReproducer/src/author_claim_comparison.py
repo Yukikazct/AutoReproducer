@@ -266,8 +266,8 @@ def _correction_feedback(attempt, accepted, credential, records=()):
 def _exposed_validation_retry(attempts, errors):
     """Allow one last literal-label correction after unknown IDs hid it.
 
-    A repeated unknown ID or a different row never earns another request. The
-    original two-request budget remains in force for every other failure.
+    A repeated unknown ID or a different row never earns another request.
+    This exception is separate from a first-response reasoning cutoff.
     """
     if len(attempts) != 2 or not errors:
         return False
@@ -277,6 +277,22 @@ def _exposed_validation_retry(attempts, errors):
         not error.get('rejected_evidence_id') and isinstance(error.get('actual_id'), str)
         and error['actual_id'] in blocked_rows and error.get('validation_stage') == 'literal_labels'
         for error in errors)
+
+
+def _cutoff_citation_retry(attempts, errors, records):
+    """A reasoning-only cutoff left the first parsed proposal no ID correction."""
+    if len(attempts) != 2 or not errors:
+        return False
+    first, second = attempts
+    transport = first.get('transport', {})
+    observed = {record['id'] for record in records}
+    return (first['status'] == 'invalid_response' and first.get('response_chars') == 0
+            and transport.get('finish_reason') == 'length'
+            and transport.get('reasoning_tokens', 0) > 0
+            and transport['reasoning_tokens'] == transport.get('completion_tokens')
+            and second.get('transport', {}).get('finish_reason') == 'stop'
+            and all(error.get('rejected_evidence_id') and isinstance(error.get('actual_id'), str)
+                    and error['actual_id'] in observed for error in errors))
 
 
 def _context_check(side, check, *args, **kwargs):
@@ -580,6 +596,59 @@ def _recover_pdf_quotation(node, field, refs):
         node[field + '_correction'] = 'Recovered exact original PDF span from whitespace or escaped text'
 
 
+def _recover_geometry_quotes(reference, pdf, page, refs):
+    """Bind a full plain-text pair to the identical geometry-derived table.
+
+    Adjacent PDF columns can share a text line. Require a unique, already
+    cited Markdown rendering on the same frozen page. Neither the proposed
+    score nor a dataset substring may choose a row or reconstruct a header.
+    """
+    from src.pdf_markdown import TABLE_VIEW_SEPARATOR
+    row, header = reference['value_quote'], reference['column_quote']
+    text = page['text']
+    if (not header.strip() or ('|' in row and '|' in header)
+            or text.count(TABLE_VIEW_SEPARATOR) != 1):
+        return
+    source, views = text.split(TABLE_VIEW_SEPARATOR)
+    extraction = pdf.get('extraction') or {}
+    if not pdf.get('sha256') or extraction.get('pdf_sha256') != pdf['sha256']:
+        return
+    receipts = [entry for entry in extraction.get('pages', []) if entry.get('page') == page['page']]
+    if len(receipts) != 1:
+        return
+    receipt = receipts[0]
+    if (receipt.get('status') != 'fallback_with_tables' or receipt.get('text_sha256') != page['sha256']
+            or receipt.get('source_text_sha256') != hashlib.sha256(source.encode()).hexdigest()):
+        return
+
+    def matches(quote, line):
+        if '|' in quote:
+            return quote == line
+        return source.count(quote) == 1 and quote.split() == line.replace('|', ' ').split()
+
+    pairs = []
+    for table in receipt.get('tables', []):
+        grid = table.get('markdown', '')
+        lines = grid.splitlines()
+        if (len(lines) < 3 or table.get('engine') != 'pdfplumber_geometry+markitdown_html'
+                or hashlib.sha256(grid.encode()).hexdigest() != table.get('markdown_sha256')
+                or views.count(table.get('caption', '') + '\n\n' + grid) != 1
+                or not matches(header, lines[0])):
+            continue
+        pairs.extend((lines[0], line) for line in lines[2:] if matches(row, line))
+    if len(pairs) != 1:
+        return
+    heading, result = pairs[0]
+    if not any(ref['page'] == page['page'] and heading in ref['quote'] and result in ref['quote']
+               for ref in refs):
+        return
+    for field, original in (('column_quote', heading), ('value_quote', result)):
+        if original != reference[field]:
+            reference['proposed_' + field] = reference[field]
+            reference[field] = original
+            reference[field + '_correction'] = 'Identical complete tokens in cited PDF geometry table'
+
+
 def validate_comparisons(payload, packet, workspace, records, *, plan=None, allow_reference_only=False,
                          layout_reader=None):
     items = payload.get('comparisons') if isinstance(payload, dict) else None
@@ -707,6 +776,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             page = next((page for page in packet['pdf']['pages']
                          if len(page_ids) == 1 and page['page'] in page_ids), None)
             if page:
+                _recover_geometry_quotes(reference, packet['pdf'], page, pdf_refs)
+                quote, header = reference['value_quote'], reference['column_quote']
                 complete = _complete_quoted_row(quote, page, pdf_refs)
                 if complete != quote:
                     reference['proposed_value_quote'] = quote
@@ -1213,6 +1284,8 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
         'Do not mislabel a baseline row or validation score as the requested method test result. Reference value_quote must be an exact '
         'short PDF substring containing the complete result row, with separate cited table headers '
         'for dataset and units. All citations must select provided evidence_excerpts IDs. '
+        'When a PDF page includes a Markdown view of the selected table, quote the complete '
+        'Markdown header and row together, preserving all pipes and any empty corner cell. '
         'Citation id is your local alias; evidence_id must copy an exact key from evidence_excerpts, '
         'never another local alias or a descriptive name such as paper_setup. '
         'Tables can have methods in rows and datasets in columns OR datasets in rows and methods in columns. '
@@ -1345,16 +1418,22 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
                     pending[(row_key(error), error['error'])] = error
                 result['validation_errors'] = list(pending.values())
                 exposed = _exposed_validation_retry(result['extraction_attempts'], result['validation_errors'])
-                if not invalid or (attempt and not exposed):
+                cutoff = _cutoff_citation_retry(result['extraction_attempts'], result['validation_errors'], records)
+                if not invalid or (attempt and not (exposed or cutoff)):
                     break
-                if exposed:
-                    current['additional_correction_reason'] = 'resolved_source_ids_exposed_row_validation'
+                if exposed or cutoff:
+                    current['additional_correction_reason'] = ('reasoning_cutoff_before_citation_validation'
+                        if cutoff else 'resolved_source_ids_exposed_row_validation')
                     final_correction_ids = {error['actual_id'] for error in result['validation_errors']}
                     current['additional_correction_actual_ids'] = sorted(final_correction_ids)
                 feedback = _correction_feedback(current, accepted, credential, records)
                 request_view = correction_source_view(current, source_view)
                 if request_view is not source_view:
                     current['correction_source_selection'] = deepcopy(request_view['source_selection'])
+                if cutoff:
+                    resume = getattr(llm, 'continue_comparison_correction', None)
+                    if callable(resume) and resume() is True:
+                        current['correction_transport'] = 'continue_after_reasoning_cutoff'
             except Exception as exc:
                 current.update(status={'request': 'api_error', 'parse': 'invalid_response',
                                        'validation': 'validation_error'}[stage],

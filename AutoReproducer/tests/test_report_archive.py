@@ -112,6 +112,11 @@ def test_final_web_report_updates_run_copy_and_portable_attachments(tmp_path, mo
         "validation": {"status": "author_code_completed", "paper_metrics_verified": False,
                        "is_reproduced": None},
     }
+    execution = data["execution"]
+    execution.update(mode="repository", steps=[
+        {"id": "fit", "stdout": "training complete", "stderr": "warning api_key=private-example"},
+        {"id": "score", **execution["final"]},
+    ])
     (run_dir / "report.md").write_text(data["report"], encoding="utf-8")
     (run_dir / "result.json").write_text(json.dumps(
         {"state": "COMPLETED", "data": data, "error": None}), encoding="utf-8")
@@ -136,7 +141,11 @@ def test_final_web_report_updates_run_copy_and_portable_attachments(tmp_path, mo
         assert saved["data"]["environment_cleanup"] == result["data"]["environment_cleanup"]
     attachment = report.with_name(report.stem + "_execution.txt")
     assert (run_dir / attachment.name).read_bytes() == attachment.read_bytes()
-    assert "mean accuracy: 0.845" in attachment.read_text("utf-8")
+    for file in (attachment, report.with_name(report.stem + "_details.md")):
+        output = file.read_text("utf-8")
+        assert output.index("[fit]\ntraining complete") < output.index("[score]\nmean accuracy: 0.845")
+        assert output.count("mean accuracy: 0.845") == 1
+        assert "warning api_key=[REDACTED]" in output and "private-example" not in output
     if with_image:
         target = re.search(r"!\[运行结果图 1\]\(([^)]+)\)", text).group(1)
         assert (run_dir / unquote(target)).read_bytes() == (report.parent / unquote(target)).read_bytes()

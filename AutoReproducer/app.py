@@ -32,6 +32,7 @@ from src.project_paths import get_data_root
 import src.project_paths as project_paths
 from src.corpus import list_papers
 from src.repository_profiles import PAPER_TITLE
+from src.sgc_profile import SGC_PROFILE_ID, SGC_PDF_SHA256
 from src.title_routing import resolve_title_request
 from frontend.display_text import display_text
 from frontend.live_progress import (elapsed_seconds, progress_signature,
@@ -57,7 +58,7 @@ from frontend.llm_config import (
 from frontend import pipeline_entrypoint
 from frontend import repository_entrypoint
 
-if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 2:
+if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 3:
     repository_entrypoint = importlib.reload(repository_entrypoint)
 
 PROFILE_LABELS = repository_entrypoint.profile_labels()
@@ -298,6 +299,16 @@ def render_paper_input():
             st.success(f"已上传：{uploaded_file.name}"
                        f"（{format_size(uploaded_file.size)}）")
             preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
+            if (not st.session_state.mock_mode and st.session_state.get("corpus_paper_select", "无") == "无"
+                    and (preview.get("pdf_input") or {}).get("sha256") == SGC_PDF_SHA256
+                    and st.checkbox("复现 SGC 表 2（三个数据集，各 10 次）", key="pdf_sgc_citation",
+                                    value=False, disabled=st.session_state.running,
+                                    help="使用固定版本的作者代码，在 CPU 上训练并独立复算测试准确率，无需 API。")):
+                profile = get_profile(SGC_PROFILE_ID)
+                st.markdown(f"[论文]({profile['paper']['url']}) · [作者代码]({profile['repository']['url']})")
+                st.caption("无需 API。按作者说明运行 Cora、Citeseer 和 Pubmed。Citeseer 主实验训练 150 轮，"
+                           "另按论文正文训练 100 轮作对照，两组结果分开报告。")
+                return SGC_PROFILE_ID
             if preview.get("error"):
                 st.error(preview["error"])
             elif preview.get("resolution"):
@@ -405,7 +416,7 @@ with st.sidebar:
     model_name = st.session_state.llm_model
 
     # 论文输入
-    render_paper_input()
+    selected_pdf_profile = render_paper_input()
     input_mode = st.session_state.input_mode
     uploaded_file = (st.session_state.get("pdf_uploader")
                      if input_mode == "上传PDF" else None)
@@ -418,7 +429,7 @@ with st.sidebar:
                           if input_mode == "官方仓库预设" else None)
     manual_repo_url, manual_repo_error = "", ""
     author_execution_only = not st.session_state.mock_mode
-    if uploaded_file and not st.session_state.mock_mode:
+    if uploaded_file and not st.session_state.mock_mode and not selected_pdf_profile:
         from frontend.repository_fallback import manual_repository, repository_widget_key
         uploaded_hash = hashlib.sha256(uploaded_file.getvalue()).hexdigest()
         manual_repo_url, manual_repo_error = manual_repository(
@@ -451,11 +462,11 @@ with st.sidebar:
             requires_api = False
     elif input_mode == "上传PDF" and uploaded_file and not corpus_paper:
         preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
-        if preview.get("resolution") and not manual_repo_url:
+        if (selected_pdf_profile or preview.get("resolution")) and not manual_repo_url:
             # The backend re-reads the immutable upload and rebuilds its evidence.
             # Choosing the reviewed route here also selects the fresh worker when
             # this Streamlit process still owns cached earlier adapters.
-            experiment_profile = preview["resolution"]["profile"]
+            experiment_profile = selected_pdf_profile or preview["resolution"]["profile"]
             method_selected = False
             requires_api = False
 
@@ -875,7 +886,10 @@ with tab1:
     pdf_source = (snap or {}).get("pdf_resolution") or {}
     if pdf_source:
         selected = get_profile(pdf_source["profile"])
-        st.caption("根据 PDF 首页识别论文：" + pdf_source["title"])
+        if pdf_source.get("source") == "exact_pdf_sha256":
+            st.caption("已核对上传的 PDF 与预设论文的 SHA-256，文件内容一致。")
+        else:
+            st.caption("根据 PDF 首页识别论文：" + pdf_source["title"])
         st.markdown(f"作者仓库：[源码]({selected['repository']['url']}) · PDF SHA-256：`{pdf_source['sha256']}`")
     has_method_study = any(stage["id"] == "method_advice" and stage.get("status") != "skipped"
                            for stage in stages)
@@ -1144,10 +1158,16 @@ with tab1:
                 if (data.get("experiment_spec") or {}).get("adapter_id") == "rezero":
                     st.success("ReZero CIFAR-10 完整实验已完成，独立数值验收通过。")
                     st.caption("本结论限于 ReZero PreActResNet18 的 CIFAR-10 超收敛实验，不覆盖 enwiki8 或整篇论文。")
+                elif (data.get("experiment_spec") or {}).get("id") == SGC_PROFILE_ID:
+                    st.success("SGC 表 2 的三个引文网络实验已完成，独立数值验收通过。")
                 else:
                     st.success("完整实验已完成，论文数值验收通过。")
             else:
                 st.info("流水线已结束，请查看报告中的复现结论。")
+            if (data.get("experiment_spec") or {}).get("id") == SGC_PROFILE_ID and validation.get("comparisons"):
+                st.caption("各数据集的测试准确率取 10 次训练的平均值。Citeseer 的 100 轮对照单独列在报告中。")
+                for row in validation["comparisons"]:
+                    st.markdown(f"**{row['dataset']}**　实测 {row['actual']:.2f}%　表 2 参考值 {row['reference']:.1f}%")
         elif result.get("state") == "ERROR":
             st.error(f"流程出错: {result.get('error', '未知错误')}")
             failure_data = result.get('data') or {}

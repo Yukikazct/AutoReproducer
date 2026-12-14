@@ -192,9 +192,16 @@ class LLMClient:
 
     def continue_protocol_correction(self) -> bool:
         """Keep a proven cutoff workaround within this protocol's existing correction budget."""
-        identity = (self.base_url, self.model, 'experiment_protocol')
+        return self._continue_correction('experiment_protocol', self.last_protocol_transport)
+
+    def continue_comparison_correction(self) -> bool:
+        """Carry a proven transport fix through the final citation correction."""
+        return self._continue_correction('author_claim_comparison', self.last_comparison_transport)
+
+    def _continue_correction(self, task, transport):
+        identity = (self.base_url, self.model, task)
         if (getattr(self._planner_retry, 'completed_correction', None) != identity
-                or self.last_protocol_transport.get('finish_reason') != 'stop'):
+                or transport.get('finish_reason') != 'stop'):
             return False
         self._planner_retry.identity = identity
         return True
@@ -278,7 +285,7 @@ class LLMClient:
         retry_identity = (self.base_url, self.model, task)
         if self.has_reasoning_cutoff_retry(task):
             payload["thinking"] = {"type": "disabled"}
-            if task == 'experiment_protocol':
+            if task in {'experiment_protocol', 'author_claim_comparison'}:
                 self._planner_retry.completed_correction = retry_identity
         if task in {"experiment_protocol", "paper_reader_batch"}:
             transport.update(output_token_limit=payload["max_tokens"],

@@ -14,6 +14,7 @@ from src.title_routing import match_paper_title, resolve_title_request
 from src.repository_routing import (REZERO_PROFILE_ID, extract_current_repository_links,
                                     match_repository_profile)
 from src.pdf_markdown import convert_pdf_pages
+from src.sgc_profile import SGC_PROFILE_ID, SGC_PDF_SHA256, sgc_profile
 
 
 PDF_INPUT_API_VERSION = 3
@@ -380,6 +381,9 @@ def preview_pdf_input(payload, mock_mode):
 
 def _resolve_document_request(request, document):
     resolved = dict(request)
+    sgc_selected = request.get("experiment_profile") == SGC_PROFILE_ID
+    if sgc_selected and document.sha256 != SGC_PDF_SHA256:
+        raise PDFInputError("上传的 PDF 与 SGC 表 2 预设的论文文件不一致。请重新上传对应版本，或改用普通作者仓库流程。")
     if request.get("mock_mode") or any(request.get(key) for key in (
         "code", "preferred_repo_url", "code_repo_url", "corpus_paper",
     )):
@@ -392,6 +396,17 @@ def _resolve_document_request(request, document):
         # Explicit strict requests use the generic evidence-bound workflow.
         # A matching title must not inject an unsupported preset afterwards.
         # Explicit presets are retained for the strict request validator.
+        return resolved
+    # SGC is opt-in even for this exact PDF. Leave discovery and strict
+    # planning available for anyone who did not request the fixed experiment.
+    if sgc_selected:
+        profile = sgc_profile()
+        resolved["pdf_resolution"] = {
+            "sha256": document.sha256, "title": profile["paper"]["title"], "source": "exact_pdf_sha256",
+            "profile": SGC_PROFILE_ID, "scope": profile["validation"]["scope"],
+            "pages": document.page_count, "bytes": document.byte_size,
+            "repository_links": [dict(link) for link in document.repository_links],
+        }
         return resolved
     for candidate in _leading_title_candidates(document):
         repository_route = match_repository_profile(candidate, document.repository_links)

@@ -261,8 +261,15 @@ class MethodReproduction:
                 write_json(run_dir / f"{name}.json", value)
             event(phase, "success")
             phase = "prepare_environment"; event(phase, "running")
-            steps = [{**step, 'depends_on': [], 'timeout_s': None} for step in adapter.steps(profile, train=True)
-                     if step.get('kind') == 'train']
+            authored = adapter.steps(profile, train=True)
+            independent_evaluation = profile["validation"].get("independent_evaluation") is True
+            if independent_evaluation:
+                # A numerical preset owns both its training and independent evaluation commands.
+                steps = authored
+                data["optimization"]["reason"] = "按固定实验协议执行"
+            else:
+                steps = [{**step, 'depends_on': [], 'timeout_s': None} for step in authored
+                         if step.get('kind') == 'train']
             env = {**profile["environment"], "cache_lock_timeout_s": AUTO_PREPARATION_LOCK_TIMEOUT,
                    "dependency_health_check": True, "auto_prepare": True, "offline": offline}
             data["env_config"] = deepcopy(env)
@@ -351,11 +358,21 @@ class MethodReproduction:
                         if measurement.get('spec_sha256') == spec_hash and measurement.get('probe') is False:
                             assessment['actual'] = {**measurement, 'elapsed_s': data["baseline_elapsed_s"]}
                             write_json(run_dir / 'resource_assessment.json', assessment)
-                    from src.author_claim_comparison import collect_author_metrics
-                    try:
-                        data['validation']['metric_records'], data['metric_parse_errors'] = collect_author_metrics(execution)
-                    except Exception as exc:
-                        data['metric_parse_errors'] = [str(exc)]
+                    if independent_evaluation:
+                        verified = adapter.validate_results(profile, execution, workspace, snapshot, manifest, spec_hash)
+                        data["validation"] = {**verified, "completion_checks": data["validation"]["completion_checks"]}
+                        data["repository_executed"] = True
+                        assessment["actual"] = {"elapsed_s": data["baseline_elapsed_s"],
+                                                "steps": execution["protocol_verification"]["optimizer_steps"]}
+                        write_json(run_dir / "resource_assessment.json", assessment)
+                        write_json(run_dir / "protocol_verification.json", execution["protocol_verification"])
+                        write_json(run_dir / "independent_metrics.json", execution["independent_metrics"])
+                    else:
+                        from src.author_claim_comparison import collect_author_metrics
+                        try:
+                            data['validation']['metric_records'], data['metric_parse_errors'] = collect_author_metrics(execution)
+                        except Exception as exc:
+                            data['metric_parse_errors'] = [str(exc)]
                     write_json(run_dir / "validation.json", data["validation"])
                     event(phase, "success")
                     if exploring:

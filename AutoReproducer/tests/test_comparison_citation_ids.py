@@ -1,5 +1,6 @@
 """Invalid citation aliases need complete source-bound correction feedback."""
 from copy import deepcopy
+import io
 import json
 from unittest.mock import Mock
 
@@ -60,6 +61,43 @@ def test_unknown_ids_are_never_guessed_when_the_model_repeats_its_rejected_propo
     assert len(result['validation_errors']) == 2
     assert all(item['proposal'] == rejected and item['citation_repairs'] == []
                for item in result['extraction_attempts'])
+
+
+@pytest.mark.parametrize('corrected', [True, False])
+def test_reasoning_only_cutoff_preserves_one_bounded_id_correction(sources, monkeypatch, corrected):
+    from src.llm import llm_client
+
+    fixture, packet, _, payload = sources
+    rejected = unknown_proposal(payload)
+    requests = []
+
+    def reply(request, timeout):
+        requests.append(json.loads(request.data))
+        first = len(requests) == 1
+        final = len(requests) == 3 and corrected
+        message = {'content': '' if first else json.dumps(payload if final else rejected),
+                   'reasoning_content': 'hidden' if first else ''}
+        return io.BytesIO(json.dumps({
+            'choices': [{'message': message, 'finish_reason': 'length' if first else 'stop'}],
+            'usage': {'completion_tokens': 100,
+                      'completion_tokens_details': {'reasoning_tokens': 100 if first else 0}}}).encode())
+
+    monkeypatch.setattr(llm_client.urllib.request, 'urlopen', reply)
+    client = llm_client.LLMClient(base_url='https://api.deepseek.com', model='deepseek-flash',
+                                  api_key='test-credential-for-comparison')
+    result = compare_author_claims(client, packet, fixture['proposal'], fixture['workspace'], actual_execution())
+    assert len(requests) == 3
+    assert 'thinking' not in requests[0]
+    assert all(request['thinking'] == {'type': 'disabled'} for request in requests[1:])
+    assert not client.has_reasoning_cutoff_retry('author_claim_comparison')
+    first, second, third = result['extraction_attempts']
+    assert first['status'] == 'invalid_response'
+    assert second['additional_correction_actual_ids'] == [payload['comparisons'][0]['actual_id']]
+    assert second['additional_correction_reason'] == 'reasoning_cutoff_before_citation_validation'
+    assert 'invented_script' in requests[2]['messages'][-1]['content']
+    assert third['status'] == ('validated' if corrected else 'validation_failed')
+    assert result['status'] == ('compared' if corrected else 'unavailable')
+    assert bool(result['validation_errors']) != corrected
 
 
 def test_unselected_unknown_declaration_does_not_invalidate_a_verified_row(sources):

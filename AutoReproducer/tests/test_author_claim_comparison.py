@@ -656,6 +656,49 @@ def _replace_comparison_table(sources, header, row, caption='Test accuracy (%) i
     return fixture, packet, records, payload
 
 
+@pytest.mark.parametrize('fault', [None, 'uncited', 'digest', 'adjacent_value', 'partial_row', 'header_order'])
+def test_cited_geometry_table_recovers_interleaved_columns_only_for_identical_rows(sources, fault):
+    from src.pdf_markdown import TABLE_VIEW_SEPARATOR
+
+    fixture, packet, records, payload = sources
+    packet['experiment_request'] = {'method': 'Signal Linear', 'dataset': 'SignGrid', 'table': '2'}
+    pdf = packet['pdf']
+    citation = next(ref for ref in payload['citations'] if ref['id'] == 'paper_results')
+    page = next(item for item in pdf['pages'] if item['page'] == citation['page'])
+    caption = 'Table 2. Test accuracy (%) in a single run.'
+    header = 'SignGrid OtherGrid'
+    row = 'Signal Linear 100.0 98.0'
+    physical = f'Table 1. Splits. {caption}\nTrain Test {header}\n50 100 Base 30.0 20.0\n{row}'
+    md_header = '|  | SignGrid | OtherGrid |'
+    if fault == 'header_order':
+        md_header = '|  | OtherGrid | SignGrid |'
+    md_row = '| Signal Linear | 100.0 | 98.0 |'
+    grid = '\n'.join([md_header, '| --- | --- | --- |', '| Base | 30.0 | 20.0 |', md_row])
+    text = physical + TABLE_VIEW_SEPARATOR + caption + '\n\n' + grid
+    page.update(text=text, sha256=hashlib.sha256(text.encode()).hexdigest())
+    pdf['extraction'] = {'pdf_sha256': pdf['sha256'], 'pages': [{
+        'page': page['page'], 'text_sha256': page['sha256'], 'status': 'fallback_with_tables',
+        'source_text_sha256': hashlib.sha256(physical.encode()).hexdigest(),
+        'tables': [{'caption': caption, 'markdown': grid, 'engine': 'pdfplumber_geometry+markitdown_html',
+                    'markdown_sha256': '' if fault == 'digest' else hashlib.sha256(grid.encode()).hexdigest()}]}]}
+    citation['quote'] = physical if fault == 'uncited' else text
+    proposal = payload['comparisons'][0]['reference']
+    proposal.update(value_quote='Signal Linear 100.0' if fault == 'partial_row' else row,
+                    value=98.0 if fault == 'adjacent_value' else 100.0,
+                    column_quote=header, metric_quote=caption)
+    if fault:
+        with pytest.raises(ValueError, match='verified original cell|dataset column'):
+            validate_comparisons(payload, packet, fixture['workspace'], records)
+        return
+    rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records)
+    ref = rows[0]['reference']
+    assert ref['requested_table_evidence']['table'] == '2'
+    assert ref['column_quote'] == md_header and ref['value_quote'] == md_row
+    assert ref['proposed_value_quote'] == proposal['value_quote'] == row
+    assert ref['proposed_column_quote'] == proposal['column_quote'] == header
+    assert ref['column_evidence']['column_index'] == 0
+
+
 @pytest.mark.parametrize('paper, actual, direction, within, met', [
     (100.0, .95, 'higher', True, True),
     (80.0, .76, 'higher', True, True),

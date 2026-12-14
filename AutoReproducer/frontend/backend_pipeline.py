@@ -511,17 +511,18 @@ def run_pipeline_core(progress_path: str,
                 report_path = str(report_file)
 
                 # 主报告保留实验设置与结果；详情与纯文本附件保存完整输出。
+                from src.author_claim_comparison import _redact_evidence
+                from src.report_details import execution_output
                 execution_raw = data.get("execution", {}) or {}
-                final_raw = execution_raw.get("final", {}) or {}
                 attach_lines = ["# 完整执行输出（未被截断）",
                                 "", "## 生成代码", "```python",
-                                execution_raw.get("code", "（无）"), "```",
+                                execution_raw.get("code") or "（无）", "```",
                                 "", "## 标准输出 (full)", "```",
-                                final_raw.get("stdout", "（无输出）"), "```",
+                                execution_output(execution_raw, "stdout") or "（无输出）", "```",
                                 "", "## 诊断输出 (stderr)", "```",
-                                final_raw.get("stderr", "（无）"), "```", ""]
+                                execution_output(execution_raw, "stderr") or "（无）", "```", ""]
                 attach_file = reports_dir / f"{paper_title_safe}_{ts}_execution.txt"
-                attach_file.write_text("\n".join(attach_lines), encoding="utf-8")
+                attach_file.write_text(_redact_evidence("\n".join(attach_lines), api_key), encoding="utf-8")
                 # 在报告末尾补充附件说明，保证用户知道完整输出的位置
                 report_text += (f"\n\n---\n\n> 📎 **完整执行输出附件**: "
                                 f"`{attach_file.name}`（同一目录下，未被截断）\n")

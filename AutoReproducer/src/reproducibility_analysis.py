@@ -544,6 +544,7 @@ def _strict_rows(data, validation):
         'required_processes_exited', 'full_training_and_test_capture', 'all_native_runs_evaluated',
         'fresh_model_predictions_verified', 'author_metric_reconciled'))
     series = None if failed else _strict_measurements(data, validation)
+    preset = _map(data.get('experiment_spec')).get('adapter_id') == 'sgc'
     for index, source in enumerate(_rows(validation.get('comparisons'))):
         paper, measured = source.get('reference'), source.get('actual')
         if not (_finite(paper) and _finite(measured)):
@@ -555,17 +556,32 @@ def _strict_rows(data, validation):
                'direction': {'maximize': 'higher', 'minimize': 'lower'}.get(source.get('direction')),
                'reference': {'value': paper, 'citations': source.get('citations') or []},
                'actual': {'id': identifier, 'value': measured, 'source': 'validation.comparisons:' + str(index)}}
-        if series and (details := _series_details(series, source)):
+        details = _series_details(series, source) if series else None
+        if preset and not failed:
+            from src.sgc_adapter import verified_series
+            details = verified_series(data, source)
+        if details:
             row['repetitions'] = details
             row['actual'].update(dataset=details['dataset'], split='test')
-            for side, path in (('reference', 'experiment_protocol.repetitions'),
+            for side, path in (('reference', 'experiment_spec.paper.experiment_locator' if preset else 'experiment_protocol.repetitions'),
                                ('actual', details['evidence'])):
                 row[side]['field_evidence'] = {
                     'runs': {'status': 'verified', 'value': details['count'], 'source': path}}
             if details['training_device'] in ('cpu', 'cuda'):
                 row['actual']['setting_evidence'] = {'device': {
-                    'basis': 'observed', 'value': details['training_device'], 'source': 'validation.capture.training_device'}}
-        elif failed or any(key in validation for key in ('strict_plan_verification', 'capture', 'independent_metrics')):
+                    'basis': 'observed', 'value': details['training_device'],
+                    'source': 'execution.protocol_verification.training' if preset else 'validation.capture.training_device'}}
+            if preset:
+                seeds = details['seeds']
+                for field, value in (('seed', f'{seeds[0]}–{seeds[-1]}'),
+                                     ('preprocessing', 'AugNormAdj，传播 2 次'),
+                                     ('precision', '传播后特征及模型参数为 float32')):
+                    row['actual']['setting_evidence'][field] = {
+                        'basis': 'observed', 'value': value, 'source': 'execution.protocol_verification.training.trials'}
+                row['reference'].update(reported_uncertainty=source.get('reported_variation'),
+                                        uncertainty_kind='unspecified')
+                row['reference']['field_evidence']['unit'] = {'status': 'verified', 'value': 'percent'}
+        elif failed or preset or any(key in validation for key in ('strict_plan_verification', 'capture', 'independent_metrics')):
             # Legacy summaries may have no detailed receipts. When receipts are
             # present, never fall back to scoring a summary they cannot support.
             row['status'] = 'reference_only'

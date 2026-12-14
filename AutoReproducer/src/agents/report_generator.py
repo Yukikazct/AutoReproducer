@@ -963,6 +963,24 @@ def _legacy_repair_lines(data):
     return lines
 
 
+def _sgc_trial_lines(validation):
+    lines = [
+        '', '### SGC 表 2 的十次测试与轮数对照', '',
+        '训练完成后，独立进程用原始图和测试标签重建输入，加载模型权重并逐节点核对预测。'
+        '种子从作者默认值 42 起连续取十个整数。论文未公布原种子序列。', '',
+        '| 数据集 | 轮数 | 测试准确率（%，种子 42–51） | 均值 | 样本标准差（百分点） |',
+        '|---|---:|---|---:|---:|',
+    ]
+    for group in ('comparisons', 'controls'):
+        for row in validation.get(group, []):
+            label = _markdown_text(row['dataset']) + ('（对照）' if group == 'controls' else '')
+            scores = '、'.join(f'{score:.1f}' for score in row['scores'])
+            lines.append(f"| {label} | {row['epochs']} | {scores} | {row['actual']:.2f}% | {row['sample_std']:.3f} |")
+    return [*lines, '', '主实验使用作者公布的调参文件和 README 命令，未重新运行 Hyperopt 搜索。Citeseer 主实验为 150 轮，'
+            '按论文第 5.1 节另跑的 100 轮仅作对照。表 2 的 ± 值未标明统计口径，本次样本标准差用 n−1 作分母。'
+            '本次结论限于 SGC 的三项引文网络测试准确率均值。', '']
+
+
 def _optimization_lines(optimization, *, is_rezero=False):
     lines = []
     # 6. 智能优化
@@ -1155,7 +1173,8 @@ class ReportGeneratorAgent(BaseAgent):
         lines += ['', '## 资源与执行准备', '',
                   '- **代码仓库**: ' + _markdown_text(_txt(resources.get('code_repo_url') or repository.get('url'), '未取得')),
                   '- **固定源码版本**: ' + _markdown_text(_txt(repository.get('resolved_sha'), '未记录')),
-                  '- **Python**: ' + _markdown_text(_txt(env.get('python_executable') or env.get('python_version'), '未记录')),
+                  '- **Python**: ' + _markdown_text(_txt(env.get('python_executable') or env.get('python_version')
+                                                        or (execution.get('environment') or {}).get('python'), '未记录')),
                   '- **运行设备**: ' + _markdown_text(_txt(env.get('device'), '未记录'))]
         if repository.get('archive_sha256'):
             lines.append('- **源码归档 SHA-256**: ' + _markdown_text(str(repository['archive_sha256'])))
@@ -1191,7 +1210,8 @@ class ReportGeneratorAgent(BaseAgent):
                   '- **运行状态**: ' + _markdown_text(view.conclusion['execution']['label']),
                   '- **退出码**: ' + _markdown_text(_txt(final.get('exit_code'), '未记录')),
                   '- 完整原始命令、标准输出、诊断日志和补丁保存在详情与证据附件中。']
-        if not final.get('stdout'):
+        from src.report_details import execution_output
+        if not execution_output(execution, 'stdout'):
             lines.append('- **标准输出**: 无输出或未记录。')
         scope = execution.get('reproduction_scope')
         if scope == 'generated_reconstruction':
@@ -1226,6 +1246,8 @@ class ReportGeneratorAgent(BaseAgent):
             lines.append('- **未执行步骤**: ' + _markdown_text(_txt(step.get('id'))) + '；'
                          + _markdown_text(_txt(step.get('not_run') or step.get('blocked_by') or step.get('reason'), '未记录原因')))
         lines += ['', '## 指标与参考比较', '', *report_metric_lines(view.metrics)]
+        if spec.get('adapter_id') == 'sgc' and validation.get('controls'):
+            lines += _sgc_trial_lines(validation)
         if validation.get('status') == 'author_code_completed':
             boundary = (view.conclusion['summary'] if (view.conclusion.get('workflow') or {}).get('completed') else
                         '作者仓库代码运行完成（论文指标比较尚未完成）')
@@ -1668,13 +1690,14 @@ class ReportGeneratorAgent(BaseAgent):
         if execution.get("code"):
             lines += ["", "### 生成代码", "```python",
                       _txt(execution["code"]), "```"]
-        lines += ["", "### 执行输出(full)", "```",
-                  _txt(final.get("stdout"), "无输出"), "```"]
-        if final.get("stderr"):
+        from src.report_details import execution_output
+        stdout, stderr = (execution_output(execution, key) for key in ("stdout", "stderr"))
+        lines += ["", "### 执行输出(full)", "```", _txt(stdout, "无输出"), "```"]
+        if stderr:
             lines += ["### 诊断输出（stderr）"]
             if final.get("success") and final.get("exit_code") == 0:
                 lines.append("> 本阶段退出码为 0，执行成功；stderr 也可能包含提示或警告。")
-            lines += ["```", _txt(final["stderr"]), "```"]
+            lines += ["```", _txt(stderr), "```"]
         lines.append("")
 
         # 5. 验证结果 + 指标对比
@@ -1826,6 +1849,8 @@ class ReportGeneratorAgent(BaseAgent):
                     av = metric_cell(av, metrics_comp.get("actual_units") or {}, ak)
                     lines.append(f"| {name} | {pv} | {av} |")
         lines += _runtime_dataset_lines(validation.get('runtime_dataset_evidence'))
+        if spec.get('adapter_id') == 'sgc' and validation.get('controls'):
+            lines += _sgc_trial_lines(validation)
         lines += _author_claim_comparison_lines(validation.get('author_claim_comparison'), assessment)
         lines += _outcome_diagnosis_lines(data)
         lines += _outcome_recovery_lines(data)

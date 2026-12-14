@@ -113,7 +113,24 @@ def test_stale_registry_loads_real_registered_rezero_profile_without_replacing_e
     legacy.get_profile.assert_not_called()
 
 
-def test_new_repository_backend_delegates_to_owned_worker_without_touching_cached_backend(monkeypatch, tmp_path):
+def test_existing_rezero_registry_upgrades_sgc_without_replacing_running_factory(monkeypatch):
+    from src.sgc_profile import SGC_PROFILE_ID
+    legacy = ModuleType("src.repository_profiles")
+    legacy.PROFILE_LABELS = {PROFILE: "ReZero"}
+    legacy.get_profile = Mock(side_effect=AssertionError("Stale registry"))
+    monkeypatch.setitem(sys.modules, "src.repository_profiles", legacy)
+    assert SGC_PROFILE_ID in entrypoint.profile_labels()
+    assert entrypoint.get_profile(SGC_PROFILE_ID)["adapter_id"] == "sgc"
+    assert sys.modules["src.repository_profiles"] is legacy
+    previous = Mock()
+    latest = SimpleNamespace(run_pipeline_background=Mock(return_value="sgc-worker"))
+    monkeypatch.setattr(entrypoint, "load_repository_backend", lambda: latest)
+    assert entrypoint.background_entrypoint(previous)("progress", experiment_profile=SGC_PROFILE_ID) == "sgc-worker"
+    previous.assert_not_called()
+
+
+@pytest.mark.parametrize("profile", [PROFILE, "sgc_citation_reference"])
+def test_new_repository_backend_delegates_to_owned_worker_without_touching_cached_backend(monkeypatch, tmp_path, profile):
     old_core, old_globals = old_backend.run_pipeline_core, old_backend.run_pipeline_core.__globals__
     backend = entrypoint.load_repository_backend()
     assert backend is not old_backend
@@ -122,11 +139,11 @@ def test_new_repository_backend_delegates_to_owned_worker_without_touching_cache
     factory = Mock(side_effect=AssertionError("The web host must not load cached adapters"))
     monkeypatch.setattr(backend, "_create_orchestrator", factory)
     path = tmp_path / "progress.jsonl"
-    result = backend.run_pipeline_core(str(path), experiment_profile=PROFILE,
+    result = backend.run_pipeline_core(str(path), experiment_profile=profile,
                                        use_llm_review=False, offline=True)
     assert result["state"] == "COMPLETED"
     request = prepared.call_args.args[1]
-    assert request["experiment_profile"] == PROFILE and request["offline"] is True
+    assert request["experiment_profile"] == profile and request["offline"] is True
     assert request["use_llm_review"] is False
     assert request["progress_path"] == str(path.resolve())
     assert old_backend.run_pipeline_core is old_core and old_core.__globals__ is old_globals

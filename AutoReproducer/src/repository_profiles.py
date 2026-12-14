@@ -2,6 +2,7 @@
 from copy import deepcopy
 from src.method_profiles import METHOD_LABELS, method_profile
 from src.rezero_profiles import REZERO_LABELS, rezero_profile
+from src.sgc_profile import SGC_LABEL, SGC_PROFILE_ID, sgc_profile
 
 PAPER_TITLE = "Are Transformers Effective for Time Series Forecasting?"
 REPO_URL = "https://github.com/cure-lab/LTSF-Linear"
@@ -21,9 +22,12 @@ PROFILE_LABELS = {
 }
 PROFILE_LABELS.update(METHOD_LABELS)
 PROFILE_LABELS.update(REZERO_LABELS)
+PROFILE_LABELS[SGC_PROFILE_ID] = SGC_LABEL
 
 
 def get_profile(profile_id):
+    if profile_id == SGC_PROFILE_ID:
+        return sgc_profile()
     if profile_id in REZERO_LABELS:
         return rezero_profile(profile_id)
     if profile_id in METHOD_LABELS:
