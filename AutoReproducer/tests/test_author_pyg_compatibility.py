@@ -185,7 +185,7 @@ def test_full_service_retries_real_legacy_data_error_and_preserves_original_file
         tmp_path, monkeypatch, native_env):
     from test_author_execution_plan import AuthorLLM
     from test_discovered_repository_service import setup_service, use_preinstalled_cache
-    from src.method_adapters import read_json
+    from src.artifact_io import read_json
 
     fixture, service, request, _ = setup_service(tmp_path, monkeypatch)
     workspace = fixture['workspace']

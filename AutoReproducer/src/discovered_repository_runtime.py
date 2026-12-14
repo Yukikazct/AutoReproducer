@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import sys
 
-from src.method_adapters import digest, read_json, write_json
+from src.artifact_io import digest, read_json, write_json
 from src.safety.paths import workspace_path
 from src.author_values import selector_parts
 

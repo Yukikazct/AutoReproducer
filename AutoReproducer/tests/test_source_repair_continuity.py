@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from src.method_adapters import digest, read_json
+from src.artifact_io import digest, read_json
 from test_discovered_repository_service import cpu_dependency_cache, setup_service, use_preinstalled_cache
 from test_source_repair_service import legacy_api_fixture
 

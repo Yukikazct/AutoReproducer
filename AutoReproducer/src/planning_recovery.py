@@ -109,7 +109,7 @@ def durable_planning_context():
 def validate_plan_consistency(plan, packet, workspace, environment):
     """Recheck concrete inputs at the planner/environment handoff, without LLM gates."""
     from src.discovered_repository_plan import PlanEvidenceError
-    from src.method_adapters import digest
+    from src.artifact_io import digest
     from src.safety.paths import workspace_path
 
     inventory = packet.get('file_inventory') or {}

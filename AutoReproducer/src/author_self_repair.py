@@ -7,7 +7,7 @@ import re
 
 from src.agents.code_executor import _safe_install_diagnostic
 from src.author_dependencies import declared_requirements
-from src.method_adapters import write_json
+from src.artifact_io import write_json
 from src.safety.paths import workspace_path
 
 

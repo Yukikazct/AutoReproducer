@@ -9,7 +9,7 @@ from pathlib import Path
 
 from filelock import FileLock, Timeout
 
-from src.method_adapters import read_json, write_json
+from src.artifact_io import read_json, write_json
 from src.process_lifecycle import termination_signals, watch_parent_session
 from src.sandbox_timeout import ParentWatch
 

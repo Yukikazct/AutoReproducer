@@ -1,4 +1,4 @@
-"""Bounded transport recovery and atomic publication for frozen preset inputs."""
+"""Bounded transport recovery and atomic publication for frozen inputs."""
 import http.client
 import math
 from email.utils import parsedate_to_datetime

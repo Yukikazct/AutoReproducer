@@ -12,7 +12,6 @@ from src.discovered_repository_reproduction import author_repository_input
 from src.discovered_repository_plan import build_evidence_packet
 from test_discovered_repository_service import (setup_service, use_preinstalled_cache,
                                               cpu_dependency_cache)
-from test_pdf_pipeline_entrypoint import safe_handoff
 
 
 def test_fallback_is_available_only_for_same_failed_pdf():
@@ -111,68 +110,3 @@ def test_user_provided_repository_completes_native_execution_without_claiming_au
     assert data["validation"]["is_reproduced"] is None
     assert data["resources"]["selection_evidence"]["source"] == "user_supplied"
     assert "原始作者命令" in data["report"] or "作者命令结束记录" in data["report"]
-
-
-def test_manual_url_survives_managed_runtime_handoff(tmp_path, safe_handoff):
-    import frontend.backend_pipeline as backend
-    from test_pdf_input_routing import TITLE, write_pdf as routed_pdf
-    source = routed_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", "Paper content"])
-    requests, _, _, host = safe_handoff
-    backend.run_pipeline_core(str(tmp_path / "manual.jsonl"), pdf_path=str(source),
-                               preferred_repo_url="https://github.com/fixture-lab/provided")
-    request, = requests
-    assert request["preferred_repo_url"] == "https://github.com/fixture-lab/provided"
-    assert request["experiment_profile"] is None
-    assert request["_managed_runtime"]
-    host.assert_not_called()
-
-
-def test_app_shows_last_resort_only_after_failure_and_submits_user_url(tmp_path, monkeypatch):
-    from pathlib import Path
-    import streamlit as st
-    from streamlit.testing.v1 import AppTest
-    from streamlit.runtime.uploaded_file_manager import UploadedFile, UploadedFileRec
-    from streamlit.proto.Common_pb2 import FileURLs
-    import frontend.repository_entrypoint as entrypoint
-    import frontend.history_manager as history
-    import src.local_llm_settings as settings
-    from test_pdf_input_routing import TITLE, write_pdf as routed_pdf
-    source = routed_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", "Paper content"])
-    payload = source.read_bytes()
-    pdf_hash = hashlib.sha256(payload).hexdigest()
-    upload = UploadedFile(UploadedFileRec("manual-fixture", "paper.pdf", "application/pdf", payload), FileURLs())
-
-    def uploaded_file(*args, **kwargs):
-        st.session_state[kwargs["key"]] = upload
-        return upload
-
-    monkeypatch.setattr(st, "file_uploader", uploaded_file)
-    monkeypatch.setattr(history, "get_project_data_dir", lambda: tmp_path)
-    monkeypatch.setattr(settings, "load_local_llm_settings", Mock())
-    monkeypatch.delenv("AUTOREPRO_RESUME_PROGRESS", raising=False)
-    capture = Mock()
-    monkeypatch.setattr(entrypoint, "background_entrypoint", lambda previous: capture)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=30)
-    app.session_state["input_mode"] = "上传PDF"
-    app.session_state["mock_mode"] = False
-    app.session_state["docker_probe"] = (False, "test local runtime")
-    app.run()
-    assert not app.exception
-    assert not any(item.label == "补充 GitHub 仓库" for item in app.text_input)
-    old_failure = tmp_path / "original_failure.json"
-    old_failure.write_text("Original failed run evidence", encoding="utf-8")
-    app.session_state["result"] = {"state": "ERROR", "error": "Not confirmed", "data": {
-        "repository_fallback": {"available": True, "pdf_sha256": pdf_hash, "reason": "Insufficient repository evidence"}}}
-    app.run()
-    assert not app.exception
-    key = repository_widget_key(pdf_hash)
-    app.text_input(key=key).set_value("https://github.com/fixture-lab/provided").run()
-    assert not app.exception
-    next(button for button in app.button if button.label == "开始复现").click().run()
-    assert not app.exception
-    request = capture.call_args.kwargs
-    assert request["preferred_repo_url"] == "https://github.com/fixture-lab/provided"
-    assert request["experiment_profile"] is None and request["pdf_path"]
-    assert old_failure.read_text(encoding="utf-8") == "Original failed run evidence"
-    assert Path(request["pdf_path"]).read_bytes() == payload
-    Path(request["pdf_path"]).unlink()

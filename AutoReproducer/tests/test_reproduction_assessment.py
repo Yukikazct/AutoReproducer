@@ -289,13 +289,9 @@ def test_no_real_model_is_unavailable(model):
     assert assess_reproduction(model, comparison(), execution())['status'] == 'unavailable'
 
 
-@pytest.mark.parametrize('verdict,expected,reproduced', [
-    ('reproduced', 'ai_reproduced', True),
-    ('partially_reproduced', 'ai_partially_reproduced', None),
-    ('not_reproduced', 'ai_not_reproduced', False),
-    ('insufficient_evidence', 'ai_insufficient_evidence', None),
-])
-def test_apply_updates_ai_result_without_overwriting_execution_or_strict_evidence(verdict, expected, reproduced):
+@pytest.mark.parametrize('verdict', [
+    'reproduced', 'partially_reproduced', 'not_reproduced', 'insufficient_evidence'])
+def test_apply_attaches_ai_assessment_without_overwriting_numeric_verdict(verdict):
     strict = {'status': 'incomplete', 'reason': '未独立复算'}
     validation = {'status': 'author_code_completed', 'execution_status': 'author_code_completed',
                   'result_level': 'author_code_completed', 'is_reproduced': None,
@@ -304,9 +300,8 @@ def test_apply_updates_ai_result_without_overwriting_execution_or_strict_evidenc
     assessment = {'status': 'completed', 'verdict': verdict, 'reason': '本次实验的 AI 结论'}
     returned = apply_reproduction_assessment(validation, assessment)
     assert returned is validation
-    assert validation['status'] == validation['result_level'] == expected
-    assert validation['is_reproduced'] is reproduced and validation['verdict_source'] == 'ai'
-    assert validation['reason'] == assessment['reason']
+    assert validation['status'] == validation['result_level'] == 'author_code_completed'
+    assert validation['is_reproduced'] is None
     assert validation['execution_status'] == 'author_code_completed'
     assert validation['strict_validation'] is strict
     assert validation['strict_reproduction_status'] == 'pending'

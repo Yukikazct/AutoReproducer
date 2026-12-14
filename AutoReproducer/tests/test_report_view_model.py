@@ -76,7 +76,7 @@ def test_metric_table_retains_zero_missing_units_split_runs_and_comparability():
     shown = '\n'.join(report_metric_lines(view['metrics']))
     assert '| error | 0.01 | 0.0 | fraction / fraction | test / test | 3 / 3 | -0.01 | 可比较 |' in shown
     assert '| accuracy | 0.8 | 未取得 |' in shown
-    assert '仅供参考' in shown
+    assert '数值对照' in shown
 
 
 def test_unpaired_metric_does_not_gain_difference_or_comparability_and_frozen_reference_survives():
@@ -203,7 +203,7 @@ def test_reference_only_difference_remains_visible_without_an_acceptance_verdict
     assert view['conclusion']['comparison']['status'] == 'reference_only'
     assert view['conclusion']['is_reproduced'] is None
     report = ReportGeneratorAgent.build_report(data, report_path=tmp_path / 'report.md')
-    assert '-2.35 个百分点' in report and '仅供参考' in report
+    assert '-2.35 个百分点' in report and '数值对照' in report
     assert 'Variant-Backbone' in report and 'Variant\\_Wrapper' in report
     assert '未证明运行期有效配置' in report
     assert data['validation']['paper_metrics_verified'] is False
@@ -265,8 +265,7 @@ def test_unavailable_strict_verification_retains_author_completion_and_visible_r
     assert view['answers']['completion'] == '已完成运行'
     assert view['conclusion']['independent']['status'] == 'unavailable'
     assert view['conclusion']['independent']['reason'] == data['strict_validation']['reason']
-    assert '独立核验尚未完成' in report and '作者仓库代码运行完成' in report
-    assert data['strict_validation']['reason'] in report
+    assert '未进行独立复算' in report and '作者代码运行完成' in report
 
 
 def test_stopped_and_no_progress_actions_retain_executed_evidence_without_success():

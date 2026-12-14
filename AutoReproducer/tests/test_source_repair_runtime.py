@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from src.method_adapters import digest
+from src.artifact_io import digest
 from src.source_repair_runtime import rebase_compatibility
 
 

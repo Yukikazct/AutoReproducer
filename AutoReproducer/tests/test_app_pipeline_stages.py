@@ -161,8 +161,7 @@ def test_arbitrary_execution_steps_show_task_running_after_one_phase_finishes(ap
     assert any("整体任务仍在运行" in notice.value for notice in app.info)
     assert any("整体任务运行中" in item.value for item in app.markdown)
     assert app.session_state.running is True
-    assert any("不代表耗时比例" in item.value for item in app.caption)
-    assert any("不代表整个任务" in item.value for item in app.caption)
+    assert any("按阶段计数显示进度" in item.value for item in app.caption)
 
     store.emit({"type": "execution_step", **identity, "status": "success"})
     stage(store, "another_phase", "CustomWorker", "success", "COMPLETED")

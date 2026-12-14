@@ -126,7 +126,7 @@ class Orchestrator:
             investigation.attach(self.data)
             investigation.freeze_goal({key: input_data.get(key) for key in (
                 'experiment_request', 'pdf_path', 'paper_title', 'preferred_repo_url',
-                'code_repo_url', 'strict_validation', 'experiment_profile')})
+                'code_repo_url', 'strict_validation')})
         from src.strict_validation import normalize_strict_validation_request
         try:
             input_data = normalize_strict_validation_request(input_data)
@@ -161,37 +161,16 @@ class Orchestrator:
                              phase_id="generate_reader", reason=str(exc), outcome="invalid_pdf")
             self._fail("READ_PAPER", str(exc))
             return self.get_result()
-        from src.title_routing import resolve_title_request
-        if input_data['strict_validation'] and not input_data.get('pdf_path'):
-            # Strict title discovery still needs the original PDF, even when
-            # the title happens to match a separately registered preset.
-            input_data = {**input_data, 'mock_mode': self.mock_mode}
-        else:
-            input_data = resolve_title_request({**input_data, "mock_mode": self.mock_mode})
         try:
-            input_data = normalize_strict_validation_request(input_data)
+            input_data = normalize_strict_validation_request({**input_data, 'mock_mode': self.mock_mode})
         except ValueError as exc:
             self.data = {}
             self._fail('INIT', str(exc))
             return self.get_result()
         if input_data.get("experiment_profile"):
-            if self.mock_mode:
-                self.data = {}
-                self._fail("INIT", "官方仓库预设需要关闭Mock模式；不会用模拟结果冒充真实实验")
-            else:
-                from src.repository_reproduction import RepositoryReproduction
-                result = RepositoryReproduction(
-                    self.resource_manager.data_root, self.logger, self.use_docker,
-                    llm=self.llm).run(
-                        ({**input_data, "enable_optimization": self.enable_optimization}
-                         if "enable_optimization" not in input_data and self.enable_optimization
-                         else input_data), on_event=on_event)
-                self.state, self.data, self.error = result["state"], result["data"], result["error"]
-                if input_data.get("title_resolution"):
-                    self.data["title_resolution"] = input_data["title_resolution"]
-                if input_data.get("pdf_resolution"):
-                    self.data["pdf_resolution"] = input_data["pdf_resolution"]
-            self._emit_state(self.state, "", "error" if self.error else "success")
+            self.data = {}
+            self._fail("INIT", "固定实验预设已移除；请上传论文 PDF 走通用作者仓库复现流程")
+            self._emit_state(self.state, "", "error")
             return self.get_result()
         self.logger.log("Orchestrator", "start_pipeline", "START",
                         "开始自动复现流水线", input_data)
@@ -690,7 +669,7 @@ class Orchestrator:
             "audit_stats": self.logger.get_stats(),
         }
         if investigation and self.data.get('run_dir'):
-            from src.method_adapters import write_json
+            from src.artifact_io import write_json
             directory = Path(self.data['run_dir'])
             write_json(directory / 'result.json', result)
             if self.data.get('report'):

@@ -7,7 +7,7 @@ import pytest
 from src.native_loop import resolve_function_selection, discover_native_selections
 from src.discovered_repository_runtime import verify_capture, validate_capture, materialize_capture
 from src.discovered_repository_plan import build_evidence_packet
-from src.method_adapters import read_json, write_json
+from src.artifact_io import read_json, write_json
 from test_discovered_module_loop import SOURCE, SCOPE, use_module_loop
 from test_discovered_repository_series import run_series, series_fixture
 from test_discovered_repository_runtime import invoke, native_environment

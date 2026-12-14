@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.method_adapters import read_json, write_json
-from src.repository_reproduction import spec_digest
+from src.artifact_io import read_json, write_json
+from src.repository_sources import spec_digest
 from src.outcome_recovery_runtime import recover_outcome
 
 
@@ -60,7 +60,8 @@ def runtime_case(tmp_path, monkeypatch, *, verdict='reproduced', interrupted=Fal
         child['execution'] = {'success': not interrupted, 'cancelled': interrupted}
         if interrupted:
             raise KeyboardInterrupt('controlled test cancellation')
-        child['validation'] = {'status': 'ai_' + verdict,
+        child['validation'] = {'status': verdict,
+            'is_reproduced': verdict == 'reproduced',
             'reproduction_assessment': {'status': 'completed', 'verdict': verdict},
             'author_claim_comparison': {'status': 'partial'}}
     service = SimpleNamespace(root=tmp_path, _execute_frozen=execute)
@@ -75,7 +76,7 @@ def test_correction_freezes_new_attempt_and_uses_its_actual_result(tmp_path, mon
     data = case['data']
     assert case['reservations'] == ['reserved'] and len(case['calls']) == 1
     assert data['outcome_recovery']['status'] == expected
-    assert data['validation']['status'] == 'ai_' + verdict
+    assert data['validation']['status'] == verdict
     assert data['grounded_repository_plan'] == case['corrected']
     assert data['active_attempt_dir'] == str(case['calls'][0])
     assert data['run_dir'] == str(case['run_dir'])

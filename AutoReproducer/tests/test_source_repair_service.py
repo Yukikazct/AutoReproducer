@@ -16,7 +16,7 @@ import pytest
 
 from src.agents.code_executor import CodeExecutorAgent
 from src.execution_plan import build_plan
-from src.method_adapters import digest, read_json
+from src.artifact_io import digest, read_json
 from src.repository_runner import RepositoryRunner
 from src import source_repair as repair
 from test_discovered_repository_service import (

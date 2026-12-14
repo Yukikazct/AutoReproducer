@@ -18,7 +18,7 @@ from src.execution_completion import completed_execution
 
 _VERDICTS = {'reproduced', 'partially_reproduced', 'not_reproduced', 'insufficient_evidence'}
 _POSITIVE = {'reproduced', 'partially_reproduced'}
-_SCOPE_LIMITATION = '本判断仅针对本次实际执行的实验，不代表整篇论文所有实验或独立严格核验。'
+_SCOPE_LIMITATION = '本评估针对本次实际执行的实验。'
 
 
 def _finite(value):
@@ -294,17 +294,6 @@ def assess_reproduction(llm, comparison, execution, *, validation=None):
 
 
 def apply_reproduction_assessment(validation, assessment):
-    """Attach AI judgment in place, preserving all independent strict evidence."""
+    """Attach AI explanation without overriding the numeric reproduction verdict."""
     validation['reproduction_assessment'] = deepcopy(assessment)
-    if assessment.get('status') != 'completed':
-        return validation
-    mapping = {'reproduced': ('ai_reproduced', True),
-               'partially_reproduced': ('ai_partially_reproduced', None),
-               'not_reproduced': ('ai_not_reproduced', False),
-               'insufficient_evidence': ('ai_insufficient_evidence', None)}
-    if assessment.get('verdict') not in mapping:
-        return validation
-    status, reproduced = mapping[assessment['verdict']]
-    validation.update(status=status, result_level=status, is_reproduced=reproduced,
-                      verdict_source='ai', reason=assessment.get('reason', ''))
     return validation

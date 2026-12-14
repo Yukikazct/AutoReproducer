@@ -103,12 +103,15 @@ class ProgressStore:
         if reset:
             self.path.write_text("", encoding="utf-8")
         self._lock = threading.Lock()
-        self._start_ts = time.time()
+        self._start_ts = time.monotonic()
+
+    def elapsed_seconds(self) -> float:
+        return round(time.monotonic() - self._start_ts, 2)
 
     def emit(self, event: Dict[str, Any]) -> None:
         """追加一条进度事件（线程安全）。"""
         record = {
-            "ts": round(time.time() - self._start_ts, 2),
+            "ts": self.elapsed_seconds(),
             "at": datetime.now().isoformat(),
             **event,
         }
@@ -195,7 +198,8 @@ def _record_pipeline_finish(result, *, logger=None):
         outputs={"title": (data.get("paper_info") or {}).get("title") or data.get("paper_title", "")},
         result={"state": result.get("state"), "error": result.get("error"),
                 "environment_cleanup": (data.get("environment_cleanup") or {}).get("status"),
-                "duration_sec": stats.get("duration_sec", 0), "llm_calls": stats.get("llm_calls", 0)})
+                "duration_sec": data.get("pipeline_elapsed_s", stats.get("duration_sec", 0)),
+                "llm_calls": stats.get("llm_calls", 0)})
 
 
 # ---------------- 后台流水线执行 ----------------
@@ -227,7 +231,6 @@ def run_pipeline_core(progress_path: str,
                       max_trials: int = 10,
                       use_docker: bool = False,
                       workspace_dir: Optional[str] = None,
-                      experiment_profile: Optional[str] = None,
                       use_llm_review: bool = False,
                       allow_result_summary_review: bool = False,
                       enable_optimization: bool = False,
@@ -237,8 +240,6 @@ def run_pipeline_core(progress_path: str,
                       budget_seconds: int = 7200,
                       prepare_only: bool = False,
                       offline: bool = False,
-                      title_resolution: Optional[dict] = None,
-                      pdf_resolution: Optional[dict] = None,
                       preferred_repo_url: str = "",
                       experiment_request: Optional[dict] = None,
                       author_execution_only: bool = True,
@@ -300,15 +301,13 @@ def run_pipeline_core(progress_path: str,
             "intelligent_recovery_mode": intelligent_recovery_mode,
             "base_url": base_url, "api_key": api_key, "mock_mode": mock_mode,
             "max_trials": max_trials, "use_docker": use_docker,
-            "workspace_dir": workspace_dir, "experiment_profile": experiment_profile,
+            "workspace_dir": workspace_dir,
             "use_llm_review": use_llm_review,
             "allow_result_summary_review": allow_result_summary_review,
             "enable_optimization": enable_optimization,
             "prepare_environment": prepare_environment, "optimization_mode": optimization_mode,
             "max_candidates": max_candidates, "budget_seconds": budget_seconds,
             "prepare_only": prepare_only, "offline": offline,
-            "title_resolution": title_resolution,
-            "pdf_resolution": pdf_resolution,
         }
         return _run_prepared_pipeline(store, request, reason)
 
@@ -319,7 +318,6 @@ def run_pipeline_core(progress_path: str,
             # worker before parsing or title routing so Stop also covers those
             # stages and a refresh retains the same cancellation ownership.
             return handoff("正在核验可中断的独立后台运行环境")
-    from src.title_routing import resolve_title_request
     resolved = {"paper_title": paper_title, "pdf_path": pdf_path,
                 "preferred_repo_url": preferred_repo_url,
                 "experiment_request": experiment_request,
@@ -330,15 +328,13 @@ def run_pipeline_core(progress_path: str,
                 "source_repair_auto": source_repair_auto,
                 "source_repair_editable": source_repair_editable,
                 "intelligent_recovery": intelligent_recovery,
-                "intelligent_recovery_mode": intelligent_recovery_mode,
-                "experiment_profile": experiment_profile}
+                "intelligent_recovery_mode": intelligent_recovery_mode}
     pdf_parser_reason = None
     if pdf_path:
         from src.pdf_input import resolve_pdf_request, PDFInputError, PDFParserUnavailable
         try:
             resolved = resolve_pdf_request(resolved)
             paper_title = resolved.get("paper_title", paper_title)
-            pdf_resolution = resolved.get("pdf_resolution")
         except PDFParserUnavailable as exc:
             if not _managed_runtime and not mock_mode and not use_docker:
                 pdf_parser_reason = str(exc)
@@ -346,9 +342,6 @@ def run_pipeline_core(progress_path: str,
                 return _reject_pdf_input(store, str(exc))
         except PDFInputError as exc:
             return _reject_pdf_input(store, str(exc))
-    if not (strict_validation is True and not pdf_path and not experiment_profile):
-        resolved = resolve_title_request(resolved)
-    experiment_profile = resolved.get("experiment_profile")
     from src.source_repair import normalize_source_repair_request
     try:
         normalize_source_repair_request({**resolved, 'source_repair': source_repair,
@@ -356,11 +349,6 @@ def run_pipeline_core(progress_path: str,
             'source_repair_editable': source_repair_editable, 'strict_validation': strict_validation})
     except ValueError as exc:
         return _reject_pdf_input(store, str(exc))
-    title_resolution = title_resolution or resolved.get("title_resolution")
-    if title_resolution:
-        store.emit({"type": "title_resolution", **title_resolution})
-    if pdf_resolution:
-        store.emit({"type": "pdf_resolution", **pdf_resolution})
     if not mock_mode and not use_docker and not _managed_runtime:
         from src.runtime_preparation import runtime_requirement
         reason = pdf_parser_reason or runtime_requirement()
@@ -450,7 +438,7 @@ def run_pipeline_core(progress_path: str,
                 "paper_title": paper_title, "pdf_path": pdf_path,
                 "preferred_repo_url": preferred_repo_url,
                 "experiment_request": experiment_request,
-                "corpus_paper": corpus_paper, "experiment_profile": experiment_profile,
+                "corpus_paper": corpus_paper,
                 "author_execution_only": author_execution_only,
                 "strict_validation": strict_validation,
                 "source_repair": source_repair,
@@ -464,8 +452,6 @@ def run_pipeline_core(progress_path: str,
                 "enable_optimization": enable_optimization,
                 "prepare_environment": prepare_environment, "optimization_mode": optimization_mode,
                 "max_candidates": max_candidates, "budget_seconds": budget_seconds,
-                "title_resolution": title_resolution,
-                "pdf_resolution": pdf_resolution,
             }, on_event=_on_event)
             data = outcome["data"]
             error_msg = outcome.get("error")
@@ -477,10 +463,6 @@ def run_pipeline_core(progress_path: str,
             _set_current("ERROR")
         if _runtime_preparation:
             data["runtime_preparation"] = _runtime_preparation
-        if title_resolution:
-            data["title_resolution"] = title_resolution
-        if pdf_resolution:
-            data["pdf_resolution"] = pdf_resolution
         _emit_new_logs()
 
     # 报告落盘（供历史记录与下载）
@@ -613,7 +595,7 @@ def _run_prepared_pipeline(store: ProgressStore, request: dict, reason: str, *, 
         cancel_check, cancel_file, cancel_token = control.cancelled, control.cancel_file, control.token
     stage = {"id": "prepare_runtime", "agent": "🔧 EnvBuilder",
              "title": "自动准备运行环境", "description": reason, "status": "waiting"}
-    store.emit({"type": "pipeline_plan", "pipeline": "repository" if request.get("experiment_profile") else "generic", "stages": [stage]})
+    store.emit({"type": "pipeline_plan", "pipeline": "repository" if request.get("pdf_path") else "generic", "stages": [stage]})
     def state(status, message):
         store.emit({"type": "state", "state": "BUILD_ENV", "agent": stage["agent"],
                     "phase_id": stage["id"], "status": status, "reason": message})
@@ -691,6 +673,8 @@ def _run_prepared_pipeline(store: ProgressStore, request: dict, reason: str, *, 
                         if supervisor_cleanup.get("errors"):
                             receipt["status"] = "error"
                             receipt.setdefault("errors", []).extend(supervisor_cleanup["errors"])
+                    # Worker audit statistics exclude host startup and supervisor cleanup.
+                    result["data"]["pipeline_elapsed_s"] = store.elapsed_seconds()
                     record_environment_cleanup(result, receipt)
                     _record_pipeline_finish(result)
                     store.emit({"type": "done", "result": result})
@@ -740,7 +724,7 @@ def _run_prepared_pipeline(store: ProgressStore, request: dict, reason: str, *, 
         worker_started = True
         store.emit({"type": "pipeline_worker", "worker_id": worker_id, "status": "running"})
         completed = run_owned_process(
-            [prepared.executable, "-X", "utf8", "-m", "frontend.preset_worker"],
+            [prepared.executable, "-X", "utf8", "-m", "frontend.pipeline_worker"],
             cwd=Path(__file__).resolve().parents[1], input=json.dumps(payload), env=worker_env,
             # The worker owns training as well as preparation. A legacy budget
             # must never stop an author command that is still running.
@@ -821,8 +805,7 @@ def run_pipeline_background(progress_path: str, *,
                             max_trials: int = 10,
                             use_docker: bool = False,
                             workspace_dir: Optional[str] = None,
-                            experiment_profile: Optional[str] = None,
-                            use_llm_review: bool = False,
+                                  use_llm_review: bool = False,
                             allow_result_summary_review: bool = False,
                             enable_optimization: bool = False,
                             prepare_environment: bool = False,
@@ -831,8 +814,6 @@ def run_pipeline_background(progress_path: str, *,
                             budget_seconds: int = 7200,
                             prepare_only: bool = False,
                             offline: bool = False,
-                            title_resolution: Optional[dict] = None,
-                            pdf_resolution: Optional[dict] = None,
                             preferred_repo_url: str = "",
                             experiment_request: Optional[dict] = None,
                             author_execution_only: bool = True,
@@ -910,12 +891,12 @@ def run_pipeline_background(progress_path: str, *,
                 corpus_paper=corpus_paper, model_name=model_name,
                 base_url=base_url, api_key=api_key, mock_mode=mock_mode,
                 max_trials=max_trials, use_docker=use_docker,
-                workspace_dir=workspace_dir, experiment_profile=experiment_profile,
+                workspace_dir=workspace_dir,
                 prepare_only=prepare_only, offline=offline, use_llm_review=use_llm_review,
                 allow_result_summary_review=allow_result_summary_review,
                 enable_optimization=enable_optimization, prepare_environment=prepare_environment,
                 optimization_mode=optimization_mode, max_candidates=max_candidates, budget_seconds=budget_seconds,
-                title_resolution=title_resolution, pdf_resolution=pdf_resolution)
+)
             if control.cancelled():
                 raise KeyboardInterrupt(_cancellation_message(control))
             # Normalize requests before the handoff; the owned worker performs

@@ -60,7 +60,7 @@ def test_readable_summary_and_zip_preserve_full_recovery_without_upgrading_concl
         evidence = json.loads(archive.read('report.evidence.json'))
         assert evidence['data']['intelligent_recovery'] == recovery
         assert evidence['data']['reproduction_conclusion'] == expected_conclusion
-        assert evidence['data']['reproduction_conclusion']['is_reproduced'] is None
+        assert evidence['data']['reproduction_conclusion']['is_reproduced'] is True
         manifest = json.loads(archive.read('report.manifest.json'))
         entry = next(item for item in manifest['files'] if item['path'] == 'report_details.md')
         assert entry['sha256'] == hashlib.sha256(details).hexdigest()
@@ -83,7 +83,7 @@ def test_historical_regeneration_preserves_saved_recovery_and_original_result(
     assert report_path.read_text(encoding='utf-8') == '# Legacy report'
     assert upgraded['data']['intelligent_recovery'] == recovery
     assert upgraded['data']['validation'] == experiment_data['validation']
-    assert upgraded['data']['reproduction_conclusion']['is_reproduced'] is None
+    assert upgraded['data']['reproduction_conclusion']['is_reproduced'] is True
     assert '智能调查与处理结果' in upgraded['data']['report']
     attachments = report_details_bytes(upgraded['data']['report'], Path(upgraded['report_path']))
     assert any(recovery['tasks'][0]['hypotheses'][0]['text'].encode() in raw

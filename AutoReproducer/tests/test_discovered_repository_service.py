@@ -17,7 +17,7 @@ from discovered_fixtures import PlannedLLM, accepted_review, make_experiment, co
 from src import discovered_repository_reproduction as service
 from src.audit.audit_logger import AuditLogger
 from src.discovered_repository_runtime import CAPTURE_DIR
-from src.method_adapters import digest, read_json
+from src.artifact_io import digest, read_json
 from src.runtime_platform import runtime_fingerprint
 from src.dependency_versions import compatibility_pins
 

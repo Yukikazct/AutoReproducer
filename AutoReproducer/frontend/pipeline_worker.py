@@ -1,4 +1,4 @@
-"""Continue one preset in the automatically prepared, owned Python runtime."""
+"""Continue one reproduction task in the automatically prepared, owned Python runtime."""
 import json
 import os
 import sys
@@ -12,10 +12,10 @@ def main():
     # Keep credentials out of argv, environment manifests and temporary files.
     payload = sys.stdin.buffer.read(1024 * 1024 + 1)
     if len(payload) > 1024 * 1024:
-        raise ValueError("Preset request exceeds the local pipe limit")
+        raise ValueError("Pipeline request exceeds the local pipe limit")
     request = json.loads(payload.decode("utf-8"))
     if not isinstance(request, dict) or request.get("_managed_runtime") is not True:
-        raise ValueError("A prepared preset worker requires a managed request")
+        raise ValueError("A prepared worker requires a managed request")
     if os.name == "posix":
         # Nested runners keep private process groups inside this owned session.
         # The outer owner can still find them after their immediate parent exits.

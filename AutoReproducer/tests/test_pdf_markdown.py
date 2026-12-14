@@ -8,7 +8,7 @@ import pytest
 
 from discovered_fixtures import make_experiment, write_pdf
 from src import pdf_markdown as markdown
-from src.pdf_input import extract_pdf_input, supported_pdf_title
+from src.pdf_input import extract_pdf_input
 from src.discovered_repository_plan import build_evidence_packet, _planning_excerpts
 from src.author_table_evidence import locate_table_value
 
@@ -140,7 +140,7 @@ def test_pdf_reader_planner_and_saved_markdown_share_page_text(monkeypatch, tmp_
     document = extract_pdf_input(fixture['pdf'])
     assert document.text == '\n'.join(outputs)
     assert document.sha256 == original.sha256
-    assert supported_pdf_title(document) == supported_pdf_title(original)
+    assert document.first_page_text == original.first_page_text
     assert document.repository_links == original.repository_links
     packet = build_evidence_packet(fixture['pdf'], fixture['workspace'], fixture['snapshot'])
     assert [page['text'] for page in packet['pdf']['pages']] == outputs

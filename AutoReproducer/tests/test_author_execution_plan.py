@@ -15,7 +15,7 @@ from src import author_execution_plan as author
 from src import dependency_versions
 from src.dependency_versions import compatibility_pins
 from src.discovered_repository_plan import build_evidence_packet, PlanEvidenceError
-from src.method_adapters import read_json
+from src.artifact_io import read_json
 from test_discovered_repository_runtime import native_environment
 from test_discovered_repository_service import setup_service, use_preinstalled_cache, cpu_dependency_cache
 
@@ -202,6 +202,55 @@ def test_original_cuda_calls_select_matching_wheels_on_available_host(
     plan = author.validate_author_execution_plan(proposal, packet, fixture['workspace'])
     assert plan['capture']['device'] == expected
     assert 'torch==2.5.1+' + ('cu121' if expected == 'cuda' else 'cpu') in plan['requirements']['compatibility']
+
+
+@pytest.mark.parametrize('source,placement,expected', [
+    ('other.py', 'model.cuda()', 'cpu'),
+    ('train.py', '# model.cuda()\nprint("torch.cuda.set_device()")', 'cpu'),
+    ('author_model.py', "device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')\n"
+                        'if torch.cuda.is_available():\n    torch.cuda.synchronize()', 'cpu'),
+    ('author_model.py', "device = torch.device('cuda') if torch.cuda.is_available() else torch.device('cpu')", 'cpu'),
+    ('author_model.py', 'if torch.cuda.is_available():\n    model.cuda()\nelse:\n    model.cuda()', 'cuda'),
+    ('author_model.py', "device = torch.device('cuda:0')", 'cuda'),
+])
+def test_cpu_plan_checks_only_reachable_cuda_placements(tmp_path, source, placement, expected):
+    fixture = make_experiment(tmp_path)
+    script = fixture['workspace'] / source
+    with script.open('a', encoding='utf-8') as stream:
+        stream.write('\n' + placement + '\n')
+    fixture['snapshot']['files'][source] = hashlib.sha256(script.read_bytes()).hexdigest()
+    packet = build_evidence_packet(fixture['pdf'], fixture['workspace'], fixture['snapshot'])
+    assert source in packet['repository']['files']
+    packet.update(author_execution_only=True, execution_host={'gpu_probe_confirmed': True, 'cuda_device_indices': [0]})
+    proposal = execution_proposal(fixture)
+    proposal['steps'][0]['argv'].remove('--cpu')
+    proposal['citations'] = []
+    plan = author.validate_author_execution_plan(proposal, packet, fixture['workspace'])
+    assert plan['capture']['device'] == expected
+    assert 'torch==' + compatibility_pins(expected)['torch'] in plan['requirements']['compatibility']
+
+
+@pytest.mark.parametrize('switch,expected', [
+    ('not args.cpu and torch.cuda.is_available()', 'cpu'),
+    ('not args.cpu or torch.cuda.is_available()', 'cuda'),
+])
+def test_author_passes_cuda_switch_to_imported_helper(tmp_path, switch, expected):
+    fixture = make_experiment(tmp_path)
+    for filename, code in {
+        'train.py': f'from author_model import place\nargs.cuda = {switch}\nplace(model, args.cuda)',
+        'author_model.py': 'def place(model, cuda=True):\n    if cuda:\n        model.cuda()',
+    }.items():
+        script = fixture['workspace'] / filename
+        with script.open('a', encoding='utf-8') as stream:
+            stream.write('\n' + code + '\n')
+        fixture['snapshot']['files'][filename] = hashlib.sha256(script.read_bytes()).hexdigest()
+    packet = build_evidence_packet(fixture['pdf'], fixture['workspace'], fixture['snapshot'])
+    packet.update(author_execution_only=True, execution_host={'gpu_probe_confirmed': True, 'cuda_device_indices': [0]})
+    proposal = execution_proposal(fixture)
+    proposal['steps'][0]['argv'].remove('--cpu')
+    proposal['citations'] = []
+    plan = author.validate_author_execution_plan(proposal, packet, fixture['workspace'])
+    assert plan['capture']['device'] == expected
 
 
 def reversed_cuda_fixture(tmp_path):
@@ -659,7 +708,8 @@ def test_full_service_observes_original_training_and_never_claims_paper_reproduc
     assert validation['pre_execution_review'] == 'disabled'
     assert validation['paper_metrics_verified'] is False
     assert 'semantic_review' not in data['grounded_repository_plan']
-    assert '作者仓库代码运行完成' in data['report']
+    assert '作者代码运行完成，尚未形成可比较的论文指标结果' in data['report']
+    assert '复现成功' not in data['report']
     assert (Path(data['run_dir']) / 'repo/logs/native/model.txt').read_text('utf-8') == 'original author output'
     assert 'experiment_protocol' not in data
     assert not (Path(data['run_dir']) / 'repo/_autorepro_capture/independent_metrics.json').exists()

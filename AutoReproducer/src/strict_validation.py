@@ -203,7 +203,7 @@ def finalize_strict_validation(validation, plan, packet, workspace):
 def verify_strict_execution(plan, packet, workspace, execution, spec_hash):
     """Verify owned full execution and fresh inference against a reviewed plan."""
     assert_strict_plan(plan, packet, workspace)
-    from src.repository_reproduction import spec_digest
+    from src.repository_sources import spec_digest
     from src.discovered_repository_runtime import verify_capture
     if spec_hash != spec_digest(plan):
         raise PlanEvidenceError('Strict runtime evidence uses a different frozen specification')

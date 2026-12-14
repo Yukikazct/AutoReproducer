@@ -8,7 +8,7 @@ from src.agents.dependency_resolver import find_missing_module
 from src.author_dependencies import declared_requirements, import_distribution, normalize_package
 from src.discovered_repository_plan import GRAPH_WHEEL_LINKS, _RUNTIME_DEPENDENCIES
 from src.dependency_versions import compatibility_pins
-from src.method_adapters import write_json
+from src.artifact_io import write_json
 from src.author_self_repair import (failure_diagnostic, record_repair, repair_local_import,
                                     save_repair_state, terminal_missing_import, verify_repair_result)
 from src.intelligent_recovery import serialized_recovery

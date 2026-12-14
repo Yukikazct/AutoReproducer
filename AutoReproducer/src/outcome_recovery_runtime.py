@@ -2,8 +2,8 @@
 from copy import deepcopy
 from pathlib import Path
 
-from src.method_adapters import write_json
-from src.repository_reproduction import export_repository, spec_digest
+from src.artifact_io import write_json
+from src.repository_sources import export_repository, spec_digest
 
 
 def recover_outcome(service, request, data, plan, packet, snapshot, workspace, run_dir, emit, event):
@@ -80,17 +80,14 @@ def recover_outcome(service, request, data, plan, packet, snapshot, workspace, r
         service._execute_frozen(request, child, corrected, exported, new_workspace, attempt_dir,
                                 environment, emit, event)
         validation = child.get('validation') or {}
-        assessment = validation.get('reproduction_assessment') or {}
-        # Do not select whichever attempt looks best. The actual correction is
-        # authoritative, and model judgement remains separate from strict proof.
         completed = (child.get('execution') or {}).get('success') is True
-        accepted = completed and assessment.get('status') == 'completed' and assessment.get('verdict') == 'reproduced'
+        accepted = completed and validation.get('is_reproduced') is True
         attempt.update(status='completed' if completed else 'failed',
             validation_status=validation.get('status'),
             comparison_status=(validation.get('author_claim_comparison') or {}).get('status'))
         record.update(status='corrected' if accepted else 'unresolved',
-            reason=('作者完整命令已独立复跑并重新完成比较；普通 AI 判断为复现，严格数值核验仍以单独证据为准。'
-                    if accepted else '作者完整命令已复跑；本次偏差或证据缺口仍未解决，不再尝试其他参数。'))
+            reason=('作者完整命令已复跑，实测指标达到论文参考值，复现成功。'
+                    if accepted else '作者完整命令已复跑；本次偏差仍未解决，不再尝试其他参数。'))
     except BaseException as exc:
         attempt.update(status='failed', error_type=type(exc).__name__)
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):

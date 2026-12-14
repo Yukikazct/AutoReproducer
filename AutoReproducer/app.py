@@ -1,7 +1,7 @@
 """AutoReproducer - Streamlit 前端界面
 
 修复与增强：
-- 论文标题 / 上传 PDF 正确传递到 PaperReader；
+- 上传 PDF 正确传递到 PaperReader；
 - 侧边栏 LLM API 配置（OpenAI 兼容端点 / Key / 模型）真实生效；
 - 按实际执行阶段展示进度与 LLM 调用统计；
 - 复现流水线后台线程执行，前端轮询进度文件实时展示当前阶段
@@ -31,8 +31,6 @@ from src.audit.audit_logger import AuditLogger
 from src.project_paths import get_data_root
 import src.project_paths as project_paths
 from src.corpus import list_papers
-from src.repository_profiles import PAPER_TITLE
-from src.title_routing import resolve_title_request
 from frontend.display_text import display_text
 from frontend.live_progress import (elapsed_seconds, progress_signature,
                                     recent_progress_runs, render_activity, render_dependency_progress,
@@ -43,7 +41,7 @@ progress_run_id = getattr(live_monitor, "progress_run_id", lambda root, path:
                           Path(path).name if resolve_progress_run(root, Path(path).name) == str(Path(path).resolve()) else None)
 isolated_progress_root = getattr(live_monitor, "isolated_progress_root", lambda root, path: None)
 from frontend import progress_state
-if getattr(progress_state, "PROGRESS_VIEW_VERSION", 0) != 4:
+if getattr(progress_state, "PROGRESS_VIEW_VERSION", 0) != 6:
     progress_state = importlib.reload(progress_state)
 from frontend.report_renderer import render_report, report_downloads
 from src.report_revisions import (can_regenerate_report, needs_report_upgrade,
@@ -57,11 +55,8 @@ from frontend.llm_config import (
 from frontend import pipeline_entrypoint
 from frontend import repository_entrypoint
 
-if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 4:
+if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 5:
     repository_entrypoint = importlib.reload(repository_entrypoint)
-
-PROFILE_LABELS = repository_entrypoint.profile_labels()
-get_profile = repository_entrypoint.get_profile
 
 # Only refresh the small loader. Older active pipeline modules keep their globals.
 if pipeline_entrypoint.BACKEND_API_VERSION != 13:
@@ -69,8 +64,7 @@ if pipeline_entrypoint.BACKEND_API_VERSION != 13:
 
 _pipeline_backend = pipeline_entrypoint.load_backend_pipeline()
 ProgressStore = _pipeline_backend.ProgressStore
-run_pipeline_background = repository_entrypoint.background_entrypoint(
-    _pipeline_backend.run_pipeline_background)
+run_pipeline_background = _pipeline_backend.run_pipeline_background
 from frontend.history_manager import (
     list_sessions,
     collect_storage_snapshot,
@@ -190,6 +184,14 @@ def report_upgrade_controls(result, *, key):
     return result
 
 
+def _api_error_message(message):
+    text = str(message)
+    if "LLM API Error: HTTP 401" in text:
+        return ("模型服务拒绝了当前凭据（HTTP 401）。请在左侧「LLM API 配置」核对 API 地址，"
+                "重新填写该服务的 API Key，点击「测试 AI 连接」，通过后重新开始复现。")
+    return text
+
+
 @st.fragment
 def render_llm_settings():
     """配置和连接测试局部刷新，反馈直接显示在按钮旁。"""
@@ -242,7 +244,7 @@ def render_llm_settings():
                 if ok:
                     feedback.success(msg)
                 else:
-                    feedback.error(f"连接失败：{msg}")
+                    feedback.error(f"连接失败：{_api_error_message(msg)}")
             st.caption(f"当前生效: `{cfg['model']}` @ `{cfg['base_url']}`"
                        "（输入留空时回退环境变量）")
 
@@ -281,93 +283,57 @@ def _cached_preview_pdf_input(payload: bytes, mock_mode: bool, source_fingerprin
 
 
 def render_paper_input():
-    """论文输入变化时刷新页面，同步显示适用的执行和核验选项。"""
+    """论文输入：统一上传 PDF，由 LLM API 规划并运行作者仓库。"""
     st.markdown('<div class="sidebar-section-label"><span>01</span> 论文输入</div>',
                 unsafe_allow_html=True)
-    input_mode = st.radio("输入方式", ["论文标题", "上传PDF", "官方仓库预设"], key="input_mode")
-    if input_mode == "论文标题":
-        st.session_state.paper_title = st.text_input(
-            "论文标题", value=st.session_state.paper_title,
-            placeholder="输入论文标题...", key="paper_title_input")
-        match = resolve_title_request({"paper_title": st.session_state.paper_title,
-                    "mock_mode": st.session_state.mock_mode,
-                    "corpus_paper": None if st.session_state.get("corpus_paper_select", "无") == "无"
-                                    else st.session_state.get("corpus_paper_select")})
-        if match.get("title_resolution"):
-            selected = get_profile(match["experiment_profile"])
-            st.success("已匹配官方作者仓库：" + selected["repository"]["url"])
-            st.markdown(f"[论文]({selected['paper']['url']}) · [作者代码]({selected['repository']['url']})")
-            st.caption("将取得固定版本并运行：" + selected["label"])
-            if selected.get("adapter_id"):
-                st.caption("结论限于选定官方方法实验；论文完整基准需要另行适配。")
-        elif not st.session_state.mock_mode:
-            st.caption("未匹配预设时先定位仓库，运行作者代码需上传 PDF。")
-    elif input_mode == "上传PDF":
-        uploaded_file = st.file_uploader(
-            "上传PDF文件", type=["pdf"], key="pdf_uploader",
-            help="点击 Upload 选择本地 PDF，或将 PDF 拖入上传区域")
-        if uploaded_file is None:
-            st.caption("请点击 Upload 选择 PDF 文件，上传后再开始复现。")
-        else:
-            st.success(f"已上传：{uploaded_file.name}"
-                       f"（{format_size(uploaded_file.size)}）")
-            preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
-            if preview.get("error"):
-                st.error(preview["error"])
-            else:
-                st.caption("从论文正文寻找仓库并尝试运行，实际报错会显示在日志中。")
-                if (not st.session_state.mock_mode
-                        and st.session_state.get('corpus_paper_select', '无') == '无'):
-                    st.caption('AI 将结合 README 说明、源码和配置规划作者运行命令；缺包时自动安装并重试。')
-            links = preview.get("repository_links", [])
-            if links:
-                primary = next((link for link in links if link.get("is_author_code")), None)
-                if primary:
-                    st.success("PDF 原文代码声明链接：" + primary["url"])
-                    st.caption(f"来源：第 {primary['page']} 页；将优先于模型猜测和关键词搜索。")
-                else:
-                    candidate = next((link for link in links if link.get("evidence_type") != "reference"), None)
-                    if candidate:
-                        st.info("PDF 仓库候选链接：" + candidate["url"])
-                st.caption("获取仓库源码后直接安装依赖并运行。")
-                with st.expander("PDF 仓库链接提取依据"):
-                    for link in links[:12]:
-                        kind = {"author_code_statement": "代码公开声明", "reference": "参考文献",
-                                "repository_link": "仓库链接"}.get(link["evidence_type"], "仓库链接")
-                        st.markdown(f"[第 {link['page']} 页 · {kind}]({link['url']})")
-                        if link.get("context"):
-                            st.text(link["context"])
-            if not preview.get("error"):
-                from frontend.repository_fallback import fallback_for_pdf, repository_widget_key
-                pdf_hash = (preview.get("pdf_input") or {}).get("sha256", "")
-                fallback = fallback_for_pdf(st.session_state.result, pdf_hash)
-                if fallback:
-                    st.warning("自动仓库确认未通过，可手动补充 GitHub 仓库后重试。")
-                    st.caption("未确认原因：" + fallback.get("reason", "缺少足够证据"))
-                    previous_identity = ((st.session_state.result or {}).get("data", {}).get("resources") or {}).get("repository_identity") or {}
-                    previous_url = (((st.session_state.result or {}).get("data", {}).get("resources") or {}).get("code_repo_url", "")
-                                    if previous_identity.get("source") == "user_supplied_pinned_git_llm_review" else "")
-                    st.text_input("补充 GitHub 仓库", key=repository_widget_key(pdf_hash), value=previous_url,
-                                  placeholder="https://github.com/owner/repository",
-                                  disabled=st.session_state.running)
-                    st.caption("填写后点击“开始复现”。默认直接获取并尝试运行该仓库；报告记录为用户提供，作者归属未确认。")
+    uploaded_file = st.file_uploader(
+        "上传PDF文件", type=["pdf"], key="pdf_uploader",
+        help="点击 Upload 选择本地 PDF，或将 PDF 拖入上传区域")
+    if uploaded_file is None:
+        st.caption("请点击 Upload 选择 PDF 文件，上传后再开始复现。")
     else:
-        st.selectbox("真实论文实验", list(PROFILE_LABELS),
-                     format_func=lambda key: display_text(PROFILE_LABELS[key]), key="experiment_profile")
-        selected = get_profile(st.session_state.experiment_profile)
-        st.caption(selected["paper"]["title"])
-        st.markdown(f"[论文]({selected['paper']['url']}) · [作者代码]({selected['repository']['url']})")
-        if selected.get("adapter_id") in {"siren", "neural_ode"}:
-            st.selectbox("实验操作", ["运行实验", "准备实验环境", "仅准备源码和命令"], key="method_action")
-            st.caption('自动安装运行依赖，直接执行作者实验。')
-            return
-        if selected.get("adapter_id") == "conv_arithmetic":
-            st.caption("运行作者的图例生成程序，逐项核对 19 个输出网格和 36 个数值。无需 API。")
-            st.checkbox("仅准备代码和命令（不运行）", key="repository_prepare_only")
-            return
-        st.checkbox("仅准备代码、数据和命令（不训练）", key="repository_prepare_only")
-        st.caption('直接执行作者实验，首次运行会安装隔离依赖。')
-
+        st.success(f"已上传：{uploaded_file.name}"
+                   f"（{format_size(uploaded_file.size)}）")
+        preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
+        if preview.get("error"):
+            st.error(preview["error"])
+        else:
+            st.caption("从论文正文寻找仓库并尝试运行，实际报错会显示在日志中。")
+            if (not st.session_state.mock_mode
+                    and st.session_state.get('corpus_paper_select', '无') == '无'):
+                st.caption('AI 将结合 README 说明、源码和配置规划作者运行命令；缺包时自动安装并重试。')
+        links = preview.get("repository_links", [])
+        if links:
+            primary = next((link for link in links if link.get("is_author_code")), None)
+            if primary:
+                st.success("PDF 原文代码声明链接：" + primary["url"])
+                st.caption(f"来源：第 {primary['page']} 页；将优先于模型猜测和关键词搜索。")
+            else:
+                candidate = next((link for link in links if link.get("evidence_type") != "reference"), None)
+                if candidate:
+                    st.info("PDF 仓库候选链接：" + candidate["url"])
+            st.caption("获取仓库源码后直接安装依赖并运行。")
+            with st.expander("PDF 仓库链接提取依据"):
+                for link in links[:12]:
+                    kind = {"author_code_statement": "代码公开声明", "reference": "参考文献",
+                            "repository_link": "仓库链接"}.get(link["evidence_type"], "仓库链接")
+                    st.markdown(f"[第 {link['page']} 页 · {kind}]({link['url']})")
+                    if link.get("context"):
+                        st.text(link["context"])
+        if not preview.get("error"):
+            from frontend.repository_fallback import fallback_for_pdf, repository_widget_key
+            pdf_hash = (preview.get("pdf_input") or {}).get("sha256", "")
+            fallback = fallback_for_pdf(st.session_state.result, pdf_hash)
+            if fallback:
+                st.warning("自动仓库确认未通过，可手动补充 GitHub 仓库后重试。")
+                st.caption("未确认原因：" + fallback.get("reason", "缺少足够证据"))
+                previous_identity = ((st.session_state.result or {}).get("data", {}).get("resources") or {}).get("repository_identity") or {}
+                previous_url = (((st.session_state.result or {}).get("data", {}).get("resources") or {}).get("code_repo_url", "")
+                                if previous_identity.get("source") == "user_supplied_pinned_git_llm_review" else "")
+                st.text_input("补充 GitHub 仓库", key=repository_widget_key(pdf_hash), value=previous_url,
+                              placeholder="https://github.com/owner/repository",
+                              disabled=st.session_state.running)
+                st.caption("填写后点击“开始复现”。默认直接获取并尝试运行该仓库；报告记录为用户提供，作者归属未确认。")
 
 
 # ========== 侧边栏 ==========
@@ -393,26 +359,23 @@ with st.sidebar:
         if st.session_state.mock_mode:
             st.caption("Mock 模式不执行真实代码")
         else:
-            st.caption("作者仓库和固定预设使用本地受控进程，依赖安装在隔离目录；"
+            st.caption("作者仓库使用本地受控进程，依赖安装在隔离目录；"
                        "依赖隔离不等于容器沙箱。")
 
     render_llm_settings()
-    base_url = st.session_state.llm_base_url
-    api_key = st.session_state.llm_api_key
-    model_name = st.session_state.llm_model
+    # Use exactly the same normalized values as the connection test.
+    config = resolve_llm_config(st.session_state.llm_base_url, st.session_state.llm_api_key,
+                                st.session_state.llm_model)
+    base_url, api_key, model_name = config["base_url"], config["api_key"], config["model"]
 
-    # 论文输入
+    # 论文输入：统一上传 PDF，由 LLM API 复现
     render_paper_input()
-    input_mode = st.session_state.input_mode
-    uploaded_file = (st.session_state.get("pdf_uploader")
-                     if input_mode == "上传PDF" else None)
+    uploaded_file = st.session_state.get("pdf_uploader")
     # Reconnecting to a restarted server can leave a DeletedFile marker in
     # widget state while file_uploader itself returns None. It is not a PDF.
     if uploaded_file is not None and not callable(getattr(uploaded_file, "getvalue", None)):
         uploaded_file = None
         st.warning("上传的 PDF 已失效，请重新上传后再开始复现。")
-    experiment_profile = (st.session_state.get("experiment_profile")
-                          if input_mode == "官方仓库预设" else None)
     manual_repo_url, manual_repo_error = "", ""
     author_execution_only = not st.session_state.mock_mode
     if uploaded_file and not st.session_state.mock_mode:
@@ -420,8 +383,7 @@ with st.sidebar:
         uploaded_hash = hashlib.sha256(uploaded_file.getvalue()).hexdigest()
         manual_repo_url, manual_repo_error = manual_repository(
             st.session_state.get(repository_widget_key(uploaded_hash), ""))
-    method_selected = bool(experiment_profile and get_profile(experiment_profile).get("adapter_id") in {"siren", "neural_ode"})
-    requires_api = not experiment_profile
+    requires_api = True
 
     # 低频选项收纳在折叠区，保留论文输入与启动操作的空间。
     with st.expander("语料对照 · 可选", expanded=False):
@@ -434,27 +396,13 @@ with st.sidebar:
             st.caption(f"当前任务会使用 {corpus_paper} 的依赖和参考指标。"
                        "仅运行上传的 PDF 时，请将语料对照设为“无”。")
 
-    title_resolution = None
-    if input_mode == "论文标题":
-        match = resolve_title_request({"paper_title": st.session_state.paper_title,
-                                      "corpus_paper": corpus_paper,
-                                      "mock_mode": st.session_state.mock_mode})
-        if match.get("title_resolution"):
-            experiment_profile = match["experiment_profile"]
-            title_resolution = match["title_resolution"]
-            # Title input runs the matched baseline. Preset controls belong to
-            # that input mode and must not leak a previous long optimization.
-            method_selected = False
-            requires_api = False
-    strict_validation = False
     experiment_request = {}
     source_repair = False
     source_repair_auto = False
     source_repair_editable = []
     intelligent_recovery = False
     intelligent_recovery_mode = 'collaborative'
-    if (input_mode == "上传PDF" and uploaded_file and not st.session_state.mock_mode
-            and not experiment_profile and not corpus_paper):
+    if (uploaded_file and not st.session_state.mock_mode and not corpus_paper):
         requested_method = st.text_input(
             "实验方法 / 模型（可选）", key="pdf_requested_method", max_chars=128,
             disabled=st.session_state.running,
@@ -474,32 +422,19 @@ with st.sidebar:
                 format_func=lambda mode: {'collaborative': '多智能体协作（独立反证审查）',
                                           'single': '单智能体（自检）'}[mode],
                 disabled=st.session_state.running)
-        def _select_pdf_execution_mode(selected, alternative):
-            if st.session_state.get(selected):
-                st.session_state[alternative] = False
-
-        if "pdf_source_repair" not in st.session_state:
-            st.session_state["pdf_source_repair"] = not st.session_state.get("pdf_strict_validation", False)
-        if (st.session_state.get("pdf_source_repair")
-                and st.session_state.get("pdf_strict_validation")):
-            st.session_state["pdf_strict_validation"] = False
-        strict_validation = st.checkbox(
-            "增强独立核验（可选）：重载模型并复算指标", key="pdf_strict_validation",
-            disabled=st.session_state.running,
-            on_change=_select_pdf_execution_mode,
-            args=("pdf_strict_validation", "pdf_source_repair"),
-            help="额外检查实验协议、重载模型并独立计算指标；未启用或暂不支持时，仍可完成普通运行与论文指标比较。")
-        if strict_validation:
-            st.caption("增强独立核验需要完整模型、数据划分和实验设置证据；不支持时继续普通运行与比较并记录原因，结果以实际检查为准。")
-        st.caption("默认完整运行作者实验并比较论文指标，由 AI 结合差异与实验设置说明误差和局限；运行完成、比较完成和数值达标分别报告。增强独立核验为可选项。")
+        st.caption("完整运行作者实验并比较论文指标；代码运行完成且指标达到论文参考即判定复现成功。")
+        # Keep the bounded compatibility repair enabled by default for every new PDF task.
+        # Sessions created while the default was accidentally off are migrated once.
+        if st.session_state.get("_pdf_source_repair_default_v2") != 2:
+            st.session_state["pdf_source_repair"] = True
+            st.session_state["_pdf_source_repair_default_v2"] = 2
+        elif not isinstance(st.session_state.get("pdf_source_repair"), bool):
+            st.session_state["pdf_source_repair"] = True
         source_repair = st.checkbox(
             "AI 自动修复：失败后修复并重试", key="pdf_source_repair",
             disabled=st.session_state.running,
-            on_change=_select_pdf_execution_mode,
-            args=("pdf_source_repair", "pdf_strict_validation"),
             help="按真实报错恢复依赖、从作者公开引用补齐缺失数据，并尝试兼容性源码修复；修复后重跑原命令验证，保留来源、补丁与日志。")
         if source_repair:
-            strict_validation = False
             editable_text = st.text_area(
                 "限定修复文件（可选，每行一个仓库相对路径）",
                 key="pdf_source_repair_editable",
@@ -509,7 +444,7 @@ with st.sidebar:
             source_repair_editable = list(dict.fromkeys(
                 line.strip() for line in editable_text.splitlines() if line.strip()))
             source_repair_auto = not source_repair_editable
-            st.caption("源码修复与增强独立核验互斥：增强核验沿用冻结源码要求；兼容修复后的普通运行与比较可正常完成，并披露补丁。修复不能改变模型、数据划分、训练轮数或评价方法。")
+            st.caption("兼容修复后的运行与比较正常完成，并披露补丁；修复不能改变模型、数据划分、训练轮数或评价方法。")
 
     # 启动 / 重置按钮
     isolated_restart_btn = False
@@ -574,14 +509,11 @@ def _new_progress_file() -> str:
 
 # 启动按钮处理：后台线程执行流水线，主线程立即返回并轮询进度
 if start_btn and not st.session_state.running:
-    pt = st.session_state.paper_title.strip() if input_mode == "论文标题" else ""
-    if experiment_profile and st.session_state.mock_mode:
-        st.sidebar.error("官方仓库预设需要关闭 Mock 模式，才能执行真实论文代码。")
-    elif manual_repo_error:
+    pt = ""
+    if manual_repo_error:
         st.sidebar.error(manual_repo_error)
-    elif not experiment_profile and not pt and not uploaded_file:
-        st.sidebar.error("请先上传PDF文件" if input_mode == "上传PDF"
-                         else "请先输入论文标题")
+    elif not uploaded_file:
+        st.sidebar.error("请先上传PDF文件")
     elif requires_api and not st.session_state.mock_mode and config_missing(base_url, model_name):
         st.error("真实模式缺少 LLM 配置（"
                  + "、".join(config_missing(base_url, model_name))
@@ -616,7 +548,6 @@ if start_btn and not st.session_state.running:
                 progress_file,
                 paper_title=pt, pdf_path=tmp_pdf,
                 **({'author_execution_only': True} if author_execution_only else {}),
-                strict_validation=strict_validation,
                 experiment_request=experiment_request,
                 source_repair=source_repair,
                 source_repair_auto=source_repair_auto,
@@ -625,17 +556,9 @@ if start_btn and not st.session_state.running:
                 intelligent_recovery_mode=intelligent_recovery_mode,
                 **({"preferred_repo_url": manual_repo_url} if manual_repo_url else {}),
                 corpus_paper=corpus_paper,
-                experiment_profile=experiment_profile,
-                title_resolution=title_resolution,
-                prepare_only=False if title_resolution or tmp_pdf else (st.session_state.get("method_action") == "仅准备源码和命令" if method_selected else
-                              bool(st.session_state.get("repository_prepare_only")) if experiment_profile else False),
-                prepare_environment=method_selected and st.session_state.get("method_action") == "准备实验环境",
-                optimization_mode="off",
-                use_llm_review=False, allow_result_summary_review=False,
                 model_name=model_name, base_url=base_url,
                 api_key=api_key,
                 mock_mode=st.session_state.mock_mode,
-                enable_optimization=False,
                 use_docker=False,
                 cleanup_pdf=True,
                 **({"isolated_data_root": st.session_state.isolated_data_root}
@@ -745,6 +668,9 @@ def poll_live_progress():
             st.rerun()
         age = elapsed_seconds((snap or {}).get("updated_at"))
         if st.session_state.running:
+            total = progress_state.task_duration_seconds(snap or {})
+            if total is not None:
+                st.caption(f"任务已用 {total:.0f} 秒，含环境准备和依赖安装。")
             st.caption("监控每 2 秒自动读取后台记录。"
                        + (f"最近一条事件在 {age} 秒前。" if age is not None else "等待第一条后台事件。"))
             for row in (snap or {}).get("pipeline_stages", []):
@@ -787,28 +713,18 @@ with tab1:
 
     # ---------- 后台复现实时进度（轮询进度文件） ----------
     if snap and snap.get("error"):
-        st.error(f"后台流水线异常: {snap['error']}")
+        st.error(f"后台流水线异常: {_api_error_message(snap['error'])}")
 
     stages = st.session_state.pipeline_stages
     execution_context = (snap or {}).get("execution_context") or {}
     active_executions = (snap or {}).get("active_executions") or []
     active_runs = (snap or {}).get("active_runs") or []
     active_workers = (snap or {}).get("active_workers") or []
-    pdf_source = (snap or {}).get("pdf_resolution") or {}
-    if pdf_source:
-        selected = get_profile(pdf_source["profile"])
-        if pdf_source.get("source") == "exact_pdf_sha256":
-            st.caption("已核对上传的 PDF 与预设论文的 SHA-256，文件内容一致。")
-        else:
-            st.caption("根据 PDF 首页识别论文：" + pdf_source["title"])
-        st.markdown(f"作者仓库：[源码]({selected['repository']['url']}) · PDF SHA-256：`{pdf_source['sha256']}`")
-    has_method_study = any(stage["id"] == "method_advice" and stage.get("status") != "skipped"
-                           for stage in stages)
     if st.session_state.running and stages:
         st.info("整体任务仍在运行：代码仍在执行。" if active_executions else
                 "整体任务仍在运行：执行轮次尚未结束，正在等待后续步骤或清理。" if active_runs else
                 "整体任务仍在运行：等待后台进程返回并完成清理。" if active_workers and (snap or {}).get("finalization_pending") else
-                "整体任务仍在运行。单个阶段或步骤完成，不代表整个复现任务已结束。")
+                "整体任务仍在运行，请等待所有阶段完成。")
         for context in active_executions:
             st.caption("当前执行：" + context["label"])
     if (snap or {}).get("finalization_pending"):
@@ -834,28 +750,9 @@ with tab1:
         # responsibility is code execution, regardless of the paper or commands.
         if agent == "CodeExecutor":
             title = "代码执行"
-            if has_method_study and stage["id"] == "execute_repository":
-                title = "基线代码执行"
-                desc = "基线训练与测试；后续优化试验在下方单独显示。"
-                if status == "success":
-                    status_text = "基线执行完成"
-            elif status == "success" and st.session_state.running and active_executions:
+            if status == "success" and st.session_state.running and active_executions:
                 title = "代码执行（此前轮次）"
                 status_text = "此前轮次完成"
-        if has_method_study and stage["id"] == "verify_protocol":
-            title = "基线协议与产物核验"
-            desc = "核验基线轮次的协议与产物。"
-            if status == "success":
-                status_text = "基线核验完成"
-        if stage["id"] == "method_advice" and status == "running" and phase_executions:
-            title = "优化试验：代码执行"
-            status_text = "代码执行中"
-            agent += " · CodeExecutor"
-            desc = "正在执行优化试验代码，当前轮次完成后继续后续处理。"
-        elif stage["id"] == "method_advice" and status == "running" and phase_runs:
-            title = "优化试验：执行轮次未结束"
-            status_text = "执行轮次未结束"
-            agent += " · CodeExecutor"
         if stage.get("completion_pending"):
             status_text = "结束确认中"
         details = []
@@ -874,7 +771,7 @@ with tab1:
         if outcome:
             details.append(outcome)
         if stage.get("reason"):
-            details.append(str(stage["reason"]))
+            details.append(_api_error_message(stage["reason"]))
         if stage.get("completion_reason"):
             details.append(stage["completion_reason"])
         if status == "running":
@@ -901,7 +798,7 @@ with tab1:
         progress = completed / enabled_count if enabled_count else 0
         task_status = "整体任务仍在运行；" if st.session_state.running else ""
         st.progress(progress, text=f"阶段完成: {completed}/{enabled_count}（{task_status}结果以真实命令退出状态为准）")
-        st.caption("上方仅按阶段计数，不代表耗时比例；执行轮数和步骤数以实际运行记录为准。")
+        st.caption("上方按阶段计数显示进度；执行轮数和步骤数以实际运行记录为准。")
         with st.expander("各部分结束判定"):
             st.caption("阶段负责人返回结果，且所属执行轮次退出并完成清理，才确认该部分结束。"
                        "步骤间隙、日志中的最终轮数和完成请求都不能代替结束确认。")
@@ -911,8 +808,8 @@ with tab1:
                       for stage in stages])
     elif not st.session_state.running and not st.session_state.result:
         st.markdown("""<section class="start-guide">
-<div class="guide-intro"><span class="empty-symbol" aria-hidden="true"></span><div><span class="section-kicker">START A NEW EXPERIMENT</span><h3>从一篇论文，开始新的实验</h3><p>在左侧选择输入方式，点击「开始复现」。运行过程与结果会呈现在这里。</p></div></div>
-<div class="guide-options"><div class="guide-option"><span class="option-mark">01</span><h4>上传论文 PDF</h4><p>从论文正文提取方法与代码线索。</p><span class="option-note">适合手头已有论文</span></div><div class="guide-option"><span class="option-mark">02</span><h4>输入论文标题</h4><p>用标题查找论文与对应的作者仓库。</p><span class="option-note">适合快速开始探索</span></div><div class="guide-option"><span class="option-mark">03</span><h4>选择官方预设</h4><p>使用已配置的作者实验与运行命令。</p><span class="option-note">适合体验完整流程</span></div></div>
+<div class="guide-intro"><span class="empty-symbol" aria-hidden="true"></span><div><span class="section-kicker">START A NEW EXPERIMENT</span><h3>从一篇论文，开始新的实验</h3><p>在左侧上传论文 PDF，点击「开始复现」。AI 会定位作者仓库、运行代码并比较论文指标。</p></div></div>
+<div class="guide-options"><div class="guide-option"><span class="option-mark">01</span><h4>上传论文 PDF</h4><p>从论文正文提取方法与代码线索，由 LLM API 规划并运行作者实验。</p><span class="option-note">统一复现入口</span></div></div>
 <div class="guide-footnote"><span aria-hidden="true">↖</span> 首次使用？展开左侧「LLM API 配置」，连接模型服务。</div>
 </section>""", unsafe_allow_html=True)
     elif st.session_state.running:
@@ -925,7 +822,7 @@ with tab1:
         collaboration_messages = (result_data.get('agent_collaboration') or {}).get('messages', [])
     if collaboration_messages:
         with st.expander(f"Agent 协作记录（{len(collaboration_messages)} 条）", expanded=False):
-            st.caption("查看证据交接、补充请求和校验反馈。协作消息不代表实验已核验通过。")
+            st.caption("查看证据交接、补充请求和校验反馈。")
             for message in collaboration_messages[-40:]:
                 st.markdown(f"**{message['sender']} → {message['recipient']}** · {message['kind']}")
                 if message.get('reply_to'):
@@ -941,7 +838,7 @@ with tab1:
                                   "interrupted": "未正常结束"}.get(
                     execution_context.get("status"), "")
                 st.caption(f"最近执行：{execution_context['label']} · {context_status}")
-            st.caption("日志中的计数只属于对应的执行步骤，不代表整个任务的完成进度。")
+            st.caption("日志中的计数只属于对应的执行步骤。")
             with st.container(height=240):
                 st.text(snap["execution_output"])
 
@@ -955,127 +852,46 @@ with tab1:
         c1.metric("总步骤数", stats.get("total_steps", 0))
         c2.metric("成功", stats.get("success", 0))
         c3.metric("错误", stats.get("errors", 0))
-        c4.metric("耗时(秒)", f"{stats.get('duration_sec', 0):.1f}")
+        total = progress_state.task_duration_seconds(snap or {})
+        if total is None:
+            c4.metric("审计耗时(秒)", f"{stats.get('duration_sec', 0):.1f}")
+        else:
+            c4.metric("总耗时(秒)", f"{total:.1f}")
         c5.metric("LLM调用", stats.get("llm_calls", 0))
+        if total is not None:
+            durations = []
+            for stage in snap["pipeline_stages"]:
+                if stage["id"] in {"prepare_environment", "execute_repository"} and stage.get("finished_at"):
+                    seconds = elapsed_seconds(stage.get("started_at"), stage["finished_at"])
+                    if seconds is not None:
+                        durations.append(f"{stage.get('title', stage['id'])} {seconds} 秒")
+            st.caption("总耗时从任务启动计至后台清理结束，含依赖安装。" + " · ".join(durations))
 
         data = result.get("data", {}) or {}
         if result.get("state") == "COMPLETED":
             from src.result_conclusion import build_reproduction_conclusion
             validation = data.get("validation") or {}
-            assessment = validation.get('reproduction_assessment') or {}
             conclusion = build_reproduction_conclusion(data)
-            workflow = conclusion.get('workflow') or {}
-            workflow_completed = workflow.get('completed') is True
-            if workflow_completed:
-                st.success(workflow['label'])
-                st.caption(conclusion['comparison']['label'])
-            if validation.get("result_level") == "failed":
-                st.error("实验未通过：" + validation.get("reason", "查看报告和执行日志"))
-            elif assessment.get('status') == 'completed':
-                verdict = assessment.get('verdict')
-                label = {'reproduced': 'AI 判断复现成功',
-                         'partially_reproduced': 'AI 判断部分复现',
-                         'not_reproduced': 'AI 判断尚未复现',
-                         'insufficient_evidence': 'AI 判断证据不足'}.get(verdict, 'AI 判断证据不足')
-                message = label + '：' + str(assessment.get('reason') or '详见报告中的指标和判断依据。')
-                if verdict == 'reproduced':
-                    st.success(message)
-                else:
-                    st.warning(message)
-                st.caption('判断范围为本次实际执行的实验。AI 根据具体论文选择合理误差；固定 5% 参考线不作为普通复现的硬门槛。')
-                confidence = assessment.get('confidence')
-                if type(confidence) in (int, float):
-                    st.caption(f'模型置信度：{confidence:.0%}（模型自评）。')
-                for item in assessment.get('metric_assessments') or []:
-                    tolerance = item.get('tolerance') or {}
-                    bounds = []
-                    if type(tolerance.get('relative')) in (int, float):
-                        bounds.append(f"相对误差 {tolerance['relative']:.2%}")
-                    if type(tolerance.get('absolute')) in (int, float):
-                        unit = {'percentage_points': ' 个百分点', 'fraction': '（比例）'}.get(
-                            item.get('difference_unit'), '（指标原单位）')
-                        bounds.append(f"绝对误差 {tolerance['absolute']:.4g}{unit}")
-                    explanation = '；'.join(bounds + [str(tolerance.get('reason') or '')]).strip('；')
-                    if explanation:
-                        st.caption('容许误差依据：' + explanation)
-                for limitation in assessment.get('limitations') or []:
-                    st.caption('判断局限：' + str(limitation))
-                for warning in validation.get('warnings', []):
-                    st.warning(warning)
-                if validation.get('paper_metrics_verified') is not True:
-                    st.caption('增强独立核验为可选项，本次未完成该项。')
-            elif validation.get("status") == "not_reproduced":
-                st.warning("完整实验已运行，论文数值验收未通过：" + validation.get("reason", "查看指标差异"))
-            elif validation.get("status") == "reference_not_met":
-                st.warning("选定论文实验已完成，独立评估数值未达到固定参考：" + validation.get("reason", "查看指标差异"))
-                if (data.get("experiment_spec") or {}).get("adapter_id") == "rezero":
-                    accuracy = ((validation.get("metrics_comparison") or {}).get("actual") or {}).get("top1_accuracy_pct")
-                    if type(accuracy) in (int, float):
-                        st.caption(f"完整 CIFAR-10 测试集 Top-1：{accuracy:.2f}% / 固定验收参考：94.00%。")
-                    st.caption("本次代码执行与协议核验已完成；数值未通过不等于代码执行失败。")
-            elif validation.get("status") == "insufficient_evidence":
-                st.warning("论文证据不足，尚未完成论文实验：" + validation.get("reason", "缺少可核验实现"))
-            elif validation.get("status") == "best_effort":
-                st.warning("已尝试按现有证据重建代码，但不能判定论文复现：" + validation.get("reason", "缺少完整实验协议"))
-            elif validation.get("status") in {"no_reference_metrics", "inconclusive"}:
-                st.warning("复现结论无法验收：" + validation.get("reason", "缺少论文指标或完整执行证据"))
-            elif validation.get("status") in {"not_runnable", "execution_incomplete", "execution_failed"}:
-                st.warning("论文实验未完成：" + validation.get("reason", "代码未运行或执行证据不完整"))
-            elif validation.get("status") in {"prepared", "environment_prepared", "smoke_passed"}:
-                st.info(validation.get("reason", "流程已结束，请查看实验结论"))
-            elif validation.get('status') == 'author_code_completed':
-                if not workflow_completed:
-                    st.success('所选仓库代码已运行完成，命令已正常退出。')
-                if assessment:
-                    st.caption('AI 复现判断尚未完成：' + str(assessment.get('reason') or '详见报告。'))
-                if validation.get('training_observed') is False:
-                    st.caption('本次未记录到优化器更新；详见作者程序输出。')
-                for warning in validation.get('warnings', []):
-                    st.warning(warning)
-                comparison = validation.get('author_claim_comparison') or {}
-                if workflow_completed:
-                    st.caption('已将作者实际输出与论文指标比较；数值是否达标及设置差异见报告。')
-                elif comparison.get('comparisons'):
-                    st.caption('已保存部分论文指标配对；实际数值或来源仍待补齐，详见报告。')
-                else:
-                    st.caption('代码运行已完成，论文指标比较尚未完成。')
-            elif validation.get("status") == "method_experiment_completed":
-                optimization = data.get("optimization") or {}
-                st.success(("基线方法实验已完成" if optimization.get("mode") == "validate"
-                            else "官方方法实验已完成") + "，协议与独立指标核验通过。")
-                st.caption("本结论限于选定方法实验，不代表整篇论文数值复现。")
-                for metric in validation.get("metric_records", []):
-                    st.metric(f"{metric['name'].upper()} · {metric['split']}", f"{metric['value']:.6f} {metric.get('unit','')}")
-                if optimization.get("status") == "validated_gain" and optimization.get("optimized"):
-                    st.success("选定候选已通过两个随机种子的留出确认，详细数值见优化报告。")
-                elif optimization.get("status") in {"budget_insufficient", "budget_exhausted"}:
-                    st.warning("参数优化验证未完成：" + optimization.get("reason", "可用预算不足"))
-                    tried = len(optimization.get("trials", []))
-                    completed = sum(row.get("status") == "completed"
-                                    for row in optimization.get("trials", []))
-                    confirmed = sum(row.get("status") == "completed"
-                                    for row in optimization.get("confirmation", []))
-                    st.caption(f"候选训练：已尝试 {tried} 个、已完成 {completed} 个；"
-                               f"两种子留出确认：已完成 {confirmed}/2。上方指标来自基线，不能据此判断优化有效。")
-                    st.info("此为历史优化记录；当前版本未开放参数优化，重新运行只执行所选作者实验。")
-                elif optimization.get("status") == "suggested":
-                    st.info("智能建议已生成，尚未通过训练验证。")
-                elif optimization.get("mode") in {"suggest", "validate"}:
-                    st.info(optimization.get("reason", "请查看优化记录"))
-            elif validation.get("status") == "quality_target_not_met":
-                st.warning("方法实验已运行，但未达到预设工程效果门槛。")
-            elif validation.get("is_reproduced") is True:
-                if (data.get("experiment_spec") or {}).get("adapter_id") == "conv_arithmetic":
-                    st.success(validation["reason"])
-                elif (data.get("experiment_spec") or {}).get("adapter_id") == "rezero":
-                    st.success("ReZero CIFAR-10 完整实验已完成，独立数值验收通过。")
-                    st.caption("本结论限于 ReZero PreActResNet18 的 CIFAR-10 超收敛实验，不覆盖 enwiki8 或整篇论文。")
-                else:
-                    st.success("完整实验已完成，论文数值验收通过。")
+            status = conclusion.get("status")
+            if status == "reproduced":
+                st.success(conclusion["summary"])
+            elif status == "not_reproduced":
+                st.warning(conclusion["summary"])
+            elif status == "failed":
+                st.error("实验未通过：" + validation.get("reason", conclusion["summary"]))
             else:
-                st.info("流水线已结束，请查看报告中的复现结论。")
+                st.info(conclusion["summary"])
+            st.caption(conclusion["comparison"]["label"])
+            assessment = validation.get("reproduction_assessment") or {}
+            if assessment.get("status") == "completed":
+                st.caption(str(assessment.get("reason") or ""))
+            for warning in validation.get("warnings", []):
+                st.warning(warning)
+            comparison = validation.get("author_claim_comparison") or {}
+            if comparison.get("status") in {"compared", "partial"}:
+                st.caption("详见报告中的论文指标对比表。")
         elif result.get("state") == "ERROR":
-            st.error(f"流程出错: {result.get('error', '未知错误')}")
+            st.error(f"流程出错: {_api_error_message(result.get('error', '未知错误'))}")
             failure_data = result.get('data') or {}
             attempts = ((failure_data.get('plan_rejection') or {}).get('candidate_attempts')
                         or failure_data.get('planning_trace') or [])

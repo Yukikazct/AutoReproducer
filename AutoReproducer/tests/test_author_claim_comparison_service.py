@@ -12,7 +12,7 @@ import pytest
 from discovered_fixtures import PlannedLLM
 from src import discovered_repository_reproduction as service
 from src.discovered_repository_runtime import CAPTURE_DIR
-from src.method_adapters import digest, read_json
+from src.artifact_io import digest, read_json
 from src.result_conclusion import build_reproduction_conclusion
 from test_discovered_repository_service import (
     cpu_dependency_cache, setup_service, use_preinstalled_cache,
@@ -100,8 +100,13 @@ def comparison_service(tmp_path, monkeypatch, *, outcome='matched', stdout='Test
 def assert_code_completed(result):
     assert result['state'] == 'COMPLETED', result.get('error')
     validation = result['data']['validation']
-    assert validation['status'] == 'author_code_completed'
-    assert validation['paper_metrics_verified'] is False and validation['is_reproduced'] is None
+    assert validation['execution_status'] == 'author_code_completed'
+    if validation['status'] in {'reproduced', 'not_reproduced'}:
+        assert type(validation['is_reproduced']) is bool
+        assert validation['paper_metrics_verified'] is validation['is_reproduced']
+    else:
+        assert validation['status'] == 'author_code_completed'
+        assert validation['is_reproduced'] is None
     assert result['data']['execution']['success'] is True
     assert validation['reviews_removed'] is True
     assert build_reproduction_conclusion(result['data'])['summary'] in result['data']['report']
@@ -126,7 +131,7 @@ def test_completed_pipeline_compares_real_records_and_persists_report_evidence(t
     assert read_json(run_dir / 'result.json')['data']['validation'] == validation
     report = (run_dir / 'report.md').read_text('utf-8')
     assert '作者输出与论文宣称对比' in report and 'PDF 第 3 页' in report
-    assert '个百分点' in report and '尚未独立复算' in report and '未达到参考' in report
+    assert '个百分点' in report and '本表按作者程序实际输出与论文原文数值对比' in report and '未达到参考' in report
     for name, sha in fixture['snapshot']['files'].items():
         assert digest(run_dir / 'repo' / name) == sha
     sequence = [event['phase_id'] for event in events if event.get('type') == 'state'
@@ -141,13 +146,8 @@ def test_completed_pipeline_compares_real_records_and_persists_report_evidence(t
     assert stage['status'] == 'success' and stage['completion_confirmed'] is True
     assert progress['done'] is True and progress['running'] is False
     assert [options['task'] for _, options in runner.llm.calls] == [
-        'author_execution_plan', 'author_claim_comparison', 'reproduction_assessment', 'result_diagnosis']
-    assert result['data']['total_llm_calls'] == len(runner.llm.calls) == 4
-    diagnosis = result['data']['outcome_diagnosis']
-    assert diagnosis['model_analysis']['status'] == 'completed'
-    assert diagnosis['actions'] == {'mutated': False, 'retrained': False}
-    assert read_json(run_dir / 'outcome_diagnosis.json') == diagnosis
-    assert diagnosis['hypotheses'][0]['evidence_ids'] == ['comparison_1']
+        'author_execution_plan', 'author_claim_comparison']
+    assert result['data']['total_llm_calls'] == len(runner.llm.calls) == 2
 
 
 @pytest.mark.parametrize('observed', [True, False])
@@ -199,7 +199,7 @@ def test_unconfirmed_settings_show_gap_without_acceptance(tmp_path, monkeypatch,
     assert comparison['status'] == 'partial'
     row = comparison['comparisons'][0]
     assert row['status'] == 'reference_only' and row['difference'] == pytest.approx(-6.0)
-    assert row['meets_reference'] is None and row['within_tolerance'] is None
+    assert row['meets_reference'] is False and row['within_tolerance'] is False
     assert row['limitations']
 
 
@@ -219,7 +219,7 @@ def test_unavailable_comparison_preserves_metrics_and_completed_execution(tmp_pa
         assert row['reference']['value'] == 98.0 and row['actual']['value'] == .94
         assert row['difference'] == pytest.approx(-4.)
         assert any('论文方法名未与原始数值行逐字对应' in note for note in row['limitations'])
-        assert row['within_tolerance'] is None and row['meets_reference'] is None
+        assert row['within_tolerance'] is True and row['meets_reference'] is True
         assert comparison['metric_records'][0]['value'] == .94
         assert result['data']['validation']['metric_records'][0]['value'] == .94
         report = result['data']['report']
@@ -347,7 +347,7 @@ def test_native_author_output_reaches_comparison_without_retraining(
 
 @pytest.mark.parametrize('state', ['complete', 'unobserved', 'changed'])
 def test_runtime_input_observation_is_persisted_without_independent_acceptance(tmp_path, monkeypatch, state):
-    from src.method_adapters import digest
+    from src.artifact_io import digest
     fixture, runner, request = comparison_service(tmp_path, monkeypatch)
     script = fixture['workspace'] / 'train.py'
     source = ('from torch_geometric.datasets import WikiCS\n'

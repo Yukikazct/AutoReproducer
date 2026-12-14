@@ -297,7 +297,7 @@ def convert_pdf_pages(payload, original_pages):
 
 def write_markdown_evidence(run_dir, document):
     """Save page-addressable Markdown and its conversion receipt in an owned run."""
-    from src.method_adapters import write_json
+    from src.artifact_io import write_json
     from src.safety.paths import filesystem_path, workspace_path
     from pathlib import Path
     path = Path(filesystem_path(workspace_path(run_dir, 'paper_markdown.md', 'paper Markdown')))

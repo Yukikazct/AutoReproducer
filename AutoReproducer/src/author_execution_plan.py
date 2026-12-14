@@ -11,7 +11,7 @@ from src.discovered_repository_plan import (
     PlanEvidenceError, _add_requested_files, _canonical, _citations, _datasets,
     _json_response, _load_execution_source, _planning_excerpts, _planning_view, _requirements, _steps,
 )
-from src.method_adapters import digest, read_json, write_json
+from src.artifact_io import digest, read_json, write_json
 
 
 SCOPE = 'author_code_execution'
@@ -117,6 +117,55 @@ def _command_review_feedback(discovery):
 
 
 
+def _requires_cuda(packet, step, workspace):
+    """Look only at the selected command and imports reachable on CPU."""
+    from src.discovered_repository_plan import _author_imports
+    from src.execution_host import _cuda_placement_call
+
+    if step['entrypoint']['kind'] == 'notebook':
+        return False  # Notebook cells have a separate placement check.
+    try:
+        graph = _author_imports(packet, step, include_sources=True, device='cpu', workspace=workspace)
+    except PlanEvidenceError:
+        graph = {'sources': [step['entrypoint']['source_path']]}
+    trees = []
+    for path in graph['sources']:
+        try:
+            trees.append(ast.parse(packet['repository']['files'][path]['text']))
+        except SyntaxError:
+            continue  # The interpreter reports unsupported syntax.
+
+    def name(node):
+        return getattr(node, 'id', getattr(node, 'attr', None))
+
+    def availability_guard(node):
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.And):
+            return any(map(availability_guard, node.values))
+        return isinstance(node, ast.Call) and ast.unparse(node) == 'torch.cuda.is_available()'
+
+    # An entrypoint can pass args.cuda to several helpers as a cuda parameter.
+    optional = {name(target) for tree in trees for node in ast.walk(tree)
+                if isinstance(node, ast.Assign) and availability_guard(node.value)
+                for target in node.targets if name(target)}
+
+    def requires_cuda(node):
+        if isinstance(node, (ast.If, ast.IfExp)) and (
+                availability_guard(node.test) or name(node.test) in optional):
+            return (any(map(requires_cuda, node.orelse)) if isinstance(node, ast.If)
+                    else requires_cuda(node.orelse))
+        if _cuda_placement_call(node):
+            return True
+        if ((isinstance(node, ast.keyword) and node.arg == 'device')
+                or (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'device'
+                                                       for t in node.targets))):
+            value = node.value
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                return value.value.split(':', 1)[0] == 'cuda'
+        return any(map(requires_cuda, ast.iter_child_nodes(node)))
+
+    return any(map(requires_cuda, trees))
+
+
 def validate_author_execution_plan(payload, packet, workspace):
     if packet.get('author_execution_only') is not True:
         raise PlanEvidenceError('Author execution requires an explicit execution objective; cannot downgrade paper reproduction')
@@ -208,9 +257,8 @@ def validate_author_execution_plan(payload, packet, workspace):
     if (not cuda_disabled and device == 'cpu' and packet['execution_host'].get('gpu_probe_confirmed') is True
             and packet['execution_host'].get('cuda_device_indices')
             and not any(arg in ('--cpu', '--no-cuda') for step in steps for arg in step['argv'])
-            and any(re.search(r'\.cuda\s*\(|\bcuda\s*\.\s*(?:set_device|synchronize|current_device|init)\s*\('
-                              r'|(?:device\s*=|\.to\s*\()\s*[\'"]cuda', source['text'])
-                    for source in packet['repository']['files'].values())):
+            and any(_requires_cuda(packet, step, workspace) for step in steps
+                    if not any(row['step'] == step['id'] for row in disabled_cuda_steps))):
         device = 'cuda'
         warnings.append('Use the confirmed GPU for original CUDA placement calls; prepare matching CUDA wheels.')
     inputs = payload.get('datasets') or []

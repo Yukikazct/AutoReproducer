@@ -10,9 +10,7 @@ from pathlib import Path
 import re
 import json
 
-from src.title_routing import match_paper_title, resolve_title_request
-from src.repository_routing import (REZERO_PROFILE_ID, extract_current_repository_links,
-                                    match_repository_profile)
+from src.repository_evidence import extract_repository_links
 from src.pdf_markdown import convert_pdf_pages
 
 
@@ -22,7 +20,7 @@ PDF_INPUT_API_VERSION = 3
 def _source_fingerprint():
     return hashlib.sha256(b"".join(
         Path(__file__).with_name(name).read_bytes()
-        for name in ("pdf_input.py", "pdf_markdown.py", "repository_routing.py", "repository_evidence.py")
+        for name in ("pdf_input.py", "pdf_markdown.py", "repository_evidence.py")
     )).hexdigest()
 
 
@@ -191,7 +189,7 @@ def _evidence_cache_identity(digest):
         functions = (_extract_pdf_payload, _extract_pypdf, _extract_pdfplumber,
                      _extract_modern_pypdf, _extract_with_reader, _extract_pdfium,
                      _pypdf_page_content, _extraction_damage, convert_pdf_pages,
-                     extract_current_repository_links, pdf_markdown._converter,
+                     extract_repository_links, pdf_markdown._converter,
                      pdf_markdown._page_payloads, pdf_markdown._geometry_tables,
                      pdf_markdown._rejection)
         identity = {'pdf_sha256': digest, 'source': PDF_SOURCE_FINGERPRINT,
@@ -307,7 +305,7 @@ def _extract_pdf_payload(payload):
         document = PDFInput(text="\n".join(markdown_pages), first_page_text=pages[0] if pages else "",
                         metadata_title=metadata_title, page_count=len(pages),
                         sha256=hashlib.sha256(payload).hexdigest(), byte_size=len(payload),
-                        repository_links=tuple(extract_current_repository_links(pages, annotation_sources)),
+                        repository_links=tuple(extract_repository_links(pages, annotation_sources)),
                         page_texts=markdown_pages, extraction=extraction)
         return document, parser_healthy
 
@@ -318,90 +316,10 @@ def _extract_pdf_payload(payload):
     raise PDFInputError("PDF 损坏、加密或无法解析，本次未生成或运行代码")
 
 
-_PREAMBLE = re.compile(
-    r"^(?:arxiv\s*:|published as a conference paper|preprint\b|"
-    r"accepted (?:at|by)\b|proceedings of\b|"
-    r"(?:iclr|icml|neurips|nips|cvpr|eccv|acl)\s+\d{4}\b)", re.I)
-_BODY_HEADING = re.compile(r"^(?:abstract|introduction|references)\b", re.I)
-
-
-def _leading_title_candidates(document):
-    """Yield complete leading lines, stopping before the body or bibliography."""
-    lines = [line.strip() for line in document.first_page_text.splitlines() if line.strip()]
-    while lines and _PREAMBLE.match(lines[0]):
-        lines.pop(0)
-    if not lines or _BODY_HEADING.match(lines[0]):
-        return
-    for count in range(1, min(6, len(lines)) + 1):
-        if any(_BODY_HEADING.match(line) for line in lines[:count]):
-            break
-        yield " ".join(lines[:count])
-
-
-def supported_pdf_title(document):
-    """Match complete leading title lines, never a mention elsewhere in a PDF.
-
-    Metadata can confirm the title but cannot override a different visible title.
-    Only complete consecutive lines at the start of the first page are candidates.
-    """
-    for candidate in _leading_title_candidates(document):
-        profile = match_paper_title(candidate)
-        if profile is not None:
-            # A conflicting known metadata title is not unambiguous evidence.
-            metadata_profile = match_paper_title(document.metadata_title)
-            if metadata_profile is not None and metadata_profile != profile:
-                return None
-            return candidate
-    return None
-
-
 def resolve_pdf_request(request):
-    """Validate the PDF without replacing an AI request with a preset."""
+    """Validate the uploaded PDF bytes without deriving preset routes."""
     resolved = dict(request)
     if not request.get("pdf_path"):
         return resolved
-    document = extract_pdf_input(request["pdf_path"])
-    if request.get("mock_mode") or any(request.get(key) for key in (
-        "code", "preferred_repo_url", "code_repo_url", "corpus_paper",
-    )):
-        return resolved
-    # Rebuild preview evidence from the bytes currently supplied to the worker.
-    # In particular, a stale selected ReZero profile cannot authorize execution
-    # after its PDF was replaced with an unrelated paper or a link-only document.
-    resolved.pop("pdf_resolution", None)
-    # Uploaded papers go through the AI workflow, including familiar titles
-    # and repositories. Only validate a preset if a caller explicitly supplied it.
-    if not request.get("experiment_profile") or request.get("strict_validation") is True:
-        return resolved
-    for candidate in _leading_title_candidates(document):
-        repository_route = match_repository_profile(candidate, document.repository_links)
-        if repository_route is None:
-            continue
-        metadata_profile = match_paper_title(document.metadata_title)
-        if metadata_profile is not None and metadata_profile != repository_route["profile"]:
-            continue
-        if request.get("experiment_profile") not in (None, "", repository_route["profile"]):
-            return resolved
-        resolved["experiment_profile"] = repository_route["profile"]
-        resolved["pdf_resolution"] = {
-            **repository_route, "sha256": document.sha256,
-            "pages": document.page_count, "bytes": document.byte_size,
-            "repository_links": [dict(link) for link in document.repository_links],
-        }
-        return resolved
-    if request.get("experiment_profile") == REZERO_PROFILE_ID:
-        raise PDFInputError("本次 PDF 的完整标题与作者代码声明未共同确认 ReZero 实验；本次未运行训练代码")
-    title = supported_pdf_title(document)
-    if title is None:
-        return resolved
-    route = resolve_title_request({"paper_title": title})
-    if request.get("experiment_profile") not in (None, "", route["experiment_profile"]):
-        return resolved
-    resolved["experiment_profile"] = route["experiment_profile"]
-    resolved["pdf_resolution"] = {
-        "sha256": document.sha256, "title": title, "source": "exact_pdf_header",
-        "profile": route["experiment_profile"],
-        "scope": route["title_resolution"]["scope"],
-        "pages": document.page_count, "bytes": document.byte_size,
-    }
+    extract_pdf_input(request["pdf_path"])
     return resolved

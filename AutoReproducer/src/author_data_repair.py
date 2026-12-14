@@ -14,7 +14,7 @@ import requests
 from src.author_failure_analysis import _analysis_feedback
 from src.author_self_repair import failure_diagnostic, traceback_sources
 from src.discovered_repository_plan import _json_response
-from src.method_adapters import write_json
+from src.artifact_io import write_json
 from src.safety.paths import relative_path, workspace_path
 
 MAX_DATA_BYTES = 128 * 1024 * 1024

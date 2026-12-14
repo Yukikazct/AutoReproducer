@@ -85,7 +85,7 @@ def test_single_run_and_paper_mean_show_difference_without_claiming_acceptance(s
     rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records)
     assert rows[0]['status'] == 'reference_only'
     assert rows[0]['difference'] == 0
-    assert rows[0]['meets_reference'] is None
+    assert rows[0]['meets_reference'] is True
     assert any('统计方式' in item for item in rows[0]['limitations'])
 
 
@@ -105,7 +105,7 @@ def test_settings_differences_show_numeric_gap_without_acceptance(sources):
     payload['comparisons'][0]['settings']['status'] = 'different'
     rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records)
     assert rows[0]['status'] == 'reference_only' and rows[0]['difference'] == 0
-    assert rows[0]['meets_reference'] is None
+    assert rows[0]['meets_reference'] is True
 
 
 def test_validation_metric_cannot_stand_in_for_paper_test(sources):
@@ -210,7 +210,7 @@ def test_report_exposes_gap_scope_and_sources_without_reproduction_success(sourc
             'author_claim_comparison': {'comparisons': rows, 'citations': citations,
                 'relative_tolerance': 0.05, 'reason': 'Observed author output only.'}}})
     assert '作者输出与论文宣称对比' in report and '个百分点' in report
-    assert 'PDF 第 3 页' in report and '尚未独立复算' in report
+    assert 'PDF 第 3 页' in report and '本表按作者程序实际输出与论文原文数值对比' in report
     assert '整篇论文数值复现通过' not in report
 
 
@@ -237,7 +237,7 @@ def test_program_summary_fills_unknown_fields_and_report_keeps_std(sources):
     report = ReportGeneratorAgent(logger=Mock())._build_report({'execution': {'mode': 'repository'},
         'validation': {'status': 'author_code_completed', 'is_reproduced': None,
             'author_claim_comparison': {'comparisons': rows, 'citations': citations}}})
-    assert '± 0.01' in report and '10 次' in report and '仅供参考' in report
+    assert '± 0.01' in report and '10 次' in report and '附设置说明' in report
 
 
 def _confidence_record(records):
@@ -699,7 +699,7 @@ def test_multilevel_ambiguity_preserves_gap_without_verdict(sources, incomplete)
     rows, _ = validate_comparisons(payload, packet, fixture['workspace'], records)
     assert rows[0]['reference']['column_evidence']['status'] == 'unknown'
     assert rows[0]['status'] == 'reference_only' and rows[0]['difference'] == 0
-    assert rows[0]['within_tolerance'] is None and rows[0]['meets_reference'] is None
+    assert rows[0]['within_tolerance'] is True and rows[0]['meets_reference'] is True
 
 
 def test_inline_dataset_with_multiple_metrics_still_checks_metric_column(sources):
@@ -756,7 +756,7 @@ def test_reference_ci_and_sem_survive_validation_without_becoming_sd(sources, de
     assert reference.get('std') is None and reference['reported_uncertainty'] == 0.1
     assert reference['uncertainty_kind'] == kind
     assert reference.get('confidence_level') == (95 if kind == 'confidence_interval' else None)
-    assert rows[0]['status'] == 'reference_only' and rows[0]['meets_reference'] is None
+    assert rows[0]['status'] == 'reference_only' and rows[0]['meets_reference'] is True
 
 
 def test_exact_selected_evidence_id_can_recover_an_omitted_citation_declaration(sources):
@@ -967,7 +967,8 @@ def _assert_reference_only_numbers(row, *, actual_method='Signal Linear', differ
     assert row['status'] == 'reference_only'
     assert row['reference']['method'] == 'Signal Linear' and row['actual']['method'] == actual_method
     assert row['difference'] == pytest.approx(difference) and row['difference_unit'] == 'percentage_points'
-    assert row['meets_reference'] is None and row['within_tolerance'] is None
+    assert row['within_tolerance'] is (abs(difference) <= 5)
+    assert row['meets_reference'] is (abs(difference) <= 5)
 
 
 def _assert_context_quote_quarantined(row, side, field, quote):

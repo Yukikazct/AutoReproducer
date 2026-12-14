@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from src.discovered_repository_plan import build_evidence_packet, propose_plan
-from src.method_adapters import read_json, write_json
+from src.artifact_io import read_json, write_json
 from test_author_dataset_loader import LOADER
 from test_discovered_repository_service import setup_service
 from discovered_fixtures import PlannedLLM

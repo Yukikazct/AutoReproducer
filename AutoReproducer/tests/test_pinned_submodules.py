@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 import subprocess
 
-from src.repository_reproduction import export_repository, materialize_submodules
+from src.repository_sources import export_repository, materialize_submodules
 
 
 def git(path, *args):

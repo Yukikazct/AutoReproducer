@@ -42,7 +42,6 @@ def document(monkeypatch, text):
     import src.pdf_input as pdf_input
     doc = SimpleNamespace(text=text, repository_links=[], sha256='a'*64, page_count=50, byte_size=100000)
     monkeypatch.setattr(pdf_input, 'extract_pdf_input', lambda _: doc)
-    monkeypatch.setattr(pdf_input, 'supported_pdf_title', lambda _: 'Full Paper')
 
 
 @pytest.mark.parametrize('text', ['Full paper text', 'x' * (2 * READING_TEXT_LIMIT)], ids=['single_window', 'multiple_windows'])

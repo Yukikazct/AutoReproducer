@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from frontend.progress_state import read_progress_snapshot
+from frontend.progress_state import read_progress_snapshot, task_duration_seconds
 
 
 PHASE = "method_advice"
@@ -48,6 +48,21 @@ def snapshot(tmp_path):
         return read_progress_snapshot(str(path))
 
     return read
+
+
+def test_total_time_includes_installation_and_waits_for_worker_cleanup(snapshot):
+    events = [
+        dict(planned(), at="2026-12-14T20:51:39", ts=0),
+        dict(worker("running"), at="2026-12-14T20:51:42", ts=3),
+        dict(owner("running", "prepare_environment"), at="2026-12-14T20:52:04", ts=22),
+        dict(owner("success", "prepare_environment"), at="2026-12-14T20:55:58", ts=256),
+        dict(terminal(), at="2026-12-14T20:56:23", ts=281),
+    ]
+    assert not snapshot(events)["finished_at"]
+    events.append(dict(worker("success", cleanup_confirmed=True), at="2026-12-14T20:56:24", ts=285))
+    events.append({"type": "log", "at": "2026-12-14T21:00:00", "log": {}})
+    assert task_duration_seconds(snapshot(events)) == 285
+    assert task_duration_seconds(snapshot([terminal()])) is None
 
 
 def row(view):
