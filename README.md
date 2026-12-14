@@ -18,7 +18,7 @@
 
 - 当前支持与验收目标为 **Windows**，推荐 **64 位 CPython 3.12**，也支持 3.11；其他系统不在当前交付范围。
 - 安装 Git；首次取得作者源码、数据和依赖需要联网。
-- DLinear、Neural ODE 使用 CPU；SIREN、ReZero 的现有预设需要 NVIDIA GPU 和可用的 CUDA 环境，不能在普通 CPU 或 Apple GPU 上直接运行。
+- SGC、DLinear、Neural ODE 使用 CPU。SIREN、ReZero 的现有预设需要 NVIDIA GPU 和可用的 CUDA 环境，不能在普通 CPU 或 Apple GPU 上直接运行。
 - PDF 作者仓库和固定预设使用本地受控进程；网页的 Docker 选项暂未开放。
 
 本 README 位于仓库根目录（外层）；应用目录是其下包含 `app.py` 的 `AutoReproducer\`。除注明“当前在外层目录”的示例外，后文命令均在应用目录中执行。
@@ -95,7 +95,7 @@ PowerShell 安装步骤逐行执行，上一行成功后再执行下一行。改
 
 默认打开 <http://localhost:8501>。保持终端打开，按 `Ctrl+C` 停止服务。上面的命令都无需激活虚拟环境。
 
-**第一次体验**：有模型 API 时，先完成下方配置，再上传 PDF；只看界面和流程时，展开侧栏“运行环境”，开启 Mock 演示模式。没有 API 也可以在真实模式下运行固定预设。
+首次体验可在 CPU 上[复现 SGC 表 2](#复现-sgc-表-2)，无需 API。使用通用 PDF 流程时，先完成下方模型配置，再上传论文。只看界面和流程时，展开侧栏“运行环境”，开启 Mock 演示模式。
 
 ## 模型配置
 
@@ -232,6 +232,7 @@ PDF 阅读现使用 Microsoft MarkItDown 转为 Markdown，并逐页核对数字
 
 | 预设 ID | 执行内容 | 设备 |
 | --- | --- | --- |
+| `sgc_citation_reference` | SGC 表 2，Cora、Citeseer、Pubmed 各训练 10 次，另做 10 次 Citeseer 轮数对照 | CPU |
 | `dlinear_etth1_reference` | ETTh1 多变量 336→96，最多 10 轮、早停 patience 3 | CPU |
 | `dlinear_etth1_smoke` | ETTh1 96→96，1 轮快速诊断 | CPU |
 | `siren_camera_quick` | 256×256 图像全图拟合，500 步 | NVIDIA CUDA |
@@ -239,6 +240,25 @@ PDF 阅读现使用 Microsoft MarkItDown 转为 Markdown，并逐页核对数字
 | `rezero_cifar10_reference` | CIFAR-10，ReZero PreActResNet18，45 轮 | NVIDIA CUDA |
 
 这些预设覆盖所列实验范围；名称中的 `reference` 或“完整实验”不表示当前流程已经完成论文数值验收。CUDA 预设使用固定的 PyTorch CUDA 12.1 依赖，需要兼容驱动和硬件。
+
+### 复现 SGC 表 2
+
+首次运行需联网下载[作者代码和数据](https://github.com/Tiiiger/SGC)及 CPU 依赖，无需配置 API。网页中关闭 Mock，将“语料对照”设为“无”，任选一个入口。
+
+- 选择**官方仓库预设**，在“真实论文实验”中选择“SGC · 表 2”，保持“仅准备代码、数据和命令（不训练）”未勾选。
+- 选择**上传PDF**，上传[仓库内的论文 PDF](AutoReproducer/examples/papers/pdf/sgc_1902.07153_holdout_01.pdf)，勾选“复现 SGC 表 2（三个数据集，各 10 次）”。此选项仅在文件哈希匹配时显示，默认不勾选。
+
+确认“仅评估资源”未勾选后，点击“开始复现”。也可以在应用目录直接运行同一预设。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/reproduce_repository.py --profile sgc_citation_reference
+```
+
+验收范围限于《Simplifying Graph Convolutional Networks》表 2 中 SGC 的三项平均测试准确率。按作者 README，Cora 和 Pubmed 每次训练 100 轮，Citeseer 每次训练 150 轮。另按论文正文在 Citeseer 上训练 100 轮作对照，分开报告。论文未公布种子序列，预设使用 42–51。
+
+程序从原始数据独立复算全部 40 个模型的测试预测。按项目规则，三项主实验均值各自与论文参考值的相对误差须在 5% 以内。详见 [SGC 实验设置与核验记录](AutoReproducer/docs/sgc_citation_20261214.md)。
+
+### 其他预设命令
 
 以下命令使用项目虚拟环境解释器，无需激活环境。
 

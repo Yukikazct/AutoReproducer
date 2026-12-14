@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_on": "2026-12-12",
+  "updated_on": "2026-12-14",
   "policy": "Paper identity spans aliases and PDF versions. Trial outcomes never imply independent numerical verification.",
   "papers": [
     {
@@ -1588,7 +1588,11 @@
     {
       "id": "simplifying-graph-convolutional-networks",
       "title": "Simplifying Graph Convolutional Networks",
-      "aliases": [],
+      "aliases": [
+        "SGC"
+      ],
+      "repository_url": "https://github.com/Tiiiger/SGC",
+      "repository_revision": "2c7a2727e82e462d8ef9d6e57f0b08888e16488f",
       "source_ids": [
         "arxiv:1902.07153"
       ],
@@ -1607,6 +1611,12 @@
           "outcome": "regression_or_candidate",
           "frozen_commit": null,
           "evidence": "examples/papers/manifest.json#pdf/sgc_1902.07153_holdout_01.pdf"
+        },
+        {
+          "outcome": "regression_verified",
+          "frozen_commit": "408620f5fb281074128e73fc3f5221a7c0636097",
+          "experiment": "Table 2 SGC on all three citation networks, 10 seeds each, plus a separate 100-epoch Citeseer control",
+          "evidence": "docs/evidence/sgc_citation_20261214.json"
         }
       ]
     },
