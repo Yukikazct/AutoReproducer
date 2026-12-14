@@ -39,7 +39,10 @@ def test_stale_pdf_parser_and_loader_can_upgrade_without_mutating_running_global
     assert sys.modules["src.pdf_input"] is legacy
     assert old_extract.__globals__ is vars(legacy) and old_extract(None) is legacy.owner
     path = write_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", CLAIM + AUTHOR])
-    assert current.resolve_pdf_request({"pdf_path": str(path)})["experiment_profile"] == PROFILE
+    request = {"pdf_path": str(path)}
+    assert current.resolve_pdf_request(request) == request
+    explicit = current.resolve_pdf_request({**request, "experiment_profile": PROFILE})
+    assert explicit["pdf_resolution"]["evidence"]["url"] == AUTHOR
     legacy.resolve_pdf_request.assert_not_called()
 
 
@@ -166,9 +169,9 @@ def test_background_pdf_route_uses_latest_repository_backend_without_starting_a_
     dispatch = entrypoint.background_entrypoint(previous)
     assert dispatch("progress", pdf_path=str(path), mock_mode=False, **explicit) == "owned-worker-placeholder"
     request = latest.run_pipeline_background.call_args.kwargs
-    assert request["experiment_profile"] == PROFILE and request["pdf_path"] == str(path)
-    if not explicit:
-        assert request["pdf_resolution"]["evidence"]["url"] == AUTHOR
+    assert request["pdf_path"] == str(path)
+    assert request.get("experiment_profile") == explicit.get("experiment_profile")
+    assert not request.get("pdf_resolution")
     previous.assert_not_called()
 
 
@@ -185,7 +188,8 @@ def test_background_explicit_presets_and_mock_keep_the_previous_owner(monkeypatc
     latest.assert_not_called()
 
 
-def test_app_upload_rezero_displays_grounded_training_route_and_runs_full_experiment_without_stale_preset_options(monkeypatch, tmp_path):
+@pytest.mark.parametrize("configured", [False, True])
+def test_app_upload_rezero_shows_author_link_and_requires_model_configuration(monkeypatch, tmp_path, configured):
     path = write_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", CLAIM + AUTHOR])
     upload = UploadedFile(UploadedFileRec("rezero-routed-preview", "paper.pdf", "application/pdf",
                                          path.read_bytes()), FileURLs())
@@ -201,9 +205,13 @@ def test_app_upload_rezero_displays_grounded_training_route_and_runs_full_experi
     monkeypatch.setattr(LLMClient, "chat", Mock(side_effect=AssertionError("Preview cannot call a model")))
     monkeypatch.setattr(history, "get_project_data_dir", lambda: tmp_path)
     monkeypatch.delenv("AUTOREPRO_RESUME_PROGRESS", raising=False)
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.invalid" if configured else "")
+    monkeypatch.setenv("LLM_MODEL", "fixture-model" if configured else "")
+    monkeypatch.setenv("LLM_API_KEY", "fixture-key" if configured else "")
     app = AppTest.from_file(str(APP), default_timeout=30)
     app.session_state["input_mode"] = "上传PDF"
     app.session_state["mock_mode"] = False
+    app.session_state["experiment_profile"] = PROFILE
     app.session_state["pdf_llm_review"] = False
     app.session_state["repository_prepare_only"] = True
     app.session_state["repository_result_review"] = True
@@ -211,19 +219,27 @@ def test_app_upload_rezero_displays_grounded_training_route_and_runs_full_experi
     app.session_state["docker_probe"] = (False, "test-local-only")
     app.run()
     assert not app.exception
-    assert any("PDF 原文作者代码声明已匹配实验" in item.value and AUTHOR in item.value for item in app.success)
-    assert any("作者主仓库与实际训练仓库分别记录" in item.value and TRAINING in item.value for item in app.caption)
+    assert any("PDF 原文代码声明链接" in item.value and AUTHOR in item.value for item in app.success)
+    assert not any(TRAINING in item.value for item in app.caption)
     assert not app.session_state["running"]
     assert capture.call_count == 0
     start = next(button for button in app.button if button.label == "开始复现")
     start.click().run()
     assert not app.exception
+    LLMClient.chat.assert_not_called()
+    if not configured:
+        capture.assert_not_called()
+        assert not app.session_state["running"]
+        assert any("缺少 LLM 配置" in item.value for item in app.error)
+        return
+    capture.assert_called_once()
     request = capture.call_args.kwargs
-    assert request["experiment_profile"] == PROFILE
+    assert request["experiment_profile"] is None and not request.get("pdf_resolution")
+    assert request["mock_mode"] is False and request["author_execution_only"] is True
+    assert request["model_name"] == "fixture-model" and request["base_url"] == "https://api.invalid"
     assert request["prepare_only"] is False and request["prepare_environment"] is False
     assert request["allow_result_summary_review"] is False and request["use_llm_review"] is False
     assert request["optimization_mode"] == "off"
     assert Path(request["pdf_path"]).read_bytes() == path.read_bytes()
     # The fake background owner does not clean its temporary PDF; this test does.
     Path(request["pdf_path"]).unlink()
-    LLMClient.chat.assert_not_called()

@@ -1,0 +1,757 @@
+{
+  "schema_version": 1,
+  "screening_kind": "static_original_pdf_and_author_source_only",
+  "created_at_utc": "2026-11-15T13:16:58.369412+00:00",
+  "paper": {
+    "title": "Frequency-domain MLPs are More Effective Learners in Time Series Forecasting",
+    "arxiv_id": "2311.06184",
+    "pdf": {
+      "url": "https://arxiv.org/pdf/2311.06184",
+      "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\paper_2311.06184.pdf",
+      "bytes": 3163301,
+      "sha256": "58831c4ba67de88c1e36363c6ce1674ddb34284b8f7a7fb80a8e53322cb5d805"
+    },
+    "page_count": 24,
+    "paper_version_text": "arXiv:2311.06184v1 [cs.LG] 10 Nov 2023",
+    "official_repository_binding": {
+      "pdf_page": 1,
+      "verbatim_quote": "Code is available at this\nrepository: https://github.com/aikunyi/FreTS.",
+      "annotation_uri": "https://github.com/aikunyi/FreTS",
+      "page_text_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\page_01.txt",
+      "verified_in_pdf_text_and_link_annotation": true
+    }
+  },
+  "author_repository": {
+    "url": "https://github.com/aikunyi/FreTS",
+    "revision": "6de28ab19f83955087e2690cdfbb29b065ab0b9c",
+    "acquisition": {
+      "url": "https://codeload.github.com/aikunyi/FreTS/zip/6de28ab19f83955087e2690cdfbb29b065ab0b9c",
+      "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source_6de28ab19f83955087e2690cdfbb29b065ab0b9c.zip",
+      "bytes": 3465854,
+      "sha256": "14e4beab739b9115ec81b3f92c13139701255dd7015e6a8e03204e12300a4c38",
+      "extracted_repository_root": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c"
+    },
+    "local_source_root": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c",
+    "key_files": {
+      "README.md": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\README.md",
+        "sha256": "f0be70bc3d8ea822af085abb49a25bb17c9527d315623f21f3b85281f7133271",
+        "bytes": 1212
+      },
+      "requirements.txt": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\requirements.txt",
+        "sha256": "1d0c070dc34b790d124e137e27e7e75b39509643075455432355f5c37440d6cc",
+        "bytes": 49
+      },
+      "run_longExp.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\run_longExp.py",
+        "sha256": "57a15bdd4359ebf1fd81d7e712d16434d1f2c623135da6fa1f01c6045e09d38e",
+        "bytes": 9029
+      },
+      "exp/exp_basic.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\exp\\exp_basic.py",
+        "sha256": "6c69badaaf13536a212e2b96975e2d59ebd7b5546550e487ea52249173e10afe",
+        "bytes": 885
+      },
+      "exp/exp_main.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\exp\\exp_main.py",
+        "sha256": "d82b1c124815c7a0ff75175a169b483e5b8cfcec54e622e4f3abf5ed1ecb6c0b",
+        "bytes": 15948
+      },
+      "data_provider/data_factory.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\data_provider\\data_factory.py",
+        "sha256": "3711bf3027e0c675c4ea491216710f4036d6dd51b6086ec801bda81795ad592e",
+        "bytes": 1567
+      },
+      "data_provider/data_loader.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\data_provider\\data_loader.py",
+        "sha256": "c9da97ef90bee749768daaa90f05c84022f6c068053b7fefd9cd5fbb3618cb2a",
+        "bytes": 22507
+      },
+      "models/FreTS.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\models\\FreTS.py",
+        "sha256": "69358713ec370ec62d71641f56ae8201c175a256e157130c32650827dbf29415",
+        "bytes": 3939
+      },
+      "models/DLinear.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\models\\DLinear.py",
+        "sha256": "0893b53cb6473d6bdca7aeca514cb3ee12efa6df227c29c4469571c9711451cc",
+        "bytes": 3661
+      },
+      "models/NLinear.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\models\\NLinear.py",
+        "sha256": "dc7b327549e53bbb596f77620ab66d702ec2b6fbc9f6f847c7d4af471a2d483d",
+        "bytes": 1515
+      },
+      "utils/tools.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\utils\\tools.py",
+        "sha256": "6c10c4b94cd39f84de0974625deeb9687b71f5b435c41aaa107b36435d412b9b",
+        "bytes": 3913
+      },
+      "utils/metrics.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\utils\\metrics.py",
+        "sha256": "9d61cbf6239d2749f7640eff9fa80e66a17dbbea1881b919c4375b126195294d",
+        "bytes": 951
+      },
+      "utils/timefeatures.py": {
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\utils\\timefeatures.py",
+        "sha256": "2ad031a425f6f02b88db1918333a30937e41b18f435df90e6bcbb6470427221b",
+        "bytes": 3743
+      }
+    },
+    "author_files_modified": false,
+    "author_code_imported": false,
+    "author_code_executed": false
+  },
+  "freshness": {
+    "registry_path": "D:\\code\\AutoReproducer\\AutoReproducer\\docs\\paper_acceptance_registry.json",
+    "registry_sha256_at_check": "0241d6fd1a332d4edfbd7c7b54fbb2a788e12083845bc805cd47561804ed55b4",
+    "frets_entries_at_check": [],
+    "history_search_roots": [
+      "docs",
+      "data/runtime",
+      ".tmp/acceptance_20261115"
+    ],
+    "history_search_pattern": "FreTS|2311\\.06184",
+    "history_search_excluded_static_directory": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS",
+    "historical_matches_outside_static_directory": [],
+    "finding": "No prior FreTS paper execution was found in the registry or the searched receipts/results/progress/manifests/audits. This is a bounded static search, not proof over unavailable history.",
+    "dlinear_excluded": [
+      {
+        "id": "dlinear",
+        "title": "DLinear",
+        "status": "regression",
+        "retirement_reason": "Previously used for development or regression; excluded by the historical freeze policy.",
+        "history": [
+          {
+            "outcome": "historically_excluded",
+            "frozen_commit": null,
+            "evidence": "git:0f3fd59:AutoReproducer/scripts/freeze_holdout_source.py"
+          },
+          {
+            "outcome": "regression_or_candidate",
+            "frozen_commit": null,
+            "evidence": "examples/papers/manifest.json#pdf/dlinear_2205.13504v3_finaltest_20261011.pdf"
+          }
+        ]
+      }
+    ]
+  },
+  "method_identity": {
+    "requested_paper_method": "FreTS",
+    "original_cli_model_key": "FreLinear",
+    "mapping_evidence": {
+      "path": "exp/exp_main.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\exp\\exp_main.py",
+      "first_line": 25,
+      "last_line": 33,
+      "quote": "\n    def _build_model(self):\n        model_dict = {\n            'DLinear': DLinear,\n            'NLinear': NLinear,\n            'FreLinear': FreTS\n        }\n        model = model_dict[self.args.model].Model(self.args).float()\n"
+    },
+    "instruction": "Use FreTS as the paper method request. Preserve the original README command and its internal FreLinear key; do not pass --model FreTS because that key is absent from model_dict."
+  },
+  "original_command": {
+    "argv": [
+      "python",
+      "run_longExp.py"
+    ],
+    "cwd": ".",
+    "readme_evidence": {
+      "path": "README.md",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\README.md",
+      "first_line": 5,
+      "last_line": 8,
+      "quote": "### Running the code\n- forecasting\n\n`python run_longExp.py`"
+    },
+    "source_local_entrypoint": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\run_longExp.py",
+    "entrypoint_sha256": "57a15bdd4359ebf1fd81d7e712d16434d1f2c623135da6fa1f01c6045e09d38e",
+    "native_argparse_defaults": {
+      "is_training": {
+        "flags": [
+          "--is_training"
+        ],
+        "default": 1,
+        "action": "store",
+        "type": "int",
+        "source_line": 16
+      },
+      "train_only": {
+        "flags": [
+          "--train_only"
+        ],
+        "default": false,
+        "action": "store",
+        "type": "bool",
+        "source_line": 17
+      },
+      "model_id": {
+        "flags": [
+          "--model_id"
+        ],
+        "default": "ETTm1",
+        "action": "store",
+        "type": "str",
+        "source_line": 18
+      },
+      "model": {
+        "flags": [
+          "--model"
+        ],
+        "default": "FreLinear",
+        "action": "store",
+        "type": "str",
+        "source_line": 19
+      },
+      "data": {
+        "flags": [
+          "--data"
+        ],
+        "default": "ETTm1",
+        "action": "store",
+        "type": "str",
+        "source_line": 23
+      },
+      "root_path": {
+        "flags": [
+          "--root_path"
+        ],
+        "default": "./dataset/",
+        "action": "store",
+        "type": "str",
+        "source_line": 24
+      },
+      "data_path": {
+        "flags": [
+          "--data_path"
+        ],
+        "default": "ETTm1.csv",
+        "action": "store",
+        "type": "str",
+        "source_line": 25
+      },
+      "channel_independence": {
+        "flags": [
+          "--channel_independence"
+        ],
+        "default": 0,
+        "action": "store",
+        "type": "int",
+        "source_line": 26
+      },
+      "features": {
+        "flags": [
+          "--features"
+        ],
+        "default": "M",
+        "action": "store",
+        "type": "str",
+        "source_line": 27
+      },
+      "target": {
+        "flags": [
+          "--target"
+        ],
+        "default": "OT",
+        "action": "store",
+        "type": "str",
+        "source_line": 29
+      },
+      "freq": {
+        "flags": [
+          "--freq"
+        ],
+        "default": "h",
+        "action": "store",
+        "type": "str",
+        "source_line": 30
+      },
+      "checkpoints": {
+        "flags": [
+          "--checkpoints"
+        ],
+        "default": "./checkpoints/",
+        "action": "store",
+        "type": "str",
+        "source_line": 32
+      },
+      "seq_len": {
+        "flags": [
+          "--seq_len"
+        ],
+        "default": 96,
+        "action": "store",
+        "type": "int",
+        "source_line": 35
+      },
+      "label_len": {
+        "flags": [
+          "--label_len"
+        ],
+        "default": 48,
+        "action": "store",
+        "type": "int",
+        "source_line": 36
+      },
+      "pred_len": {
+        "flags": [
+          "--pred_len"
+        ],
+        "default": 96,
+        "action": "store",
+        "type": "int",
+        "source_line": 37
+      },
+      "individual": {
+        "flags": [
+          "--individual"
+        ],
+        "default": false,
+        "action": "store_true",
+        "type": null,
+        "source_line": 40
+      },
+      "embed_type": {
+        "flags": [
+          "--embed_type"
+        ],
+        "default": 0,
+        "action": "store",
+        "type": "int",
+        "source_line": 42
+      },
+      "enc_in": {
+        "flags": [
+          "--enc_in"
+        ],
+        "default": 7,
+        "action": "store",
+        "type": "int",
+        "source_line": 43
+      },
+      "dec_in": {
+        "flags": [
+          "--dec_in"
+        ],
+        "default": 7,
+        "action": "store",
+        "type": "int",
+        "source_line": 44
+      },
+      "c_out": {
+        "flags": [
+          "--c_out"
+        ],
+        "default": 7,
+        "action": "store",
+        "type": "int",
+        "source_line": 45
+      },
+      "d_model": {
+        "flags": [
+          "--d_model"
+        ],
+        "default": 512,
+        "action": "store",
+        "type": "int",
+        "source_line": 46
+      },
+      "n_heads": {
+        "flags": [
+          "--n_heads"
+        ],
+        "default": 8,
+        "action": "store",
+        "type": "int",
+        "source_line": 47
+      },
+      "e_layers": {
+        "flags": [
+          "--e_layers"
+        ],
+        "default": 2,
+        "action": "store",
+        "type": "int",
+        "source_line": 48
+      },
+      "d_layers": {
+        "flags": [
+          "--d_layers"
+        ],
+        "default": 1,
+        "action": "store",
+        "type": "int",
+        "source_line": 49
+      },
+      "d_ff": {
+        "flags": [
+          "--d_ff"
+        ],
+        "default": 2048,
+        "action": "store",
+        "type": "int",
+        "source_line": 50
+      },
+      "moving_avg": {
+        "flags": [
+          "--moving_avg"
+        ],
+        "default": 25,
+        "action": "store",
+        "type": "int",
+        "source_line": 51
+      },
+      "factor": {
+        "flags": [
+          "--factor"
+        ],
+        "default": 1,
+        "action": "store",
+        "type": "int",
+        "source_line": 52
+      },
+      "distil": {
+        "flags": [
+          "--distil"
+        ],
+        "default": true,
+        "action": "store_false",
+        "type": null,
+        "source_line": 53
+      },
+      "dropout": {
+        "flags": [
+          "--dropout"
+        ],
+        "default": 0.05,
+        "action": "store",
+        "type": "float",
+        "source_line": 56
+      },
+      "embed": {
+        "flags": [
+          "--embed"
+        ],
+        "default": "timeF",
+        "action": "store",
+        "type": "str",
+        "source_line": 57
+      },
+      "activation": {
+        "flags": [
+          "--activation"
+        ],
+        "default": "gelu",
+        "action": "store",
+        "type": "str",
+        "source_line": 59
+      },
+      "output_attention": {
+        "flags": [
+          "--output_attention"
+        ],
+        "default": false,
+        "action": "store_true",
+        "type": null,
+        "source_line": 60
+      },
+      "do_predict": {
+        "flags": [
+          "--do_predict"
+        ],
+        "default": false,
+        "action": "store_true",
+        "type": null,
+        "source_line": 61
+      },
+      "num_workers": {
+        "flags": [
+          "--num_workers"
+        ],
+        "default": 0,
+        "action": "store",
+        "type": "int",
+        "source_line": 64
+      },
+      "itr": {
+        "flags": [
+          "--itr"
+        ],
+        "default": 1,
+        "action": "store",
+        "type": "int",
+        "source_line": 65
+      },
+      "train_epochs": {
+        "flags": [
+          "--train_epochs"
+        ],
+        "default": 10,
+        "action": "store",
+        "type": "int",
+        "source_line": 66
+      },
+      "batch_size": {
+        "flags": [
+          "--batch_size"
+        ],
+        "default": 8,
+        "action": "store",
+        "type": "int",
+        "source_line": 67
+      },
+      "patience": {
+        "flags": [
+          "--patience"
+        ],
+        "default": 3,
+        "action": "store",
+        "type": "int",
+        "source_line": 68
+      },
+      "learning_rate": {
+        "flags": [
+          "--learning_rate"
+        ],
+        "default": 0.0001,
+        "action": "store",
+        "type": "float",
+        "source_line": 69
+      },
+      "des": {
+        "flags": [
+          "--des"
+        ],
+        "default": "Exp",
+        "action": "store",
+        "type": "str",
+        "source_line": 70
+      },
+      "loss": {
+        "flags": [
+          "--loss"
+        ],
+        "default": "mse",
+        "action": "store",
+        "type": "str",
+        "source_line": 71
+      },
+      "lradj": {
+        "flags": [
+          "--lradj"
+        ],
+        "default": "type1",
+        "action": "store",
+        "type": "str",
+        "source_line": 72
+      },
+      "use_amp": {
+        "flags": [
+          "--use_amp"
+        ],
+        "default": false,
+        "action": "store_true",
+        "type": null,
+        "source_line": 73
+      },
+      "use_gpu": {
+        "flags": [
+          "--use_gpu"
+        ],
+        "default": true,
+        "action": "store",
+        "type": "bool",
+        "source_line": 76
+      },
+      "gpu": {
+        "flags": [
+          "--gpu"
+        ],
+        "default": 0,
+        "action": "store",
+        "type": "int",
+        "source_line": 77
+      },
+      "use_multi_gpu": {
+        "flags": [
+          "--use_multi_gpu"
+        ],
+        "default": false,
+        "action": "store_true",
+        "type": null,
+        "source_line": 78
+      },
+      "devices": {
+        "flags": [
+          "--devices"
+        ],
+        "default": "0,1,2,3",
+        "action": "store",
+        "type": "str",
+        "source_line": 79
+      },
+      "test_flop": {
+        "flags": [
+          "--test_flop"
+        ],
+        "default": false,
+        "action": "store_true",
+        "type": null,
+        "source_line": 80
+      }
+    },
+    "fixed_seed": 2021,
+    "native_repetitions": 1,
+    "native_maximum_train_epochs": 10,
+    "native_early_stopping_patience": 3,
+    "native_early_stopping_preserved": true,
+    "default_dataset": "ETTm1",
+    "default_features": "M",
+    "default_input_length": 96,
+    "default_label_length": 48,
+    "default_prediction_length": 96,
+    "default_batch_size": 8,
+    "default_channels": 7,
+    "num_workers": 0,
+    "device_behavior": "Original source automatically selects CPU when CUDA is unavailable. No device or training flags have been changed.",
+    "original_default_command_has_not_been_executed": true
+  },
+  "data": {
+    "bundled_dataset_directory": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\dataset",
+    "bundled_csv_names": [
+      "ECG_data.csv",
+      "covid.csv"
+    ],
+    "required_default_relative_path": "dataset/ETTm1.csv",
+    "required_default_csv_bundled": false,
+    "source_pdf_page": 14,
+    "source_pdf_footnote": "10https://github.com/zhouhaoyi/ETDataset",
+    "source_pdf_quote": "ETT10: It is collected from two different electric transformers labeled with 1 and 2, and each of them\ncontains 2 different resolutions (15 minutes and 1 hour) denoted with m and h. We use ETTh1 and\nETTm1 as our long-term forecasting benchmarks.",
+    "source_repository_url": "https://github.com/zhouhaoyi/ETDataset",
+    "source_repository_revision": "1d16c8f4f943005d613b5bc962e9eeb06058cf07",
+    "read_only_http_check": {
+      "url": "https://raw.githubusercontent.com/zhouhaoyi/ETDataset/1d16c8f4f943005d613b5bc962e9eeb06058cf07/ETT-small/ETTm1.csv",
+      "status": 200,
+      "bytes": 10360719,
+      "sha256": "6ce1759b1a18e3328421d5d75fadcb316c449fcd7cec32820c8dafda71986c9e",
+      "columns": [
+        "date",
+        "HUFL",
+        "HULL",
+        "MUFL",
+        "MULL",
+        "LUFL",
+        "LULL",
+        "OT"
+      ],
+      "data_rows": 69680,
+      "first_timestamp": "2016-07-01 00:00:00",
+      "last_timestamp": "2018-06-26 19:45:00",
+      "all_rows_have_header_column_count": true,
+      "local_csv_path": null,
+      "csv_saved_to_static_directory": false,
+      "csv_saved_or_injected_to_runtime_workspace": false
+    },
+    "preprocessing_evidence": {
+      "path": "data_provider/data_loader.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\data_provider\\data_loader.py",
+      "first_line": 325,
+      "last_line": 357,
+      "quote": "    def __read_data__(self):\n        self.scaler = StandardScaler()\n        df_raw = pd.read_csv(os.path.join(self.root_path,\n                                          self.data_path))\n        df_raw = df_raw.dropna()\n\n        cols = list(df_raw.columns)\n        if self.features == 'S':\n            cols.remove(self.target)\n        cols.remove('date')\n\n        num_train = int(len(df_raw) * (0.7 if not self.train_only else 1))\n        num_test = int(len(df_raw) * 0.1)\n        num_vali = len(df_raw) - num_train - num_test\n        border1s = [0, num_train - self.seq_len, len(df_raw) - num_test - self.seq_len]\n        border2s = [num_train, num_train + num_vali, len(df_raw)]\n        border1 = border1s[self.set_type]\n        border2 = border2s[self.set_type]\n\n        if self.features == 'M' or self.features == 'MS':\n            df_raw = df_raw[['date'] + cols]\n            cols_data = df_raw.columns[1:]\n            df_data = df_raw[cols_data]\n        elif self.features == 'S':\n            df_raw = df_raw[['date'] + cols + [self.target]]\n            df_data = df_raw[[self.target]]\n\n        ## min max scaler\n        mms = MinMaxScaler(feature_range=(0, 1))\n        if self.scale:\n            train_data = df_data[border1s[0]:border2s[0]]\n            mms.fit(train_data.values)\n            data = mms.transform(df_data.values)"
+    },
+    "paper_preprocessing_pdf_page": 6,
+    "paper_preprocessing_quote": "We preprocess\nall datasets following [18, 15, 16] and normalize them with the min-max normalization. We split the\ndatasets into training, validation, and test sets by the ratio of 7:2:1 except for the COVID-19 datasets\nwith 6:2:2.",
+    "note": "Data availability is supported directly by the original paper footnote. Runtime dataset acquisition must remain automatic and evidence-bound; this screening did not place CSV data in a running workspace."
+  },
+  "paper_comparison": {
+    "pdf_page": 7,
+    "table": "Table 2: Long-term forecasting comparison",
+    "table_caption_quote": "We set the lookback window size L as 96 and the\nprediction length as τ ∈ { 96, 192, 336, 720}",
+    "header_quote": "Models FreTS PatchTST LTSF-LinearFEDformer Autoformer Informer ReformerMetrics MAE RMSEMAE RMSEMAE RMSEMAE RMSEMAE RMSEMAE RMSEMAE RMSE",
+    "dataset": "ETTm1",
+    "horizon": 96,
+    "method_column": "FreTS",
+    "metric_subcolumns": [
+      "MAE",
+      "RMSE"
+    ],
+    "dataset_row_and_all_model_cells_quote": "ETTm1\n96 0.052 0.077 0.055 0.082 0.055 0.080 0.063 0.087 0.081 0.109 0.070 0.096 0.065 0.089",
+    "reference_values": {
+      "MAE": 0.052,
+      "RMSE": 0.077
+    },
+    "metric_direction": "lower_is_better",
+    "mse_reference_available_in_this_table": false,
+    "runtime_output_evidence": {
+      "path": "exp/exp_main.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\exp\\exp_main.py",
+      "first_line": 296,
+      "last_line": 302,
+      "quote": "        mae, mse, rmse, mape, mspe, rse, corr = metric(preds, trues)\n        print('mse:{}, mae:{}, rmse:{}'.format(mse, mae, rmse))\n        f = open(\"result.txt\", 'a')\n        f.write(setting + \"  \\n\")\n        f.write('mse:{}, mae:{}, rse:{}, rmse:{}'.format(mse, mae, rse, rmse))\n        f.write('\\n')\n        f.write('\\n')"
+    },
+    "table_text_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\page_07.txt",
+    "visual_render_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\page07_visual.png",
+    "visual_table_cells_verified": true,
+    "layout_note": "The method is a grouped column header, not a method row. Automated comparison support remains unverified; preserve the source table layout and do not invent a FreTS row."
+  },
+  "compatibility_and_protocol_limits": [
+    {
+      "kind": "dependency_pin",
+      "evidence": {
+        "path": "requirements.txt",
+        "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\requirements.txt",
+        "first_line": 1,
+        "last_line": 5,
+        "quote": "numpy\nmatplotlib\npandas\nscikit-learn\ntorch==1.9.0"
+      },
+      "finding": "torch==1.9.0 has no CPython 3.11/3.12 wheel. A modern run needs the existing generic dependency compatibility policy and must record the resolved environment; this screening did not install or change it."
+    },
+    {
+      "kind": "numpy",
+      "evidence": {
+        "path": "utils/tools.py",
+        "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\utils\\tools.py",
+        "first_line": 34,
+        "last_line": 42,
+        "quote": "    def __init__(self, patience=7, verbose=False, delta=0):\n        self.patience = patience\n        self.verbose = verbose\n        self.counter = 0\n        self.best_score = None\n        self.early_stop = False\n        self.val_loss_min = np.Inf\n        self.delta = delta\n"
+      },
+      "finding": "np.Inf is removed in NumPy 2. Preserve source and use a reviewed NumPy<2 environment or an explicitly recorded existing generic compatibility adapter."
+    },
+    {
+      "kind": "channel_branch",
+      "cli_evidence": {
+        "path": "run_longExp.py",
+        "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\run_longExp.py",
+        "first_line": 26,
+        "last_line": 26,
+        "quote": "parser.add_argument('--channel_independence', type=int, default=0, help='1: channel dependence 0: channel independence')"
+      },
+      "model_evidence": {
+        "path": "models/FreTS.py",
+        "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_FreTS\\author_source\\FreTS-6de28ab19f83955087e2690cdfbb29b065ab0b9c\\models\\FreTS.py",
+        "first_line": 88,
+        "last_line": 101,
+        "quote": "    def forward(self, x):\n        # x: [Batch, Input length, Channel]\n        B, T, N = x.shape\n        # embedding x: [B, N, T, D]\n        x = self.tokenEmb(x)\n        bias = x\n        # [B, N, T, D]\n        if self.channel_independence == '1':\n            x = self.MLP_channel(x, B, N, T)\n        # [B, N, T, D]\n        x = self.MLP_temporal(x, B, N, T)\n        x = x + bias\n        x = self.fc(x.reshape(B, N, -1)).permute(0, 2, 1)\n        return x"
+      },
+      "finding": "channel_independence is an int, while forward compares it with string 1. The untouched default 0 runs the temporal branch only, and explicit integer 1 also does not enable the channel branch. Preserve this original behavior; do not silently repair it or claim both branches ran."
+    },
+    {
+      "kind": "paper_protocol",
+      "pdf_page": 16,
+      "paper_quote": "For some datasets, we carefully tune the hyperparameters including the batch size and\nlearning rate on the validation set, and we choose the settings with the best performance. We tune the\nbatch size over {4, 8, 16, 32}.",
+      "finding": "The unchanged default author command is a single fixed-seed run. It does not establish that unpublished per-dataset tuning choices or the full paper protocol are reproduced."
+    },
+    {
+      "kind": "default_path",
+      "finding": "Default embed=timeF chooses timeenc=1. The older pandas positional drop call is in the nondefault timeenc=0 branch, so compatibility of that alternative path is not claimed."
+    }
+  ],
+  "screening_conclusion": {
+    "eligible_for_unused_author_path_trial": true,
+    "strict_full_paper_reproduction_established": false,
+    "runtime_success_established": false,
+    "automated_paper_pairing_established": false,
+    "recommended_request_method": "FreTS",
+    "preserve_original_readme_command": true,
+    "no_source_or_registry_changes": true,
+    "no_author_execution_import_install_or_model_api_calls": true
+  }
+}

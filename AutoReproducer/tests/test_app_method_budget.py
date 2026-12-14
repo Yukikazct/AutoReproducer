@@ -29,6 +29,7 @@ def test_stale_budget_and_optimization_flags_cannot_block_execution(app, monkeyp
     monkeypatch.setattr(backend_pipeline, "run_pipeline_background", start)
     app.session_state["method_optimization"] = "validate"
     app.session_state["method_budget_minutes"] = minutes
+    app.session_state["method_max_candidates"] = "stale"
     app.run()
     assert not any(item.key == "method_budget_minutes" for item in app.sidebar.number_input)
     assert not any(item.key == "method_optimization" for item in app.sidebar.selectbox)
@@ -36,6 +37,7 @@ def test_stale_budget_and_optimization_flags_cannot_block_execution(app, monkeyp
     assert not app.exception
     start.assert_called_once()
     assert start.call_args.kwargs["optimization_mode"] == "off"
+    assert not {"budget_seconds", "max_candidates"} & start.call_args.kwargs.keys()
     assert start.call_args.kwargs["use_llm_review"] is False
     assert app.session_state["running"] is True
 

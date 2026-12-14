@@ -4,7 +4,7 @@
 
 当前主要入口是**上传论文 PDF 运行作者代码**，也提供固定实验预设和无需 API 的 Mock 演示。
 
-> **当前能力范围**：真实运行显示“代码运行完成”时，表示所选代码正常结束、所属进程完成清理；仅准备源码或环境不代表训练完成。PDF 作者仓库流程会在运行后尝试对比作者输出与论文指标；上传 PDF 时可选严格核验，在受支持且来源证据完整的任务中重载模型并独立复算指标。严格核验与兼容性源码修复互斥，自动优化仍关闭。当前网页任务使用本地受控进程，Docker 开关暂不可用。模块与实际调用链见[当前架构](AutoReproducer/docs/current_architecture.md)。
+> **当前能力范围**：真实运行显示“代码运行完成”时，表示所选代码正常结束、所属进程完成清理。PDF 作者仓库流程会在运行后尝试对比作者输出与论文指标。上传 PDF 时可选严格核验，在受支持且来源证据完整的任务中重载模型并独立复算指标。严格核验与兼容性源码修复互斥。当前网页任务使用本地受控进程。模块与实际调用链见[当前架构](AutoReproducer/docs/current_architecture.md)。
 
 [快速开始](#快速开始) · [模型配置](#模型配置) · [使用流程](#使用流程) · [固定实验预设](#固定实验预设) · [依赖与文件管理](#依赖与文件管理) · [开发与测试](#开发与测试) · [更多文档](#更多文档)
 
@@ -14,8 +14,8 @@
 
 - 当前支持与验收目标为 **Windows**，推荐 **64 位 CPython 3.12**，也支持 3.11；其他系统不在当前交付范围。
 - 安装 Git；首次取得作者源码、数据和依赖需要联网。
-- DLinear、Neural ODE 使用 CPU；SIREN、ReZero 的现有预设需要 NVIDIA GPU 和可用的 CUDA 环境，不能在普通 CPU 或 Apple GPU 上直接运行。
-- PDF 作者仓库和固定预设使用本地受控进程；网页的 Docker 选项暂未开放。
+- 卷积算术、DLinear、Neural ODE 使用 CPU。SIREN、ReZero 的现有预设需要 NVIDIA GPU 和可用的 CUDA 环境，不能在普通 CPU 或 Apple GPU 上直接运行。
+- PDF 作者仓库和固定预设使用本地受控进程。
 
 本 README 位于仓库根目录（外层）；应用目录是其下包含 `app.py` 的 `AutoReproducer\`。除注明“当前在外层目录”的示例外，后文命令均在应用目录中执行。
 
@@ -130,7 +130,7 @@ LLM_API_KEY = "替换为你的 API Key"
 LLM_MODEL = "deepseek-flash"
 ```
 
-该文件已被 Git 忽略。网页和预设 CLI 会读取它；直接使用 Python 编程接口时，需自行调用 `load_local_llm_settings()` 或传入配置。项目**不会自动加载 `.env` 文件**。
+该文件已被 Git 忽略。网页会读取它，固定预设 CLI 无需密钥。直接使用 Python 编程接口时，需自行调用 `load_local_llm_settings()` 或传入配置。项目**不会自动加载 `.env` 文件**。
 
 也可在启动服务前设置环境变量。Windows PowerShell：
 
@@ -193,7 +193,7 @@ $env:LLM_MODEL = "deepseek-flash"
 
 网页默认真实模式，Mock 开关位于“运行环境”。Mock 不调用真实 LLM、不训练论文实验，但会执行本地演示脚本；固定预设要求关闭 Mock。
 
-当前 PDF 作者仓库和固定预设使用**本地受控子进程**。依赖目录隔离用于管理 Python 包，不等于容器沙箱。网页 Docker 控件固定关闭；底层其他代码执行器保留 Docker 实现，尚未接入当前网页的作者仓库流程。
+当前 PDF 作者仓库和固定预设使用**本地受控子进程**。依赖目录隔离用于管理 Python 包，不提供容器沙箱。底层其他代码执行器保留 Docker 实现。
 
 默认作者执行流程不要求论文身份与实验协议语义审核，也不执行独立数值验收与参数优化。上传 PDF 时可显式选择“严格核验”，其独立规划与审查会要求固定的 PDF、源码、协议及可重载模型证据；不支持或证据不足时保留未验收状态。旧的审核／优化参数仅作调用兼容，单独设置 `author_execution_only=False` 不会启用严格核验，`--budget-seconds` 不限制代码执行时间。PDF 作者仓库流程在作者命令完成后，使用已配置的模型从原 PDF 中定位对应指标，经引文和实测来源校验后展示数值差值、实验设置与比较限制，并保存 `author_claim_comparison.json`。该比较使用作者输出，尚未独立复算；参考值缺失、设置不一致或模型调用失败均不改变代码完成状态。固定实验预设仍无需 LLM API。**代码运行完成或达到比较参考值，均不代表论文数值复现成功。**
 
@@ -209,6 +209,7 @@ PDF 阅读现使用 Microsoft MarkItDown 转为 Markdown，并逐页核对数字
 
 | 预设 ID | 执行内容 | 设备 |
 | --- | --- | --- |
+| `conv_arithmetic_reference` | 卷积算术，重新生成 358 帧，核对 19 组示例、36 个数值和 15 条公式 | CPU |
 | `dlinear_etth1_reference` | ETTh1 多变量 336→96，最多 10 轮、早停 patience 3 | CPU |
 | `dlinear_etth1_smoke` | ETTh1 96→96，1 轮快速诊断 | CPU |
 | `siren_camera_quick` | 256×256 图像全图拟合，500 步 | NVIDIA CUDA |
@@ -216,6 +217,18 @@ PDF 阅读现使用 Microsoft MarkItDown 转为 Markdown，并逐页核对数字
 | `rezero_cifar10_reference` | CIFAR-10，ReZero PreActResNet18，45 轮 | NVIDIA CUDA |
 
 这些预设覆盖所列实验范围；名称中的 `reference` 或“完整实验”不表示当前流程已经完成论文数值验收。CUDA 预设使用固定的 PyTorch CUDA 12.1 依赖，需要兼容驱动和硬件。
+
+### 复现卷积算术
+
+在网页中关闭 Mock，上传[论文 v2](https://arxiv.org/pdf/1603.07285)，或从“官方仓库预设”选择“卷积算术”。点击“开始复现”。也可以在含 `app.py` 的应用目录运行以下命令。
+
+```powershell
+.\.venv\Scripts\python.exe scripts/reproduce_repository.py --profile conv_arithmetic_reference
+```
+
+首次运行联网获取[作者源码](https://github.com/vdumoulin/conv_arithmetic/tree/af6f818b0bb396c26da79899554682a8a499101d)和依赖，无需 API 或 GPU。程序从生成的 TeX 读取图例，独立复算输出，并在有限参数范围内检查 15 条公式。详见[三次运行结果和可选 PDF 编译步骤](AutoReproducer/docs/conv_arithmetic_20261214.md)。
+
+### 其他预设命令
 
 以下命令使用项目虚拟环境解释器，无需激活环境。
 

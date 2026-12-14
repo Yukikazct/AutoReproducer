@@ -608,8 +608,15 @@ class DiscoveredRepositoryReproduction:
                                 'source_packet': 'source_packet.json',
                                 'rule': 'Only hash-validated original source and paper evidence authorize a plan.'})
                         from src.author_execution_plan import propose_author_execution_plan
+                        from src.figure_reproduction import propose_figures, supports_figures
                         try:
-                            if strict_requested:
+                            if (not manual and not request['experiment_request']
+                                    and (request.get('resource_options') or {}).get('mode', 'run') == 'run'
+                                    and supports_figures(snapshot, document)):
+                                if strict_requested:
+                                    data['strict_validation'].update(status='unavailable', reason='图例程序没有可重载模型')
+                                plan = propose_figures(self.llm, document, snapshot, workspace, packet)
+                            elif strict_requested:
                                 from src.agents.experiment_protocol import ExperimentProtocolAgent
                                 from src.discovered_repository_plan import propose_plan
                                 author_packet = deepcopy(packet)
@@ -668,7 +675,13 @@ class DiscoveredRepositoryReproduction:
                         experiment_request=request['experiment_request'])
                     snapshot, revision, pin_evidence = (prepared[key] for key in
                         ('snapshot', 'revision', 'pin_evidence'))
-                    execute_candidate(candidate_url, candidate, plan, packet, snapshot, revision, pin_evidence)
+                    if plan.get('figure_plan'):
+                        from src.figure_reproduction import run_figures
+                        data['revision_resolution'] = pin_evidence
+                        run_figures(self, request, data, plan, snapshot, workspace, run_dir, document,
+                                    emit, event, assess=any(p[0] == 'assess_resources' for p in phases))
+                    else:
+                        execute_candidate(candidate_url, candidate, plan, packet, snapshot, revision, pin_evidence)
                     selected = True
                     attempt.update(accepted=True, revision=revision, planning_status='accepted',
                                    entrypoints=[deepcopy(step.get('entrypoint')) for step in plan['steps']],

@@ -389,7 +389,8 @@ def test_generic_main_uses_one_evidence_template_and_no_string_filter(tmp_path, 
     monkeypatch.setattr(details, 'readable_text', lambda *args: (_ for _ in ()).throw(AssertionError('legacy filter')))
     report = ReportGeneratorAgent.build_report(example_data(), report_path=tmp_path / 'report.md')
     assert len(calls) == 1
-    assert 'format: 6' in report
+    from src.report_revisions import REPORT_FORMAT_MARKER
+    assert REPORT_FORMAT_MARKER in report
     for prompt in ('完成到哪一步', '是否达到参考', '自动修复解决了什么', '仍需处理什么'):
         assert prompt in report
     assert 'GCN' in report and 'Cora' in report

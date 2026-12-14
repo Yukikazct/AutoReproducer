@@ -1,0 +1,547 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T04:38:50.655414+00:00",
+  "paper": "Continuous Graph Neural Networks",
+  "paper_id": "continuous-graph-neural-networks",
+  "trial_kind": "regression_after_generic_exact_title_readme_discovery_repair",
+  "fresh_independent_holdout": false,
+  "official_repository": "https://github.com/DeepGraphLearning/ContinuousGNN",
+  "revision": "a82332eb5d85e80fd233ab35e4d155f34eb1275d",
+  "pdf_sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+  "frozen_source_sha256": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+  "post_terminal_frozen_product_files_verified_by_immutable_audit": 212,
+  "freeze_scope": "Historical terminal audit verified this bfce product generation before later generic launcher-guard edits. No assertion that the current workspace remains on that generation.",
+  "registry_digest_at_frozen_regression_audit": "d417373329299ac3db0d40759ce33b27c97d518c85a5c2d3b10d509b0f2d9e80",
+  "historical_registry_reference": {
+    "original_path": "docs/paper_acceptance_registry.json",
+    "sha256_at_audit": "cfe78692174c4057bcf389d63790ab5fb46ff6c89a1c5bd528c654458fce485f",
+    "exact_pre_history_append_snapshot": {
+      "path": ".tmp/acceptance_20261116/cgnn_registry_before_regression_history_20261116.json",
+      "sha256": "cfe78692174c4057bcf389d63790ab5fb46ff6c89a1c5bd528c654458fce485f",
+      "bytes": 104872
+    }
+  },
+  "tag": "cgnn_discovery_regression_web_20261116",
+  "run_id": "repository_94ee1f2823c541a0a3fb2bed7854fcac",
+  "data_root": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab",
+  "port": 8526,
+  "state": "COMPLETED",
+  "state_was_not_rewritten": true,
+  "classification": "false_parent_success_child_python_abi_import_failure_before_training",
+  "browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "is_reproduced": null,
+  "discovery_result": {
+    "official_repository_and_revision_verified": true,
+    "identity_locations_rechecked": [
+      "result_repository",
+      "repository_artifact",
+      "frozen_spec",
+      "source_packet"
+    ],
+    "interpretation": "The README discovery repair reached the correct original author repository in this real regression. Correct discovery alone did not produce successful training."
+  },
+  "observed_parent": {
+    "result_state": "COMPLETED",
+    "success": true,
+    "exit_code": 0,
+    "observer_executable": "\\\\?\\D:\\code\\AutoReproducer\\AutoReproducer\\data\\recovery\\c93fa831b17c4d69bbf29879c65d14ab\\training_python\\envs\\cpython-3.12\\Scripts\\python.exe",
+    "author_argv": [
+      "python",
+      "run_cora_cgnn.py"
+    ],
+    "cwd": "src",
+    "natural_return": true,
+    "captured_optimizer_steps": 0,
+    "elapsed_s": 2.969
+  },
+  "child_failure": {
+    "python_version": "3.11",
+    "python_executable_from_stderr": "C:\\Users\\24886\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe",
+    "prepared_python_version": "3.12",
+    "prepared_fingerprint": "cpython-312-win32-AMD64",
+    "numpy_version_from_stderr": "1.26.4",
+    "failure_site": "src/train.py:3 import numpy as np",
+    "failure": "NumPy C-extension import failed: no numpy.core._multiarray_umath; Python3.11 inherited cpython312 dependency directory.",
+    "raw_stderr_sha256": "338398e83cd386228378fce3cacd92bbc276888ea9e7c38a80c6acaf1886acf2",
+    "child_exit_code_observed": null,
+    "exit_status_limit": "os.system return is ignored by the unchanged original launcher; stderr proves import failure, not a recorded numeric child return code.",
+    "cause": "Original os.system launcher resolved bare python through PATH to Python3.11 while inheriting the prepared cpython312 dependency directory. The parent ignored os.system return, returned0 and was marked completed."
+  },
+  "training": {
+    "completed": false,
+    "native_model_training_started": false,
+    "complete_epochs": 0,
+    "optimizer_updates": 0,
+    "observer_captured_updates": 0,
+    "full_original_child_argv_expanded_into_production_plan": false,
+    "actual_production_plan_author_argv": [
+      "python",
+      "run_cora_cgnn.py"
+    ],
+    "actual_production_plan_cwd": "src",
+    "parent_observer_natural_return": true,
+    "child_natural_training_completion_verified": false,
+    "expected_original_epochs": 400,
+    "actual_tensor_device_verified": false,
+    "checkpoint_reload_or_prediction": false,
+    "scope": "Parent-only optimizer hooks do not propagate to the os.system child. Here import traceback before training and absence of epoch output independently establish zero training."
+  },
+  "integrity": {
+    "original_author_files_verified_against_git_commit_blobs": 15,
+    "bundled_cora_files_included_in_author_file_count": 6,
+    "source_packet_text_hash_bindings_verified": 13,
+    "canonical_source_origin": "git cat-file blob a82332eb5d85e80fd233ab35e4d155f34eb1275d:path",
+    "canonical_source_files": [
+      {
+        "path": "LICENSE.txt",
+        "sha256": "c14dbb300b5b779b7e5315508440efbdceead0a7042c3db2dae5c4a95a165c54",
+        "bytes": 1098
+      },
+      {
+        "path": "README.md",
+        "sha256": "2810c99493055356116aaddfe99174c4969b2398b44b01923b85e97fe474712d",
+        "bytes": 910
+      },
+      {
+        "path": "data/cora/dev.txt",
+        "sha256": "a3ce6ed911f90d6d6424f5776bb20d7f1f9b24732e4b2d99d6cd4163308b66c7",
+        "bytes": 2000
+      },
+      {
+        "path": "data/cora/feature.txt",
+        "sha256": "edfda2b8e8105bfe89bb5585baaa8f7d11f2d373221b3db547b20fb412f43dd1",
+        "bytes": 421808
+      },
+      {
+        "path": "data/cora/label.txt",
+        "sha256": "7084092927f1a2831ebb03285de660c07364ce0ea49bc13ffe18fc580cc6cfda",
+        "bytes": 10730
+      },
+      {
+        "path": "data/cora/net.txt",
+        "sha256": "7e9867feffd1ad0229ca7df73418e291d49f2af0b7584d1f6e614a8f53f99ffd",
+        "bytes": 117984
+      },
+      {
+        "path": "data/cora/test.txt",
+        "sha256": "fa3a51f3bf640543e579d2536ef3eaec80178f157ad0d6bf5b8ed61716144416",
+        "bytes": 5000
+      },
+      {
+        "path": "data/cora/train.txt",
+        "sha256": "c0de86e68a97de4dfd324bb56ad0be175cd772c0d1e2d23d51dca66762abe524",
+        "bytes": 450
+      },
+      {
+        "path": "src/gnn.py",
+        "sha256": "47100dbc82128c27135f7af34f9e6c98354d45d652ac2a53b9ce2ad7f70e2190",
+        "bytes": 3235
+      },
+      {
+        "path": "src/loader.py",
+        "sha256": "c2a9a6becbdd8ca9317551add6199004c63eef54e31f6165426bb3862b5f994e",
+        "bytes": 5831
+      },
+      {
+        "path": "src/run_cora_cgnn.py",
+        "sha256": "3b0262bdbcb66307a237017ae1b021ea55068dc008299e3e6f15026b2d3ab32d",
+        "bytes": 635
+      },
+      {
+        "path": "src/run_cora_wcgnn.py",
+        "sha256": "0a3f8b9b3c05de3ec4711fb3f4042506d8852c62418fadb6cbac04c72e30dd38",
+        "bytes": 652
+      },
+      {
+        "path": "src/train.py",
+        "sha256": "ee18841547a4c4a2e0ceb75e2e94928ddd1673204e1b2035ed5859c821051e4f",
+        "bytes": 7068
+      },
+      {
+        "path": "src/trainer.py",
+        "sha256": "178632ce1f2de5c85f2a707da2302ffe6f24535e3ed7e64b1465480db9f2df4b",
+        "bytes": 5453
+      },
+      {
+        "path": "src/wgnn.py",
+        "sha256": "35a9071c35f50c4460a97835796a2e202ed276ede39076c6f7bd211a8510936f",
+        "bytes": 3403
+      }
+    ],
+    "windows_clone_autocrlf_files_differing_from_canonical_blob": 14,
+    "author_bytes_normalized_or_modified_by_audit": false,
+    "author_source_changed": false,
+    "source_repair_status": "not_needed",
+    "correction": "Canonical acceptance audit uses original Git commit blobs, not the earlier Windows clone checkout hashes. The source/data files are unchanged; no newline normalization was applied to the production author workspace."
+  },
+  "bundled_cora_data": {
+    "files_rehashed": 6,
+    "files": [
+      {
+        "path": "data/cora/dev.txt",
+        "sha256": "a3ce6ed911f90d6d6424f5776bb20d7f1f9b24732e4b2d99d6cd4163308b66c7",
+        "bytes": 2000,
+        "rows": 500
+      },
+      {
+        "path": "data/cora/feature.txt",
+        "sha256": "edfda2b8e8105bfe89bb5585baaa8f7d11f2d373221b3db547b20fb412f43dd1",
+        "bytes": 421808,
+        "rows": 2708
+      },
+      {
+        "path": "data/cora/label.txt",
+        "sha256": "7084092927f1a2831ebb03285de660c07364ce0ea49bc13ffe18fc580cc6cfda",
+        "bytes": 10730,
+        "rows": 1640
+      },
+      {
+        "path": "data/cora/net.txt",
+        "sha256": "7e9867feffd1ad0229ca7df73418e291d49f2af0b7584d1f6e614a8f53f99ffd",
+        "bytes": 117984,
+        "rows": 10556
+      },
+      {
+        "path": "data/cora/test.txt",
+        "sha256": "fa3a51f3bf640543e579d2536ef3eaec80178f157ad0d6bf5b8ed61716144416",
+        "bytes": 5000,
+        "rows": 1000
+      },
+      {
+        "path": "data/cora/train.txt",
+        "sha256": "c0de86e68a97de4dfd324bb56ad0be175cd772c0d1e2d23d51dca66762abe524",
+        "bytes": 450,
+        "rows": 140
+      }
+    ],
+    "nodes": 2708,
+    "features": 1432,
+    "classes": 7,
+    "train": 140,
+    "validation": 500,
+    "test": 1000,
+    "manual_runtime_data_staging": false,
+    "paper_features": 1433,
+    "scope": "Exact bundled author data; ordinary reference_only for paper aggregate."
+  },
+  "comparison": {
+    "status": "unavailable",
+    "metric_records": [],
+    "comparisons": [],
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "manual_metric_substitution": false,
+    "reason": "The child failed at NumPy import before any epoch or metric output. Parent-only success cannot supply a valid training metric."
+  },
+  "saved_reports_and_structured_results_consistent": true,
+  "browser_delivery": {
+    "acceptance_receipt": false,
+    "downloaded_markdown": false,
+    "downloaded_zip": false,
+    "reconnect_verified": false
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "checks_total": 18,
+    "status": "released",
+    "errors": [],
+    "remaining": [],
+    "training_python_and_dependencies_removed": true,
+    "author_workspace_reports_and_original_failures_retained": true,
+    "idle_service_stopped": true,
+    "service_stop_receipt": {
+      "path": ".tmp/acceptance_20261116/cgnn_regression_service_stop_20261116.json",
+      "sha256": "f190aa1c01c7588706414f998146684b32ef7b8166ab13ef6f0adf11267da877",
+      "bytes": 506
+    },
+    "scope": "This bfce regression only. The prior wrong-repository09ad trial retains its separate17/18raw cleanup result."
+  },
+  "audits": {
+    "canonical_terminal": {
+      "path": ".tmp/acceptance_20261116/cgnn_regression_canonical_audit_20261116.json",
+      "sha256": "fcf3716c626ed6e10592a83e8f8a0542bf4842868793ecf47cb895fb53fdb4d9",
+      "bytes": 30266
+    },
+    "false_parent_success": {
+      "path": ".tmp/acceptance_20261116/cgnn_false_parent_success_audit_20261116.json",
+      "sha256": "4e9961037c2de62c7e5bf3e267dc7aadfdb6fc2453b1cd830ef11a567c4d986d",
+      "bytes": 10313
+    },
+    "canonical_source_blobs": {
+      "path": ".tmp/acceptance_20261116/cgnn_canonical_blob_source_audit_20261116.json",
+      "sha256": "72d1b4c8ba8eae6073dd9e4a4e9f2156f373cd22c7c7ad947bd2db3e4c81b1dd",
+      "bytes": 22993
+    },
+    "full_native_command_check_passed": false,
+    "full_training_check_passed": false,
+    "all_required_acceptance_evidence_verified": false,
+    "author_import_training_install_or_model_api_started_by_audit": false
+  },
+  "limits": [
+    "Keep original terminal COMPLETED/parent0as evidence; it describes parent launcher return and is not proof that the os.system child trained successfully.",
+    "The raw child trace independently establishes failure before training. The child numeric exit code was not observed because the original launcher ignored os.system return.",
+    "Correct official source and all six bundled Cora inputs were acquired unchanged, but the child never passed NumPy import; loading/training on those inputs was not established.",
+    "No400epoch execution, observed metric, paper comparison, Markdown/ZIP browser downloads, reconnect or checkpoint reload occurred.",
+    "This paper was already retired after its first discovery failure. The regression cannot count as a fresh holdout or an independent scientific reproduction.",
+    "The expected one400epoch command still differs from paper ten-run/fifty-search statistics and1433features. The author bundled vocabulary remains1432features."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261116/audit_cgnn_false_parent_success_20261116.py",
+      "sha256": "e4f65bed27ed1715ad81d135aea42ecf0bc839c880d850ab444516c28a318e42",
+      "bytes": 9544
+    },
+    {
+      "path": ".tmp/acceptance_20261116/audit_cgnn_regression_canonical_20261116.py",
+      "sha256": "f6cfaae7c41083e486ca3bf2825f631200571d2e79c9caafde695f002def43d8",
+      "bytes": 33683
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_canonical_blob_source_audit_20261116.json",
+      "sha256": "72d1b4c8ba8eae6073dd9e4a4e9f2156f373cd22c7c7ad947bd2db3e4c81b1dd",
+      "bytes": 22993
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_false_parent_success_audit_20261116.json",
+      "sha256": "4e9961037c2de62c7e5bf3e267dc7aadfdb6fc2453b1cd830ef11a567c4d986d",
+      "bytes": 10313
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_paper.pdf",
+      "sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+      "bytes": 1856680
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_publisher.html",
+      "sha256": "11f9f2cfbbff7fcc60ae15c76cfc3df0e69f80d6a405a276f2ac8bc7b1303634",
+      "bytes": 15789
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_registry_before_regression_history_20261116.json",
+      "sha256": "cfe78692174c4057bcf389d63790ab5fb46ff6c89a1c5bd528c654458fce485f",
+      "bytes": 104872
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_regression_canonical_audit_20261116.json",
+      "sha256": "fcf3716c626ed6e10592a83e8f8a0542bf4842868793ecf47cb895fb53fdb4d9",
+      "bytes": 30266
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_regression_service_stop_20261116.json",
+      "sha256": "f190aa1c01c7588706414f998146684b32ef7b8166ab13ef6f0adf11267da877",
+      "bytes": 506
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_static.json",
+      "sha256": "1bc5bfb7e5fd0916cb3ffceaa53fec69ea5dc791b8070ca259db004e3178f1f8",
+      "bytes": 8949
+    },
+    {
+      "path": ".tmp/acceptance_20261116/write_cgnn_regression_evidence_20261116.py",
+      "sha256": "fac5a010abefaf04e348f5c3e85b4f017bbbc204a2645cee366642381cd95ed7",
+      "bytes": 17085
+    },
+    {
+      "path": ".tmp/cgnn_discovery_regression_service_20261116_service.json",
+      "sha256": "28683456115ebae7047f313195866d8a331f627f4bea7734fe7636aa733abf2b",
+      "bytes": 620
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/reports/Continuous_Graph_Neural_Networ_20261116_122609.md",
+      "sha256": "226719f1f7ef2532865dfb19256229fbed5e6858291c4e8680705b31f0624f1a",
+      "bytes": 10560
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/.autorepro_repository_runs/5f30c210575c431f8daff14f0f19e28a/cgnn_cora.stderr.log",
+      "sha256": "338398e83cd386228378fce3cacd92bbc276888ea9e7c38a80c6acaf1886acf2",
+      "bytes": 3186
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/.autorepro_repository_runs/5f30c210575c431f8daff14f0f19e28a/cgnn_cora.stdout.log",
+      "sha256": "c8a0eae25ecf266ebdfd4ae9147b992660091521663680bc7519a8b48ca82179",
+      "bytes": 64
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/author_claim_comparison.json",
+      "sha256": "15ef49b5025802ec0784007fb3f36339323f539e3bc30d6f2dd7d985140f256e",
+      "bytes": 1202
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/environment.json",
+      "sha256": "c65e1f363c9b314759aaae0f1a536ecf1f1eb2ae854300ca80a3312565fd6928",
+      "bytes": 1016
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/environment_cleanup.json",
+      "sha256": "010163dc09a97d2f64268183520e0b10ca5a557dcd685acc41a269b48275f13a",
+      "bytes": 2456
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/execution.json",
+      "sha256": "e613f775551b6417c2a5669d58821c6d05f9bea09b3d443e01aec15bdb5069b6",
+      "bytes": 43425
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/experiment_spec.json",
+      "sha256": "3e64e7f192943c53f0241d0064be41cf48796e1bc09f5613c62ef09016600222",
+      "bytes": 38882
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/LICENSE.txt",
+      "sha256": "c14dbb300b5b779b7e5315508440efbdceead0a7042c3db2dae5c4a95a165c54",
+      "bytes": 1098
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/README.md",
+      "sha256": "2810c99493055356116aaddfe99174c4969b2398b44b01923b85e97fe474712d",
+      "bytes": 910
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/_autorepro_capture/author_cgnn_cora.json",
+      "sha256": "a7c21c66188182464031d44d9c6914c987e4ff5566647835afadcc492749ed9a",
+      "bytes": 852
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/_autorepro_capture/config.json",
+      "sha256": "475c34eb0d194af301bced5c3f02b683492368289944bbe93569563cdd890d53",
+      "bytes": 2240
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/data/cora/dev.txt",
+      "sha256": "a3ce6ed911f90d6d6424f5776bb20d7f1f9b24732e4b2d99d6cd4163308b66c7",
+      "bytes": 2000
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/data/cora/feature.txt",
+      "sha256": "edfda2b8e8105bfe89bb5585baaa8f7d11f2d373221b3db547b20fb412f43dd1",
+      "bytes": 421808
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/data/cora/label.txt",
+      "sha256": "7084092927f1a2831ebb03285de660c07364ce0ea49bc13ffe18fc580cc6cfda",
+      "bytes": 10730
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/data/cora/net.txt",
+      "sha256": "7e9867feffd1ad0229ca7df73418e291d49f2af0b7584d1f6e614a8f53f99ffd",
+      "bytes": 117984
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/data/cora/test.txt",
+      "sha256": "fa3a51f3bf640543e579d2536ef3eaec80178f157ad0d6bf5b8ed61716144416",
+      "bytes": 5000
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/data/cora/train.txt",
+      "sha256": "c0de86e68a97de4dfd324bb56ad0be175cd772c0d1e2d23d51dca66762abe524",
+      "bytes": 450
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/gnn.py",
+      "sha256": "47100dbc82128c27135f7af34f9e6c98354d45d652ac2a53b9ce2ad7f70e2190",
+      "bytes": 3235
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/loader.py",
+      "sha256": "c2a9a6becbdd8ca9317551add6199004c63eef54e31f6165426bb3862b5f994e",
+      "bytes": 5831
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/run_cora_cgnn.py",
+      "sha256": "3b0262bdbcb66307a237017ae1b021ea55068dc008299e3e6f15026b2d3ab32d",
+      "bytes": 635
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/run_cora_wcgnn.py",
+      "sha256": "0a3f8b9b3c05de3ec4711fb3f4042506d8852c62418fadb6cbac04c72e30dd38",
+      "bytes": 652
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/train.py",
+      "sha256": "ee18841547a4c4a2e0ceb75e2e94928ddd1673204e1b2035ed5859c821051e4f",
+      "bytes": 7068
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/trainer.py",
+      "sha256": "178632ce1f2de5c85f2a707da2302ffe6f24535e3ed7e64b1465480db9f2df4b",
+      "bytes": 5453
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repo/src/wgnn.py",
+      "sha256": "35a9071c35f50c4460a97835796a2e202ed276ede39076c6f7bd211a8510936f",
+      "bytes": 3403
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/report.md",
+      "sha256": "226719f1f7ef2532865dfb19256229fbed5e6858291c4e8680705b31f0624f1a",
+      "bytes": 10560
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/repository.json",
+      "sha256": "c7d51e7c18e160982d5ae3034b55bb9fb92b561210f8c7606d4def3b477436a4",
+      "bytes": 2139
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/result.json",
+      "sha256": "3a0efcf4d45881fa5bd6ce20dfec8c617f073e635c9f9b8d9d5de2670ec033d2",
+      "bytes": 1483567
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/source_packet.json",
+      "sha256": "682c22c2557ec9a5f69b317dc762e4dc9ced378ac2ec8d8b582beffd7603f20f",
+      "bytes": 133628
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/source_repair.json",
+      "sha256": "89b25d78bdef975d65d9f9ad2ea4c131953e615a58197d44ff04b07118a6d845",
+      "bytes": 428
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runs/repository_94ee1f2823c541a0a3fb2bed7854fcac/source_repair_evidence.zip",
+      "sha256": "44b8d0bf84ce9772f3e5c50847570c9d9b0696d92a00a5177db37889eebaf338",
+      "bytes": 19728
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runtime/cgnn_discovery_regression_web_20261116_cleanup.json",
+      "sha256": "5bc0d4542c9b89a6840de4b0cd671a4283a0c018544729255627b94c3b8f9313",
+      "bytes": 4966
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runtime/cgnn_discovery_regression_web_20261116_failure.json",
+      "sha256": "6e21b41dafec78db62d87464d0f48594c36f51e8911cdc694f0439c7bb3ecebd",
+      "bytes": 135
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runtime/cgnn_discovery_regression_web_20261116_full_result.json",
+      "sha256": "3a0efcf4d45881fa5bd6ce20dfec8c617f073e635c9f9b8d9d5de2670ec033d2",
+      "bytes": 1483567
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runtime/cgnn_discovery_regression_web_20261116_request.json",
+      "sha256": "bfcd878a7bd7c1eb6e7982fcaca19c02c1413dab47ed0b9b9ed3297eb8e93d60",
+      "bytes": 35049
+    },
+    {
+      "path": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab/runtime/cgnn_discovery_regression_web_20261116_terminal_observation.json",
+      "sha256": "1b9252af0bd4c97e30abb038ba0f17f37ab5dbfd19db29e9c2250c317218232d",
+      "bytes": 154
+    },
+    {
+      "path": "data/runtime/cgnn_discovery_regression_20261116_source_freeze.json",
+      "sha256": "9ba17d8859786f7ff901e234ce44844fcf267ef7226fdb9f62aea16a3f1d0685",
+      "bytes": 32884
+    },
+    {
+      "path": "docs/evidence/cgnn_browser_20261116.json",
+      "sha256": "f32cf5e61e0af1e6273c4c1f787fa35e1576227e328039257bd73c8f61aaf8c2",
+      "bytes": 19194
+    },
+    {
+      "path": "docs/evidence/readme_discovery_final_20261116.json",
+      "sha256": "80b38838a6fa82289d8c74abd6454569f777d071d345f91b54168a5508169e9a",
+      "bytes": 11223
+    }
+  ]
+}

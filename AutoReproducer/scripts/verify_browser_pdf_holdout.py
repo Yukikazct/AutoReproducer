@@ -80,9 +80,6 @@ def configure_page(page, args, credential):
     mock = visible_panel_control(page, "运行环境", "Mock 演示模式（无需 API）")
     if mock.is_checked():
         mock.set_checked(False)
-    docker = visible_panel_control(page, "运行环境", "Docker 沙箱执行（暂未开放）")
-    if docker.is_checked():
-        docker.set_checked(False)
     fields = {"base_url": "API 地址（OpenAI 兼容）", "model": "模型名称"}
     config = {}
     for name, label in fields.items():
@@ -803,7 +800,7 @@ def verify_report_reconnect(page, args, progress, runtime, result):
             state_text = ('已有核验指标达到参考规则' if result['data']['validation']['is_reproduced'] else
                           '已有核验指标未全部达到参考规则')
             for marker in ('协议与独立指标复算已核验', state_text):
-                page.get_by_text(re.compile(re.escape(marker))).first.wait_for(timeout=30000)
+                page.get_by_text(re.compile(re.escape(marker))).filter(visible=True).first.wait_for(timeout=30000)
         return table.inner_text()
     displayed = show_report()
     content = []

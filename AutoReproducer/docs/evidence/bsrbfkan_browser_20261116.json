@@ -1,0 +1,606 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T03:50:53.897214+00:00",
+  "paper": "BSRBF-KAN: A combination of B-splines and Radial Basis Functions in Kolmogorov-Arnold Networks",
+  "paper_id": "bsrbf-kan-a-combination-of-b-splines-and-radial-basis-functions-in-kolmogorov-arnold-networks",
+  "trial_kind": "fresh_candidate_browser_trial_before_grouped_row_evidence_repair",
+  "fresh_independent_holdout_at_frozen_trial": true,
+  "eligible_for_future_fresh_holdout": false,
+  "retirement_reason": "This completed trial exposed a generic row-group dataset table evidence gap. BSRBF-KAN is now a regression sample for the repair; a later replay does not change the original browser verdict.",
+  "official_repository": "https://github.com/hoangthangta/BSRBF_KAN",
+  "revision": "f25112cb5124f759983b5a216c854646850305d3",
+  "pdf_sha256": "7d9b94239682a5b46691af2ad9a8c04c9cb07699eca3b63d2a67e86ccb27ffb5",
+  "frozen_source_sha256": "e55fdfba8941baf29f2c243b2d4e4245707c471a1194881b07f708d634bf1272",
+  "post_terminal_before_next_repair_frozen_files_verified": 212,
+  "registry_sha256_at_freeze": "1de3ed30867a6fab018487ee810dd6fdc53f5de5f46cd9195444fccf8efe1424",
+  "tag": "bsrbfkan_final_web_20261116",
+  "run_id": "repository_4fae8a8af96d4d3ba3026e4d07bf4e0f",
+  "data_root": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db",
+  "state": "COMPLETED",
+  "validation_status": "author_code_completed",
+  "browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "is_reproduced": null,
+  "dependency_recovery": [
+    {
+      "module": "prettytable",
+      "requirement": "prettytable",
+      "source": "actual_missing_module_error",
+      "attempt": 1
+    }
+  ],
+  "author_source_repair": "not_needed",
+  "native_training": {
+    "completed": true,
+    "native_runs": 1,
+    "epochs_completed": 25,
+    "batches_per_epoch": 938,
+    "optimizer_updates": 23450,
+    "natural_return": true,
+    "exit_code": 0,
+    "author_reported_training_elapsed_s": 289.6746289730072,
+    "argv": [
+      "python",
+      "run.py",
+      "--mode",
+      "train",
+      "--ds_name",
+      "mnist",
+      "--model_name",
+      "bsrbf_kan",
+      "--epochs",
+      "25",
+      "--batch_size",
+      "64",
+      "--n_input",
+      "784",
+      "--n_hidden",
+      "64",
+      "--n_output",
+      "10",
+      "--grid_size",
+      "5",
+      "--spline_order",
+      "3"
+    ],
+    "shortened_training": false,
+    "manual_command_injection": false,
+    "train_examples": 60000,
+    "evaluation_examples": 10000,
+    "batch_size": 64,
+    "final_history": {
+      "epoch": 25,
+      "val_accuracy": 0.9761146496815286,
+      "train_accuracy": 1.0,
+      "f1_macro": 0.9756879889988369,
+      "pre_macro": 0.9757378652424167,
+      "re_macro": 0.9756586448456239,
+      "best_epoch": 22,
+      "val_loss": 0.08676990931144825,
+      "train_loss": 0.001298185775807596
+    },
+    "history_metrics_are_formal_production_metric_records": false,
+    "history_metric_scope": "Exact original JSONL history numbers are audit evidence only; accepted production records retain rounded stdout values. No replacement or full-sample recomputation.",
+    "formal_production_metric_records": [
+      {
+        "name": "loss",
+        "value": 0.001298,
+        "unit": "",
+        "split": "train",
+        "stage": "train",
+        "source": "train_bsrbf_mnist:stdout:96",
+        "source_quote": "Epoch 25, Train Loss: 0.001298, Train Accuracy: 1.000000",
+        "id": "train_bsrbf_mnist:stdout:0",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "accuracy",
+        "value": 1.0,
+        "unit": "",
+        "split": "train",
+        "stage": "train",
+        "source": "train_bsrbf_mnist:stdout:96",
+        "source_quote": "Epoch 25, Train Loss: 0.001298, Train Accuracy: 1.000000",
+        "id": "train_bsrbf_mnist:stdout:1",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "loss",
+        "value": 0.08677,
+        "unit": "",
+        "split": "validation",
+        "stage": "validation",
+        "source": "train_bsrbf_mnist:stdout:97",
+        "source_quote": "Epoch 25, Val Loss: 0.086770, Val Accuracy: 0.976115, F1: 0.975688, Precision: 0.975738, Recall: 0.975659",
+        "id": "train_bsrbf_mnist:stdout:2",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "accuracy",
+        "value": 0.976115,
+        "unit": "",
+        "split": "validation",
+        "stage": "validation",
+        "source": "train_bsrbf_mnist:stdout:97",
+        "source_quote": "Epoch 25, Val Loss: 0.086770, Val Accuracy: 0.976115, F1: 0.975688, Precision: 0.975738, Recall: 0.975659",
+        "id": "train_bsrbf_mnist:stdout:3",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "f1_score",
+        "value": 0.975688,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_bsrbf_mnist:stdout:97",
+        "source_quote": "Epoch 25, Val Loss: 0.086770, Val Accuracy: 0.976115, F1: 0.975688, Precision: 0.975738, Recall: 0.975659",
+        "id": "train_bsrbf_mnist:stdout:4",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "precision",
+        "value": 0.975738,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_bsrbf_mnist:stdout:97",
+        "source_quote": "Epoch 25, Val Loss: 0.086770, Val Accuracy: 0.976115, F1: 0.975688, Precision: 0.975738, Recall: 0.975659",
+        "id": "train_bsrbf_mnist:stdout:5",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "recall",
+        "value": 0.975659,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_bsrbf_mnist:stdout:97",
+        "source_quote": "Epoch 25, Val Loss: 0.086770, Val Accuracy: 0.976115, F1: 0.975688, Precision: 0.975738, Recall: 0.975659",
+        "id": "train_bsrbf_mnist:stdout:6",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "accuracy",
+        "value": 1.0,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_bsrbf_mnist:stderr:25836",
+        "source_quote": "100%|██████████| 938/938 [00:10<00:00, 91.11it/s, accuracy=1, loss=0.0013, lr=4.72e-6]",
+        "id": "train_bsrbf_mnist:stderr:7",
+        "step_id": "train_bsrbf_mnist"
+      },
+      {
+        "name": "loss",
+        "value": 0.0013,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_bsrbf_mnist:stderr:25836",
+        "source_quote": "100%|██████████| 938/938 [00:10<00:00, 91.11it/s, accuracy=1, loss=0.0013, lr=4.72e-6]",
+        "id": "train_bsrbf_mnist:stderr:8",
+        "step_id": "train_bsrbf_mnist"
+      }
+    ],
+    "checkpoint_best_epoch": 22,
+    "torch_version": "2.5.1+cu121",
+    "independent_model_reload_or_prediction": false,
+    "manual_metric_conversion_or_insertion": false
+  },
+  "device_evidence": {
+    "checkpoint_serialized_storage_location_strings": [
+      "cuda:0"
+    ],
+    "inspected_without_unpickling": true,
+    "actual_tensor_device_independently_observed": null,
+    "scope": "Static checkpoint pickle opcode inspection proves the saved storage-location string; no new runtime device probe or model reload was performed."
+  },
+  "integrity": {
+    "author_files_rehashed_unchanged": 13,
+    "source_packet_text_hash_bindings_verified": 11,
+    "original_input_files_rehashed": 8,
+    "original_mnist_inputs": [
+      {
+        "name": "train-images-idx3-ubyte",
+        "sha256": "ba891046e6505d7aadcbbe25680a0738ad16aec93bde7f9b65e87a2fc25776db",
+        "gzip_sha256": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
+        "header": [
+          2051,
+          60000,
+          28,
+          28
+        ],
+        "bytes": 47040016
+      },
+      {
+        "name": "train-labels-idx1-ubyte",
+        "sha256": "65a50cbbf4e906d70832878ad85ccda5333a97f0f4c3dd2ef09a8a9eef7101c5",
+        "gzip_sha256": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c",
+        "header": [
+          2049,
+          60000
+        ],
+        "bytes": 60008
+      },
+      {
+        "name": "t10k-images-idx3-ubyte",
+        "sha256": "0fa7898d509279e482958e8ce81c8e77db3f2f8254e26661ceb7762c4d494ce7",
+        "gzip_sha256": "8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6",
+        "header": [
+          2051,
+          10000,
+          28,
+          28
+        ],
+        "bytes": 7840016
+      },
+      {
+        "name": "t10k-labels-idx1-ubyte",
+        "sha256": "ff7bcfd416de33731a308c3f266cc351222c34898ecbeaf847f06e48f7ec33f2",
+        "gzip_sha256": "f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6",
+        "header": [
+          2049,
+          10000
+        ],
+        "bytes": 10008
+      }
+    ],
+    "manually_staged_data": false,
+    "formal_dataset_kind": "author_managed_unverified",
+    "formal_dataset_provenance_verified": false,
+    "separate_artifact_header_hash_gzip_audit_passed": true,
+    "scope": "Author torchvision.MNIST downloaded the complete dataset. The ordinary observer has no torchvision native provenance support; the separate eight-file hash/IDX-header audit does not override the formal false verdict."
+  },
+  "comparison": {
+    "status": "unavailable",
+    "production_comparisons": [],
+    "attempts": 2,
+    "attempt_rejections": [
+      {
+        "attempt": 1,
+        "status": "validation_failed",
+        "validation_errors": [
+          {
+            "index": 0,
+            "actual_id": "train_bsrbf_mnist:stdout:3",
+            "error": "Reference name must be 'accuracy'; got 'Val. Acc.'"
+          },
+          {
+            "index": 1,
+            "actual_id": "train_bsrbf_mnist:stdout:4",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 2,
+            "actual_id": "train_bsrbf_mnist:stdout:1",
+            "error": "Reference name must be 'accuracy'; got 'Train.\\nAcc.'"
+          },
+          {
+            "index": 3,
+            "actual_id": "train_bsrbf_mnist:stdout:3",
+            "error": "Reference name must be 'accuracy'; got 'Val. Acc.'"
+          },
+          {
+            "index": 4,
+            "actual_id": "train_bsrbf_mnist:stdout:4",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          }
+        ]
+      },
+      {
+        "attempt": 2,
+        "status": "validation_failed",
+        "validation_errors": [
+          {
+            "index": 0,
+            "actual_id": "train_bsrbf_mnist:stdout:3",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 1,
+            "actual_id": "train_bsrbf_mnist:stdout:3",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 2,
+            "actual_id": "train_bsrbf_mnist:stdout:1",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 3,
+            "actual_id": "train_bsrbf_mnist:stdout:4",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 4,
+            "actual_id": "train_bsrbf_mnist:stdout:4",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          }
+        ]
+      }
+    ],
+    "all_proposed_source_ids_exist": true,
+    "all_value_and_column_quotes_exist_on_cited_pdf_pages": true,
+    "source_pdf_page_text_hashes_verified": 14,
+    "table_structure": {
+      "page8": "Dataset labels are row groups. First BSRBF-KAN row contains MNIST concatenated to method; the metric header does not contain MNIST.",
+      "page9": "MNIST is a standalone row-group label immediately preceding the selected BSRBF-KAN row. The metric header does not contain MNIST.",
+      "page8_group_binding_literal": "MNISTBSRBF-KAN 100.0 97.63 97.6 222 459040",
+      "page9_group_binding_literal": "MNIST\nBSRBF-KAN 100.00 ± 0.00 97.55 ± 0.03 97.51 ± 0.03 231"
+    },
+    "reason": "The PDF arranges datasets in row groups. The column_quote guard incorrectly requires MNIST in the metric header; Table1 joins MNIST to the first method, and Table2 puts MNIST on a standalone group row. Second-attempt normalized metric names still yield five rejected rows.",
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "original_proposals_or_results_modified": false,
+    "post_repair_replay": "not included in this original-trial evidence"
+  },
+  "paper_protocol": {
+    "table1": {
+      "aggregation": "best",
+      "runs": 5,
+      "mnist_validation_accuracy_percent": 97.63,
+      "mnist_f1_percent": 97.6
+    },
+    "table2": {
+      "aggregation": "mean",
+      "runs": 5,
+      "epochs": 15,
+      "mnist_validation_accuracy_percent": 97.55,
+      "mnist_validation_accuracy_std": 0.03,
+      "mnist_f1_percent": 97.51,
+      "mnist_f1_std": 0.03
+    },
+    "selected_author_protocol": "Unmodified README command, one native run of25epochs.",
+    "required_scope_if_later_comparison_is_valid": "reference_only"
+  },
+  "saved_reports_and_structured_results_consistent": true,
+  "browser_delivery": {
+    "acceptance_passed": false,
+    "markdown_download_verified": false,
+    "zip_download_verified": false,
+    "refresh_reconnect_verified": false,
+    "reason": "Browser harness exited1 on the required comparison check before download/reconnect. The audit group accurately records missing delivery, not a browser acceptance pass."
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "status": "released",
+    "errors": [],
+    "remaining": [],
+    "dependency_files_removed": true,
+    "training_python_removed": true,
+    "reports_author_workspace_and_generated_outputs_retained": true,
+    "idle_browser_service_stopped": true,
+    "idle_browser_service_port": 8524,
+    "idle_browser_service_scope": "Verified streamlit wrapper and its Python/conhost children are absent after the wrapper stop; separate from the18task-environment cleanup checks."
+  },
+  "audit": {
+    "terminal": {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_audit_20261116.json",
+      "sha256": "f7dc6e138cc2a47f65c7fa51f340c2bec7ccc29dba64ee79401744fda1473ce3",
+      "bytes": 18568
+    },
+    "comparison_rejection": {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_comparison_rejection_audit_20261116.json",
+      "sha256": "c2d0f61013b0871fe53053b20c6d5695160b5f07e21b5378f477cb408fd06dd7",
+      "bytes": 10228
+    },
+    "author_or_model_execution_started_by_audit": false,
+    "all_major_evidence_hashes_rechecked_when_writing_portable_record": true
+  },
+  "limits": [
+    "Completed author training and consistent saved reports do not establish browser delivery or independent scientific reproduction.",
+    "The selected README protocol is one25-epoch run; the paper reports15epochs and five-run best/mean results. Later valid comparisons remain reference_only.",
+    "Original validation accuracy is the mean of batch accuracies. Exact history values are preserved as separate audit facts rather than inserted into formal rounded stdout records.",
+    "The best checkpoint and JSONL-content .json history remain in the author workspace; the output-capture whitelist did not collect that history. No independent checkpoint reload or prediction was performed.",
+    "The formal author-managed dataset provenance remains unverified despite a separate complete MNIST artifact hash/gzip/IDX-header audit.",
+    "BSRBF-KAN is retired as a future fresh holdout because its table layout is being used for a generic product repair. Original unavailable comparison and incomplete delivery remain unchanged."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/audit_bsrbfkan_20261116.py",
+      "sha256": "7e7a17b3c99765954bde1c70feaa71767c92a57679ebf4eabb150cbc37a8f375",
+      "bytes": 13968
+    },
+    {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_audit_20261116.json",
+      "sha256": "f7dc6e138cc2a47f65c7fa51f340c2bec7ccc29dba64ee79401744fda1473ce3",
+      "bytes": 18568
+    },
+    {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_comparison_rejection_audit_20261116.json",
+      "sha256": "c2d0f61013b0871fe53053b20c6d5695160b5f07e21b5378f477cb408fd06dd7",
+      "bytes": 10228
+    },
+    {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_service_stop_20261116.json",
+      "sha256": "23433cfb28921320544091ee3a89eb54ae8c8b2df392a428b7438f83d3f8e234",
+      "bytes": 464
+    },
+    {
+      "path": ".tmp/acceptance_20261115/candidate_BSRBFKAN/paper.pdf",
+      "sha256": "7d9b94239682a5b46691af2ad9a8c04c9cb07699eca3b63d2a67e86ccb27ffb5",
+      "bytes": 592594
+    },
+    {
+      "path": ".tmp/acceptance_20261115/candidate_BSRBFKAN/static_receipt.json",
+      "sha256": "c8083a16766d17fd45bd4a172e755b8c7c6c149b742f717e34a1f3efe566ad2a",
+      "bytes": 13093
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/reports/BSRBF-KAN_A_combination_of_B-_20261116_112337.md",
+      "sha256": "336f48c0b758ea8ee8016872014968a87e147a4c29eed04efc29fd33006f17dc",
+      "bytes": 13558
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/.autorepro_repository_runs/139418081658436ab0ec885676ec16e2/train_bsrbf_mnist.stderr.log",
+      "sha256": "f16bead4e9b63aa34ca0c33fb7999f2b05634fc8447f5f13a8e574e85dfc20ab",
+      "bytes": 2647550
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/.autorepro_repository_runs/139418081658436ab0ec885676ec16e2/train_bsrbf_mnist.stdout.log",
+      "sha256": "16c98883df37d164353e1d5aa8197eaaba20f2dfc4f0ecc26a972200ea5bd1d4",
+      "bytes": 6552
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/author_claim_comparison.json",
+      "sha256": "6d1c3b52f96129b81343f1081f906448b35ea254a7dd635867410d17df413051",
+      "bytes": 56707
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/dataset.json",
+      "sha256": "5cd03e53bfe3ae6e7a8d88177a519f9d8208130d8754eeca0d59ccf3a5c3aa4b",
+      "bytes": 222
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/dependency_repairs.json",
+      "sha256": "7a33f638a1504d039312096b2969828ea3ee1a3447e7492d76b51894500028e2",
+      "bytes": 2686
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/environment_cleanup.json",
+      "sha256": "353c0f4ee99a035432dbd620366b40d87999a09d5dc3d3c279fc6391d5b8d019",
+      "bytes": 2904
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/execution.json",
+      "sha256": "8dfb745a4e033adca5ed5a3cc4add65a3585bcb2b9fa76d838b9ad40c5415748",
+      "bytes": 10822873
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/experiment_spec.json",
+      "sha256": "14a7ed4a15d473da03deac1a60c6cb244a7f748029aa1a1ad845c139b5b7b67e",
+      "bytes": 56456
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/_autorepro_capture/author_train_bsrbf_mnist.json",
+      "sha256": "05ef45b5774e6aec13fa31d02433d28bc2e5eab996cbc0240840bb878ef68aed",
+      "bytes": 1181
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/_autorepro_capture/config.json",
+      "sha256": "4c41c42d3ea43e7d71a810208cb51a131999b133cb317381b8f500b50dafaf73",
+      "bytes": 2413
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/_autorepro_capture/preflight.json",
+      "sha256": "54b26c406c2a1e3509f0c67c10aae2b20925a1c016effe1dad7309f7d73fb6cf",
+      "bytes": 322
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/t10k-images-idx3-ubyte",
+      "sha256": "0fa7898d509279e482958e8ce81c8e77db3f2f8254e26661ceb7762c4d494ce7",
+      "bytes": 7840016
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/t10k-images-idx3-ubyte.gz",
+      "sha256": "8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6",
+      "bytes": 1648877
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/t10k-labels-idx1-ubyte",
+      "sha256": "ff7bcfd416de33731a308c3f266cc351222c34898ecbeaf847f06e48f7ec33f2",
+      "bytes": 10008
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/t10k-labels-idx1-ubyte.gz",
+      "sha256": "f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6",
+      "bytes": 4542
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/train-images-idx3-ubyte",
+      "sha256": "ba891046e6505d7aadcbbe25680a0738ad16aec93bde7f9b65e87a2fc25776db",
+      "bytes": 47040016
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/train-images-idx3-ubyte.gz",
+      "sha256": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
+      "bytes": 9912422
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/train-labels-idx1-ubyte",
+      "sha256": "65a50cbbf4e906d70832878ad85ccda5333a97f0f4c3dd2ef09a8a9eef7101c5",
+      "bytes": 60008
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/data/MNIST/raw/train-labels-idx1-ubyte.gz",
+      "sha256": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c",
+      "bytes": 28881
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/output/bsrbf_kan_mnist.json",
+      "sha256": "e45fe376672deee11efb1f0c01b8b79ac6b8818e28c70210507f93960547ff6f",
+      "bytes": 6648
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repo/output/bsrbf_kan_mnist.pth",
+      "sha256": "e1cb90ae568b40773b46aad2cbf6a09f16a466110a3d9dd00063675508830af0",
+      "bytes": 1883890
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/report.md",
+      "sha256": "336f48c0b758ea8ee8016872014968a87e147a4c29eed04efc29fd33006f17dc",
+      "bytes": 13558
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/repository.json",
+      "sha256": "ab9ea39a29332e80302251533c7935ca670ede9db5df562ef547e6e44de1ef01",
+      "bytes": 1938
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/result.json",
+      "sha256": "f20c55b13c7adba4c09cca4242c79e75d619880c31f4f8128043a024a02e5fae",
+      "bytes": 66685008
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/source_packet.json",
+      "sha256": "76f08e2533cf7ee112bd54666c0d4c962b435564c555b834b7b2c9dbc2efd879",
+      "bytes": 152017
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/source_repair.json",
+      "sha256": "5157f7b438fe6d58128559a3a44b6081fbf6a3a92d31480c4b0bfdf36793be50",
+      "bytes": 429
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/source_repair_evidence.zip",
+      "sha256": "08f52be13d2cd16a4915bb0534633b3d2cd2d0a67d03c999ce3104414bab3c49",
+      "bytes": 814758
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runtime/bsrbfkan_final_web_20261116_cleanup.json",
+      "sha256": "e6d10bed44533dfaf2d0122fcbda806c106660bba7f1cf89bf4a5fedad553eba",
+      "bytes": 5452
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runtime/bsrbfkan_final_web_20261116_failure.json",
+      "sha256": "172506c09fcbde38a6dca7f5c4959ed527fed6bbf6766c0d4d7d17e99030d227",
+      "bytes": 135
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runtime/bsrbfkan_final_web_20261116_full_result.json",
+      "sha256": "f20c55b13c7adba4c09cca4242c79e75d619880c31f4f8128043a024a02e5fae",
+      "bytes": 66685008
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runtime/bsrbfkan_final_web_20261116_request.json",
+      "sha256": "bd873e3998fc1b9983ff259b03ec8d86d1408d66c19766e4524e904204667ba4",
+      "bytes": 36566
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runtime/bsrbfkan_final_web_20261116_terminal_observation.json",
+      "sha256": "1b9252af0bd4c97e30abb038ba0f17f37ab5dbfd19db29e9c2250c317218232d",
+      "bytes": 154
+    },
+    {
+      "path": "data/runtime/bsrbfkan_final_20261116_source_freeze.json",
+      "sha256": "9a1d116b736e54009a74fedec4d1da199e1c9dea171e191b52c5e6389bb48775",
+      "bytes": 34044
+    },
+    {
+      "path": "docs/evidence/bsrbfkan_screening_20261116.json",
+      "sha256": "f187eab656e5fd4d6895b730c3ca38de90e93ec7db47fe0f9f8342c791ec4258",
+      "bytes": 12960
+    }
+  ]
+}

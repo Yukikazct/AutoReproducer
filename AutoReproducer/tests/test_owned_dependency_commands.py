@@ -198,3 +198,74 @@ def test_real_pip_timeout_reaps_descendants_before_scratch_cleanup(monkeypatch, 
     assert receipt['status'] == 'removed' and receipt['freed_bytes'] >= 3000
     time.sleep(1.9)
     assert not scratch.exists() and not survivor.exists()
+
+
+@pytest.mark.parametrize('outcome', ['success', 'nonzero', 'timeout', 'cancel', 'exit', 'exception'])
+def test_pip_verbose_log_survives_cleanup_without_replacing_owned_outcome(monkeypatch, tmp_path, outcome):
+    instance = executor(tmp_path)
+    instance._dependency_install_evidence_root = tmp_path / 'prepare' / 'dependency_install_logs'
+    command = ['python', '-m', 'pip', 'install', 'fixture']
+    result = subprocess.CompletedProcess(command, 0 if outcome == 'success' else 1, 'stdout', 'stderr')
+    error = {'timeout': subprocess.TimeoutExpired(command, 3, output='partial', stderr='error'),
+             'cancel': KeyboardInterrupt('cancel'), 'exit': SystemExit(2),
+             'exception': RuntimeError('installer failure')}.get(outcome)
+    scratch_paths = []
+
+    def invoke(actual, **kwargs):
+        log = Path(actual[actual.index('--log') + 1])
+        scratch_paths.append(log.parent)
+        log.write_text('EARLY_BUILD_FAILURE\nhttps://user:passwordsecret@private.invalid/pathsecret\n'
+                       'Authorization: Bearer headersecret\nLAST_LINE\n', encoding='utf-8')
+        if error is not None:
+            raise error
+        return result
+
+    monkeypatch.setattr(instance, '_invoke_dependency_command', invoke)
+    if error is not None:
+        with pytest.raises(type(error)) as captured:
+            instance._run_dependency_command(command, timeout=3, env={})
+        assert captured.value is error
+    else:
+        assert instance._run_dependency_command(command, timeout=3, env={}) is result
+    receipt, = instance.env_config['dependency_install_logs']
+    assert receipt['installation_status'] == {'success': 'success', 'timeout': 'timeout',
+        'cancel': 'cancelled', 'exit': 'cancelled'}.get(outcome, 'error')
+    retained = Path(receipt['path']).read_text('utf-8')
+    assert 'EARLY_BUILD_FAILURE' in retained and 'LAST_LINE' in retained
+    assert all(secret not in retained for secret in ('passwordsecret', 'pathsecret', 'headersecret'))
+    assert receipt['complete'] and not scratch_paths[0].exists()
+    assert instance.env_config['dependency_temporary_files'][0]['status'] == 'removed'
+    assert instance._dependency_install_monitor is None
+
+
+@pytest.mark.parametrize('failure', ['missing', 'archive_error'])
+@pytest.mark.parametrize('outcome', ['success', 'timeout', 'cancel'])
+def test_missing_or_failed_pip_archive_preserves_outcome_and_cleanup(monkeypatch, tmp_path, failure, outcome):
+    import src.dependency_install_evidence as evidence
+    instance = executor(tmp_path)
+    command = ['python', '-m', 'pip', 'install', 'fixture']
+    result = subprocess.CompletedProcess(command, 0, 'done', '')
+    error = (subprocess.TimeoutExpired(command, 3) if outcome == 'timeout' else
+             KeyboardInterrupt('cancel') if outcome == 'cancel' else None)
+
+    def invoke(actual, **kwargs):
+        if failure == 'archive_error':
+            Path(actual[actual.index('--log') + 1]).write_text('build trace', encoding='utf-8')
+        if error is not None:
+            raise error
+        return result
+
+    monkeypatch.setattr(instance, '_invoke_dependency_command', invoke)
+    if failure == 'archive_error':
+        monkeypatch.setattr(evidence, 'archive_install_log', Mock(side_effect=OSError('private exception')))
+    if error is not None:
+        with pytest.raises(type(error)) as captured:
+            instance._run_dependency_command(command, timeout=3, env={})
+        assert captured.value is error
+    else:
+        assert instance._run_dependency_command(command, timeout=3, env={}) is result
+    receipt, = instance.env_config['dependency_install_logs']
+    assert receipt['status'] == ('missing' if failure == 'missing' else 'failed')
+    assert 'private exception' not in repr(receipt)
+    cleanup, = instance.env_config['dependency_temporary_files']
+    assert cleanup['status'] == 'removed' and not Path(cleanup['path']).exists()

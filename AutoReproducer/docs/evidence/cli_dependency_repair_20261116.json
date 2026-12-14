@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "source_sha256": "b7e7feb4f53f75bec29e6524c44f9806fa2c0e20078a3780c94cf6384c3d9d1f",
+  "problem": "A genuine terminal CLI missing-import diagnostic from an argument parser did not enter the automatic missing-package retry path.",
+  "behavior": "A complete terminal CLI missing-import message can propose a package only when its bare distribution agrees with the existing module-to-distribution mapping. Existing version, local-module, namespace and lifecycle guards remain active; the original author command is retained. The printed install command is never executed.",
+  "regression": {
+    "passed": 272,
+    "skipped": 1,
+    "failures": 0,
+    "errors": 0,
+    "warning_count": 1,
+    "warning": "PyPDF2 deprecation warning; move to pypdf recommendation from the installed legacy library.",
+    "elapsed_seconds": 293.85,
+    "suite": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "1",
+      "tests": "273",
+      "time": "293.800",
+      "timestamp": "2026-11-16T10:44:17.601445+08:00",
+      "hostname": "Yukikazct"
+    },
+    "tests": [
+      "tests/test_author_runtime_dependencies.py",
+      "tests/test_author_self_repair.py",
+      "tests/test_author_dependency_declarations.py",
+      "tests/test_author_repair_cleanup.py",
+      "tests/test_platform_dependency_pins.py",
+      "tests/test_recovery_environment_adapter.py",
+      "tests/test_dependency_resolver_fusion.py"
+    ],
+    "source_unchanged": true,
+    "skips": [
+      {
+        "name": "test_posix_venv_links_preserve_launcher_and_bind_external_interpreter_bytes",
+        "message": "POSIX venv launchers and lib64 links"
+      }
+    ],
+    "thread_stack_bytes": 8388608
+  },
+  "real_saved_failure_replay": {
+    "kind": "read_only_saved_failure_replay",
+    "inputs": {
+      "data\\recovery\\0fc4cfe1033d44a88e08f17edda6a91a\\runs\\repository_93165d30d25546edb2dfa8bf78c2fc41\\execution.json": "d9601bd8a7f583c98bb85956015886730bf4fd1f9c6a98e1492f4522a2068703",
+      "data\\recovery\\0fc4cfe1033d44a88e08f17edda6a91a\\runs\\repository_93165d30d25546edb2dfa8bf78c2fc41\\experiment_spec.json": "6346e16f75d149a107a6bbeea61cd6f2bf5f37d7d81af43daabb1ab593b1fe99",
+      "data\\recovery\\0fc4cfe1033d44a88e08f17edda6a91a\\runs\\repository_93165d30d25546edb2dfa8bf78c2fc41\\source_packet.json": "4d01c130c1c0ea980f23b34d4860307f4107b58925121f70b51b2b61ea17a49a"
+    },
+    "diagnostic_sha256": "5c4282c034dbff551cb24a5ecaec67047a259dee37f29431b468c01773c936d3",
+    "repair": {
+      "module": "yaml",
+      "package": "pyyaml",
+      "requirement": "pyyaml==6.0.2",
+      "additions": [
+        "pyyaml==6.0.2"
+      ],
+      "requirement_options": [],
+      "author_declaration": null,
+      "source": "actual_cli_missing_module_error"
+    },
+    "no_training_or_api_call": true,
+    "passed": true
+  },
+  "readonly_boundary_review": {
+    "case_count": 14,
+    "source_unchanged": true,
+    "known_boundaries": [
+      {
+        "name": "terminal_log_excerpt_can_match_program_prefix",
+        "description": "The program prefix is unrestricted and no matching usage line is required, so a final log excerpt can be proposed as a CLI dependency repair. Synthetic read-only reproducer; not observed in the saved HyperGCN failure."
+      },
+      {
+        "name": "nested_missing_module_is_reduced_to_root",
+        "description": "Dotted modules are reduced to their top-level package, matching the existing standard missing-module policy. This does not independently prove that the root package, rather than only a submodule, is absent."
+      }
+    ]
+  },
+  "dependency_redownload": "A changed requirement set gets a distinct disposable dependency environment; the previous environment is released and pip download caching is disabled. This isolation policy was not changed.",
+  "scope": "Generic dependency recovery and regression evidence only. Saved error replay performs no installation, author training or API call and is not a new browser or scientific reproduction acceptance.",
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/dependency_cli_verified_20261116/regression_receipt.json",
+      "sha256": "017bbf64eba4ad3886c07afe6b3bb20e1e616823ae7004810d9d63b93fe7dd88",
+      "bytes": 48628
+    },
+    {
+      "path": ".tmp/acceptance_20261115/dependency_cli_verified_20261116/regression.xml",
+      "sha256": "f1ec1924f5ba3bd185874f8029ad885626d80e010019562ac6070671879fedf9",
+      "bytes": 46642
+    },
+    {
+      "path": ".tmp/acceptance_20261115/dependency_cli_verified_20261116/regression.log",
+      "sha256": "5a61d8fc6246d9ac71f1a08f467dfdcdeb8bfd311642e729ffdf18c92c1cc62b",
+      "bytes": 786
+    },
+    {
+      "path": ".tmp/acceptance_20261115/dependency_cli_verified_20261116/command.ps1",
+      "sha256": "552d0fb56dc6770afd8348d8af8268de48af9233689ef64cc4de52f3328b05f7",
+      "bytes": 185
+    },
+    {
+      "path": ".tmp/acceptance_20261115/dependency_cli_verified_20261116/started.json",
+      "sha256": "a5ea5887809d8f6bea344386e33a29a5405193c3252b6c7b9befa7f53454b3f8",
+      "bytes": 24129
+    },
+    {
+      "path": ".tmp/acceptance_20261115/dependency_cli_regression_20261116.py",
+      "sha256": "bf053e16a302ae0ad703216b77180e0bd07ad02cbb4ff6d6451a93f76f40349d",
+      "bytes": 3973
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_cli_dependency_replay_20261116.json",
+      "sha256": "161739acbb34f0cb54a8e5fe2964b5be0163dfd62beadc796600577f4e516c45",
+      "bytes": 1073
+    },
+    {
+      "path": ".tmp/acceptance_20261115/cli_dependency_boundary_review_20261116.json",
+      "sha256": "2b9e63ccc874b44d689cfbb5171f1ad5eb5cd41fb85416f791d8931640429cd0",
+      "bytes": 4308
+    },
+    {
+      "path": "src/author_runtime_dependencies.py",
+      "sha256": "c24a5f2859f7ab70c458b828dc9fff10262a7fb41064dbb5a6c77e8260f0536e",
+      "bytes": 16988
+    },
+    {
+      "path": "tests/test_author_runtime_dependencies.py",
+      "sha256": "71f091f14759a2ff8b00f77e0a55bf9115ea35422518844bc36b5815490c11b2",
+      "bytes": 14330
+    }
+  ],
+  "isolated_candidate_followup": {
+    "scope": "These checks target isolated .tmp candidate files and are not part of the b7e7 product generation verified above. The candidate was not applied when this evidence was written.",
+    "passed": 52,
+    "skipped": 0,
+    "warnings": 1,
+    "product_unchanged": true,
+    "evidence": {
+      "path": ".tmp/acceptance_20261115/cli_dependency_candidate_20261116/candidate_receipt.json",
+      "sha256": "025657a253739e09abb802097224b05b702284caa3667a87a74c2a96167fff66",
+      "bytes": 2478
+    }
+  }
+}

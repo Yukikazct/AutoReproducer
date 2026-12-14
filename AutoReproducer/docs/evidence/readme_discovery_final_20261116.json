@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T04:28:16.148895+00:00",
+  "source_sha256": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+  "product_files": 212,
+  "change": {
+    "file": "src/agents/repo_discovery.py",
+    "problem": "Broad title metadata searches sorted by stars can omit an implementation whose abbreviated repository name and absent description do not repeat the paper title.",
+    "behavior": [
+      "Before broad GitHub metadata search, quote a normalized complete multiword title with in:readme and use the API default relevance order.",
+      "Keep observed source github_search_readme, exact search query, evidence URL and original result rank; do not reorder these results by stars.",
+      "Allow an observed exact-title README result with no description to enter original-source planning as an unverified candidate; do not assert author identity.",
+      "Preserve explicit user and PDF code-statement priority, offline and single-word/arXiv paths, plus broad metadata/public-page fallback on empty, failed or invalid exact results.",
+      "Reject malformed exact and fallback API entries safely, retaining existing fallback diagnostics."
+    ],
+    "repository_identity_status": "candidate_unverified",
+    "official_identity_verified": false,
+    "hardcoded_paper_or_repository_mapping_added": false,
+    "publisher_page_following_added": false
+  },
+  "regression": {
+    "passed": 143,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_seconds_pytest_log": 51.71,
+    "xml_suite_seconds": 50.638,
+    "warnings": 1,
+    "warning_note": "Existing PyPDF2 deprecation warning.",
+    "test_files": [
+      "tests/test_repo_discovery.py",
+      "tests/test_github_web_search.py",
+      "tests/test_input_evidence_contract.py",
+      "tests/test_pdf_repository_pipeline.py",
+      "tests/test_repository_candidate_fallback.py",
+      "tests/test_resource_repository_snapshots.py",
+      "tests/test_title_source_requirement.py",
+      "tests/test_discovered_repository_dispatch.py",
+      "tests/test_agent_collaboration_integration.py"
+    ],
+    "exit_code": 0,
+    "source_and_test_bytes_unchanged": true,
+    "source_sha256_before": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+    "source_sha256_after": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+    "test_sha256": {
+      "tests/test_repo_discovery.py": "c72a0f9e6ae1040d6ef5cf553ce919f446b41b873e4765a9a1cd51760a59b49e",
+      "tests/test_github_web_search.py": "1e54fc481c964ea3aaf21cb3d1f612cb0f13d35f6a7e2b9ed00e064177dc3b99",
+      "tests/test_input_evidence_contract.py": "f7c021997b9b3e2de07124ba1a0723cedfe5f987d01b70c80c436a0d6fa2b17b",
+      "tests/test_pdf_repository_pipeline.py": "10f7d52d34b92b500b4f96b145fe053cb011e16188700325ca911ad8493b44de",
+      "tests/test_repository_candidate_fallback.py": "d22461756066d4c51e4db9028d73ba70524cc84d87fb491763a8cf2b9581c10d",
+      "tests/test_resource_repository_snapshots.py": "3d3d0cdd109171574ec5078eba1a8719ecb1199cf14c54784c296ceaab8df0f9",
+      "tests/test_title_source_requirement.py": "31ee481fec8f97da347dac0de1ff1db4bd88079811504de3db9216eeb3c970e8",
+      "tests/test_discovered_repository_dispatch.py": "f68a3e08bb5c09bfdbf6a4cd3259ce2a103a4b847a96f98a12aaafb338728f6b",
+      "tests/test_agent_collaboration_integration.py": "ebb9410f139d07d997bdbbc12d1b5c569a89bfed84ec0f06b217cc9527497d2b"
+    },
+    "scope": "Nine affected test files only. Preliminary72 fixtures and other historical overlapping suites are not added to this total; no current full-suite or scientific acceptance claim."
+  },
+  "independent_peer_probes": {
+    "passed": 10,
+    "all_passed": true,
+    "source_sha256": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+    "product_registry_unchanged": true,
+    "cases": [
+      {
+        "name": "exact_query_relevance_rank_and_null_description",
+        "status": "passed"
+      },
+      {
+        "name": "candidate_identity_not_promoted",
+        "status": "passed"
+      },
+      {
+        "name": "explicit_user_and_pdf_url_precedence",
+        "status": "passed"
+      },
+      {
+        "name": "offline_and_mock_no_network",
+        "status": "passed"
+      },
+      {
+        "name": "arxiv_old_metadata_query",
+        "status": "passed"
+      },
+      {
+        "name": "malformed_exact_json_metadata_fallback",
+        "status": "passed"
+      },
+      {
+        "name": "json_api_errors_web_fallback",
+        "status": "passed"
+      },
+      {
+        "name": "malformed_metadata_safe",
+        "status": "passed"
+      },
+      {
+        "name": "quoted_newline_length_query_boundaries",
+        "status": "passed"
+      },
+      {
+        "name": "malformed_http_json_is_error",
+        "status": "passed"
+      }
+    ],
+    "network_calls": 0,
+    "model_api_calls": 0,
+    "author_imports_or_executions": 0,
+    "counts_added_to_regression_total": false
+  },
+  "real_http_and_saved_original_query_replay": {
+    "original_query": "Continuous Graph Neural Networks",
+    "exact_query": "\"Continuous Graph Neural Networks\" in:readme",
+    "http_status": 200,
+    "authorization_header_used": false,
+    "api_sort": "default relevance / best match; sort and order omitted",
+    "total_results": 30,
+    "first_result": {
+      "repo_urls": [
+        "https://github.com/DeepGraphLearning/ContinuousGNN"
+      ],
+      "source": "github_search_readme",
+      "score_hint": 999,
+      "title": "ContinuousGNN",
+      "repo_name": "DeepGraphLearning/ContinuousGNN",
+      "stars": 47,
+      "evidence_url": "https://api.github.com/search/repositories?q=%22Continuous+Graph+Neural+Networks%22+in%3Areadme&per_page=5",
+      "search_query": "\"Continuous Graph Neural Networks\" in:readme",
+      "search_rank": 1
+    },
+    "response_sha256": "42805609972ce6ab0e39997f2c9296125d47586b697beb9f3d8ab8b8169b6784",
+    "independent_http_observation_matches_saved_replay_response": true,
+    "selected_repository": "https://github.com/DeepGraphLearning/ContinuousGNN",
+    "repository_identity": {
+      "status": "candidate_unverified",
+      "source": "github_search_readme",
+      "is_official": null,
+      "repository_executed": false
+    },
+    "model_api_calls": 0,
+    "author_executions": 0,
+    "original_production_error_unchanged": true,
+    "original_artifact": {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_final_web_20261116_full_result.json",
+      "sha256_before": "bcea840425c7ad2eaf1ac29fa1196d7905b2b8fe2efa9dfb6891a2b7aa1a9d91",
+      "sha256_after": "bcea840425c7ad2eaf1ac29fa1196d7905b2b8fe2efa9dfb6891a2b7aa1a9d91"
+    },
+    "product_unchanged_during_replay": true,
+    "registry_unchanged_during_replay": true,
+    "scope": "Search/replay regression evidence only. It does not replace the original wrong-discovery browser result or prove author execution, paper comparison, delivery or scientific reproduction."
+  },
+  "browser_regression_snapshot": {
+    "tag": "cgnn_discovery_regression_web_20261116",
+    "root": "data/recovery/c93fa831b17c4d69bbf29879c65d14ab",
+    "service_port": 8526,
+    "source_freeze": "data/runtime/cgnn_discovery_regression_20261116_source_freeze.json",
+    "source_sha256": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+    "independent_eligible": false,
+    "paper_status": "regression",
+    "terminal_result_observed": false,
+    "status_at_documentation": "Started; awaiting terminal author execution, comparison, download/reconnect and cleanup evidence.",
+    "acceptance_passed": false
+  },
+  "limitations": [
+    "CGNN was retired after its original discovery failure; every later trial is regression, never a new independent holdout.",
+    "The original09ad browser failed with zero training and its report/artifacts remain intact.",
+    "Finding a repository does not verify author identity, command completion, numerical comparison or independent scientific reproduction.",
+    "The143 tests,10 peer probes and public HTTP observations are separate evidence groups and must not be summed."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/readme_discovery_verified_20261116/regression_receipt.json",
+      "sha256": "16a842752a551d3764d6ccea4e02f290d403628d3e052d823f2a44f9a9939439",
+      "bytes": 49018
+    },
+    {
+      "path": ".tmp/acceptance_20261115/readme_discovery_verified_20261116/regression.xml",
+      "sha256": "171f2fdaca5efb5ecedab80493fa68783ce3854aacb2b26ee3d9097f9a6148b4",
+      "bytes": 21065
+    },
+    {
+      "path": ".tmp/acceptance_20261115/readme_discovery_verified_20261116/regression.log",
+      "sha256": "e28794646161fac09d42287ad8243af108758211fc74955d40347f5f4094e7ef",
+      "bytes": 602
+    },
+    {
+      "path": ".tmp/acceptance_20261115/readme_discovery_verified_20261116/command.ps1",
+      "sha256": "ca7faf69d2c8660bed92f180aaadef91e088494bbbd6e2384460dbce09fd9e66",
+      "bytes": 187
+    },
+    {
+      "path": ".tmp/acceptance_20261115/readme_discovery_regression_20261116.py",
+      "sha256": "ec54b23ab91637a1356c0e1687e4bbddbbbd26667ba61354c69304b148b59200",
+      "bytes": 4075
+    },
+    {
+      "path": ".tmp/acceptance_20261116/readme_discovery_peer_probe_20261116.json",
+      "sha256": "34049cd64716b99669627d90b2b499b7acd7523aeeaccf57dc8a14d620dccf0d",
+      "bytes": 3709
+    },
+    {
+      "path": ".tmp/acceptance_20261116/probe_readme_discovery_peer_20261116.py",
+      "sha256": "0ccbd18c9e2252e2631da5322e150545bb95c0c7550c7dafd0c04aab8543d2d4",
+      "bytes": 13059
+    },
+    {
+      "path": ".tmp/acceptance_20261116/readme_discovery_cgnn_network_replay_20261116.json",
+      "sha256": "0a8e3d6dad3a03c4686a6436f32d920b3879ea7210e7f4cb7555805678e43590",
+      "bytes": 5853
+    },
+    {
+      "path": ".tmp/acceptance_20261116/replay_cgnn_readme_discovery_20261116.py",
+      "sha256": "2e63d63b6caa34b97521fd780cafc41e89b197aa7082116f092d1b1a376ba6ac",
+      "bytes": 4293
+    },
+    {
+      "path": ".tmp/acceptance_20261116/readme_discovery_cgnn_search_response_20261116.json",
+      "sha256": "42805609972ce6ab0e39997f2c9296125d47586b697beb9f3d8ab8b8169b6784",
+      "bytes": 29814
+    },
+    {
+      "path": ".tmp/acceptance_20261116/readme_discovery_real_http_20261116.json",
+      "sha256": "f1cc800d18591375baa8c7070c5f807aada8b41ce32999d54810379beb862e77",
+      "bytes": 2187
+    },
+    {
+      "path": ".tmp/acceptance_20261116/readme_discovery_real_http_20261116_body.json",
+      "sha256": "42805609972ce6ab0e39997f2c9296125d47586b697beb9f3d8ab8b8169b6784",
+      "bytes": 29814
+    },
+    {
+      "path": "docs/evidence/cgnn_browser_20261116.json",
+      "sha256": "f32cf5e61e0af1e6273c4c1f787fa35e1576227e328039257bd73c8f61aaf8c2",
+      "bytes": 19194
+    },
+    {
+      "path": "data/runtime/cgnn_discovery_regression_20261116_source_freeze.json",
+      "sha256": "9ba17d8859786f7ff901e234ce44844fcf267ef7226fdb9f62aea16a3f1d0685",
+      "bytes": 32884
+    }
+  ]
+}

@@ -1,0 +1,941 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-15T12:19:29.340539+00:00",
+  "kind": "read_only_export_of_existing_strict_regression_evidence",
+  "scope": "Selected ChebNetII/Cora Table 6 semi-supervised random-split experiment only.",
+  "entrypoint": "Real original PDF strict backend pipeline; this receipt is not a browser acceptance trial.",
+  "independent_new_paper_acceptance": false,
+  "issue_references": [
+    27,
+    30,
+    41
+  ],
+  "run": {
+    "label": "chebnetii_final",
+    "started_utc": "2026-11-15T10:35:24.798493+00:00",
+    "completed_utc": "2026-11-15T10:56:51.305550+00:00",
+    "elapsed_s": 1286.5,
+    "strict_requested": true,
+    "experiment_request": {
+      "method": "ChebNetII",
+      "dataset": "Cora"
+    },
+    "command_plan_metric_injection": false
+  },
+  "status": {
+    "pipeline": "COMPLETED",
+    "strict_validation": "verified",
+    "validation": "reproduced",
+    "is_reproduced": true,
+    "paper_metrics_verified": true,
+    "protocol_pass": true,
+    "independent_metrics_pass": true,
+    "dataset_provenance_verified": true,
+    "completion_checks": {
+      "required_processes_exited": true,
+      "full_training_and_test_capture": true,
+      "all_native_runs_evaluated": true,
+      "fresh_model_predictions_verified": true,
+      "author_metric_reconciled": true,
+      "paper_reference_met": true
+    }
+  },
+  "product_freeze": {
+    "record": {
+      "path": "data/runtime/dropmessage_final_20261115_source_freeze.json",
+      "sha256": "3717a9b42ec15587795aff38de5ed35d614ed8e02f2b19f0ab6cb97eb08fc429",
+      "bytes": 33186
+    },
+    "frozen_at": "2026-11-15T10:35:12.993507+00:00",
+    "git_head": "fdc36c6ccf0314cbb6d6b19c88a37840c197e84c",
+    "source_sha256": "949d5f7d8581886fdc7e7256f5168eabb5a100f8aa9c4edc083fea1a6958d72d",
+    "frozen_files": 212,
+    "runtime_source_files_before_and_after": 202,
+    "runtime_source_inventory_unchanged": true,
+    "runtime_source_inventory_matches_freeze": true,
+    "note": "The shared source-generation freeze record names DropMessage. Only its code inventory and Git identity bind this ChebNetII regression; its paper eligibility metadata is not transferred."
+  },
+  "paper": {
+    "title": "",
+    "pdf": {
+      "path": "examples/papers/pdf/chebnetii_independent_20261011_function.pdf",
+      "sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+      "bytes": 713026
+    },
+    "table": 6,
+    "page": 8,
+    "header": "Method Cham. Squi. Texas Corn. Actor Cora Cite. Pubm.",
+    "row": "ChebNetII 43.42 ±3.54 33.96 ±1.22 46.58 ±7.68 42.19 ±11.61 30.18 ±0.81 82.42 ±0.64 69.89 ±1.21 79.51 ±1.03",
+    "reference_accuracy_percent": 82.42,
+    "displayed_uncertainty_percent": 0.64,
+    "uncertainty_separately_validated": false
+  },
+  "protocol": {
+    "method": "ChebNetII",
+    "dataset": "Cora",
+    "split": "Ten author-native semi_rnd random splits; 20 training nodes per class, 500 validation and 1000 test nodes per run.",
+    "model_selection": {
+      "criterion": "lowest validation loss (val_loss < best_val_loss)",
+      "evaluation_weights": "Author records test_acc at the epoch with lowest validation loss; supported snapshot_after_original_validation_result_assignment in RunExp captures the model at that same selection point, so the evaluated weights are the best-validation-loss weights, not the final epoch.",
+      "policy": "best_validation",
+      "citations": [
+        "repo_259004de21a7_0"
+      ]
+    },
+    "author_argv": [
+      "python",
+      "training.py",
+      "--net",
+      "ChebNetII",
+      "--dataset",
+      "Cora",
+      "--K",
+      "10",
+      "--prop_lr",
+      "0.001",
+      "--prop_wd",
+      "0.05",
+      "--dprate",
+      "0.8",
+      "--semi_rnd",
+      "True"
+    ],
+    "author_cwd": "main",
+    "device": "cpu",
+    "maximum_epochs_per_run": 1000,
+    "early_stopping": 200,
+    "completion": "Every original RunExp returned naturally; optimizer updates match its actual epoch counter. Validation-selected snapshots were reloaded rather than final-epoch weights.",
+    "binding": {
+      "status": "verified",
+      "scope": "selected_paper_experiment",
+      "pdf_sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+      "repository": {
+        "url": "https://github.com/ivam-he/ChebNetII",
+        "revision": "ded6c18cbe9673234071031767d17826ad632aca"
+      },
+      "protocol_sha256": "fa492ad45ecadd0adf0e0829c078a9869af598d0e64a4d4ac1e090c664c81241",
+      "evidence_sha256": "3907c97cee30b7a72a99fd2754ab8289682d8b0d9926b7e24d120ee07061500a",
+      "plan_sha256": "10a5f1e4236f11903ea597798956107846dd42bdb83818451da799673845e25a",
+      "reviewed_plan_sha256": "2e9975b5f02acda2eec989fa5e4802a1b5fe6cfcd4e029b55661a745f911cc10",
+      "deferred_checks": [
+        "dependency_compatibility"
+      ]
+    }
+  },
+  "numerical_result": {
+    "source": "independent model reload and full-test prediction in a fresh process",
+    "accuracy_fraction": 0.8244,
+    "accuracy_percent": 82.44,
+    "reference_accuracy_percent": 82.42,
+    "difference_percentage_points": 0.02,
+    "comparisons": [
+      {
+        "name": "accuracy",
+        "reference": 82.42,
+        "unit": "percent",
+        "direction": "maximize",
+        "tolerance_relative": 0.05,
+        "citations": [
+          "pdf_p8_0"
+        ],
+        "actual": 82.44,
+        "pass": true,
+        "absolute_tolerance": 4.121
+      }
+    ],
+    "author_reported_metric": {
+      "value": 0.8244,
+      "rounding_tolerance": 5.1e-07,
+      "literal": "82.4400",
+      "unit": "percent",
+      "label": "test acc mean = ",
+      "aggregation": "mean",
+      "source": "author_aggregate",
+      "per_run": []
+    },
+    "per_run_accuracy_percent": [
+      82.39999999999999,
+      82.5,
+      84.3,
+      80.4,
+      79.5,
+      80.9,
+      85.7,
+      81.6,
+      84.1,
+      83.0
+    ],
+    "rule": "Predeclared project tolerance is 5% relative to the reference (4.121 percentage points at 82.42%). It is not a separately accepted paper confidence-interval or standard-deviation test."
+  },
+  "training_and_independent_evaluation": {
+    "summary": {
+      "optimizer_steps": 5316,
+      "steps_completed": 5316,
+      "runs_completed": 10,
+      "runs_required": 10,
+      "test_samples": [
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000
+      ],
+      "complete": true
+    },
+    "training_process_pid": 76992,
+    "independent_evaluation_process_pid": 48432,
+    "separate_processes": true,
+    "evaluation": "fresh_process_all_native_models_numpy_mean",
+    "predictions_match": true,
+    "numpy_torch_crosscheck": true,
+    "capture_sha256": "7bb9ebaa643f27e9615ba2f1b743b61d3e8034ffebb79a8e05280967ee7da85a",
+    "spec_sha256": "50674186a9e70c19cadc3880c37fbbe15feafcaadd3f750022bf29b2587a3b92",
+    "runs": [
+      {
+        "index": 0,
+        "optimizer_steps": 536,
+        "author_epoch_counter": 535,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.824,
+          "optimizer_steps": 474
+        },
+        "evaluation_accuracy_fraction": 0.824,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_000_model.pt": "395545061f359cb3a8f65aa93a80f4df752a6675487af713677caa8ef2a3e05f",
+          "run_000_tensors.pt": "f6519301952f802f536a562b175daf72f440b72722f2181dbe93434309b32f57"
+        }
+      },
+      {
+        "index": 1,
+        "optimizer_steps": 584,
+        "author_epoch_counter": 583,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.825,
+          "optimizer_steps": 575
+        },
+        "evaluation_accuracy_fraction": 0.825,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_001_model.pt": "6f87fb24ae957356e7d1d69c42a51b95937766486af20e4fa2bd05cc9d435ffc",
+          "run_001_tensors.pt": "45421b63c91b8171989e9d5864bca0d76f94b5fbf3581ed03a7026f4d05ba2af"
+        }
+      },
+      {
+        "index": 2,
+        "optimizer_steps": 497,
+        "author_epoch_counter": 496,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.843,
+          "optimizer_steps": 490
+        },
+        "evaluation_accuracy_fraction": 0.843,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_002_model.pt": "0da289f45e875d12addc418388403ebb71efd6ee49b1d148c63463a8d776783e",
+          "run_002_tensors.pt": "400f447026464e11dee1fe5d082846f8341f5a583f7cc357b72661e4db5b02d1"
+        }
+      },
+      {
+        "index": 3,
+        "optimizer_steps": 596,
+        "author_epoch_counter": 595,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.804,
+          "optimizer_steps": 548
+        },
+        "evaluation_accuracy_fraction": 0.804,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_003_model.pt": "800a522caf6a752ce075f693f5baf6b76d0c41ab5382ebcb8e21b2c0d34a11a2",
+          "run_003_tensors.pt": "f1de77ffc8270b955ef4ea7cacda15a377215b517f0fc32a3bd1fa9aa1c1ac3d"
+        }
+      },
+      {
+        "index": 4,
+        "optimizer_steps": 449,
+        "author_epoch_counter": 448,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.795,
+          "optimizer_steps": 443
+        },
+        "evaluation_accuracy_fraction": 0.795,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_004_model.pt": "02993a4c7fe3d5bf8a286d7e581998bc37a6e949c74767c1f00d57755f0f7c36",
+          "run_004_tensors.pt": "97b00cfd9c1ae1cfcd3506e983ec30b65ad9e6c7be551d09ad68a91decdaa601"
+        }
+      },
+      {
+        "index": 5,
+        "optimizer_steps": 561,
+        "author_epoch_counter": 560,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.809,
+          "optimizer_steps": 551
+        },
+        "evaluation_accuracy_fraction": 0.809,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_005_model.pt": "6f6d956915bf451855560ddaf3e5fc3e0529ca8a6324bb14e196a74989031873",
+          "run_005_tensors.pt": "f4bee5a3d29966d2b0432a478fe6fdb7853da2bf84e8a2da4f103d126fde6591"
+        }
+      },
+      {
+        "index": 6,
+        "optimizer_steps": 509,
+        "author_epoch_counter": 508,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.857,
+          "optimizer_steps": 502
+        },
+        "evaluation_accuracy_fraction": 0.857,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_006_model.pt": "f44b2aae92a61e4ebea21463d458ebd8f26edefdc179f692d19b10cd29d28f0b",
+          "run_006_tensors.pt": "f4626a43ef162d2f9cdf8b47566d862f52d4042fb951c4b707ccde0c07f74924"
+        }
+      },
+      {
+        "index": 7,
+        "optimizer_steps": 484,
+        "author_epoch_counter": 483,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.816,
+          "optimizer_steps": 474
+        },
+        "evaluation_accuracy_fraction": 0.816,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_007_model.pt": "bdbf2c4ba6613089381badc81e0fffa3f980a170dae796a3ddea38cc32308acc",
+          "run_007_tensors.pt": "fa608491b9b8d542b20f3626dba4a1befa8c9f9cf7f352c8f10ad0c94ceb1544"
+        }
+      },
+      {
+        "index": 8,
+        "optimizer_steps": 528,
+        "author_epoch_counter": 527,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.841,
+          "optimizer_steps": 522
+        },
+        "evaluation_accuracy_fraction": 0.841,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_008_model.pt": "8271da1d569d60f90965c2149379818b3a5e542a0b362185688c7e585fc657a3",
+          "run_008_tensors.pt": "d4957fed666f9eb6e7969e4cec7ae39bc8c5102eea1b0ef0ba0ba47e7b747ebf"
+        }
+      },
+      {
+        "index": 9,
+        "optimizer_steps": 572,
+        "author_epoch_counter": 571,
+        "natural_return": true,
+        "parameters_changed": true,
+        "total_samples": 2708,
+        "test_samples": 1000,
+        "classes": 7,
+        "validation_selection": {
+          "source": {
+            "validation_metric": "val_loss",
+            "comparison": "lt",
+            "best_metric": "best_val_loss",
+            "result": "test_acc",
+            "result_unit": "fraction"
+          },
+          "accuracy": 0.83,
+          "optimizer_steps": 521
+        },
+        "evaluation_accuracy_fraction": 0.83,
+        "predictions_match": true,
+        "numpy_torch_crosscheck": true,
+        "model_source": "main/models.py",
+        "model_source_sha256": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+        "files_sha256": {
+          "run_009_model.pt": "77157580604571d54f0a274710e9b1c33e962f96787b09ea870faec58e803ed5",
+          "run_009_tensors.pt": "ef96887bf1292780602f2c43fa5413d3afd5236a5a64054133f037fcc3c929fd"
+        }
+      }
+    ]
+  },
+  "source_and_data_integrity": {
+    "repository_url": "https://github.com/ivam-he/ChebNetII",
+    "repository_revision": "ded6c18cbe9673234071031767d17826ad632aca",
+    "repository_archive_sha256": "d080eb4e4e97e0abbccc1d8854ce1147019c92feaea0b10ac1637c797caa3b2c",
+    "author_files_verified": 122,
+    "author_files_sha256": {
+      "README.md": "711373227906d1f6aad33aef63dddd24bd6b3651cf8b521c438f778c3fde9b87",
+      "main/Chebbase_pro.py": "a86fede747c2addba4079496d9c003220b1b33efd17f6be1e0e061c8ba053f4d",
+      "main/ChebnetII_pro.py": "52cfd0999be4ba07d58f7dfa93d216404fe337c7bbc11b453c6168af2ce99067",
+      "main/README.md": "17a440f32697d61bae6ba510c6c8d1cb6b37cea7bc2996fe9b4f62678e5c54c6",
+      "main/__pycache__/Bernpro.cpython-39.pyc": "a551144d9b65010ef4936bf5df5a270545e0f98b9c56876fe96db3adc8cae413",
+      "main/__pycache__/Chebbase_pro.cpython-39.pyc": "eb58786cf29dbcacddfc469a3c1840e184e834615cfe478c50ab4206450abf3c",
+      "main/__pycache__/ChebnetII_pro.cpython-39.pyc": "3a5451d406a80dc22b4732ada1e7204f4618813aaf60c118444b44e6e6c9ba38",
+      "main/__pycache__/dataset_loader.cpython-39.pyc": "e2370ea15b0a3c86edd9db0ba02c4732685f3a95ba7c20ec3aeb3e8198849364",
+      "main/__pycache__/models.cpython-39.pyc": "89082942f3ee276c29f198946ba44a232cbd54022e6055827a6a8094310cc457",
+      "main/__pycache__/utils.cpython-39.pyc": "7c87f2743e9724f7eee25997311811d6f74299a96d2ddbc7c4cf87c303352a3c",
+      "main/data/.DS_Store": "83a1d9fd416cf86f109c36c5e2d0d47bb6906b06284c4e7dc54fc68143b23435",
+      "main/data/chameleon/.DS_Store": "b3af01ef16b65982bb42462e19548b7af90223e79495fdf8943150a02ef39af9",
+      "main/data/chameleon/raw/chameleon": "ec650dabe6f55439a021964a2b3fdd47e6296033b7d7398809bd538192912b1a",
+      "main/data/citeseer/.DS_Store": "18dd29e458bb8185a8eb6047a481d39b372924dae20a451f8ebfe44a794d8b7e",
+      "main/data/citeseer/citeseer/.DS_Store": "d65165279105ca6773180500688df4bdc69a2c7b771752f0a46ef120b7fd8ec3",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.allx": "2ac30345d95c9ec933a817ee0bdd6a5f077f8c184a20e696910192d534414668",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.ally": "f704b2d986dde6c2669934de1f3ae5696a6cf9455c0f6b2646a2d135ea0a1c95",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.graph": "d79a4ef9d3e7169aee8946145f6b7306e35bc79bffad26346cfb94e10e9912a7",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.test.index": "2af990671580b6b2df5d158d1038f8292e30c9cd821b5453f399659b25b723d4",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.tx": "539a8906a2da97628d212f2fdd668c109a8b3f0d36574b59e5d3fd5b5303da21",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.ty": "55e5bd1ba1e733a04598753ad1a8d57957f4b8f89e74519f41f4f4938767e4ce",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.x": "d20de19150741e555de0ed037195630fc194114ebc7fd72ced62810148aa22f6",
+      "main/data/citeseer/citeseer/raw/ind.citeseer.y": "8ba87e515d8e3ee3cf52f6d2c5b86aa73f11ecad825a808455209ec26cd54924",
+      "main/data/cora/.DS_Store": "1c3c661fbf88bf89e3b9dc27698d23b6c41a77d1ba2ac6d0531281f56d0a37a8",
+      "main/data/cora/cora/.DS_Store": "d65165279105ca6773180500688df4bdc69a2c7b771752f0a46ef120b7fd8ec3",
+      "main/data/cora/cora/raw/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+      "main/data/cora/cora/raw/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+      "main/data/cora/cora/raw/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+      "main/data/cora/cora/raw/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+      "main/data/cora/cora/raw/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+      "main/data/cora/cora/raw/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+      "main/data/cora/cora/raw/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+      "main/data/cora/cora/raw/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+      "main/data/cornell/.DS_Store": "8618f93d44adacf1619eead8082106bde33b80e8e3b400e70c80816a10a892a0",
+      "main/data/cornell/raw/out1_graph_edges.txt": "c4522a00cc40873c8a04a3a07c49e24a48a507eb284ac9c9f2d3e0590351bbb7",
+      "main/data/cornell/raw/out1_node_feature_label.txt": "cf5a3ca346cdd1210b8342e22517fcbbdae658065b7a3145f59350e50e6236a3",
+      "main/data/film/.DS_Store": "d65165279105ca6773180500688df4bdc69a2c7b771752f0a46ef120b7fd8ec3",
+      "main/data/film/raw/film": "e898ef04b73a1233fc80b048131896a74796eadc6934577e71b99aed8659054f",
+      "main/data/pubmed/.DS_Store": "c60ea0a2b69ae575874d9c99acf1c6efcbe8b6194da0fe994efb7e9ac4339c97",
+      "main/data/pubmed/pubmed/.DS_Store": "8618f93d44adacf1619eead8082106bde33b80e8e3b400e70c80816a10a892a0",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.allx": "508e538e2abdccdd54c4d3e9f49d638b4af7107d85845f66ddea5a5152658b7e",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.ally": "0c37bbe3b5014ec365e9d393cf4791925e5ed94fb194305d74f064a8d7b50f0e",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.graph": "5b89f0036ca22909471f1e6558eb42fa06e0c730a577bde5b058b40638f81dc9",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.test.index": "b101d421688bbaecbd82e8a18f1e282378d6830f3a37666f28ebc47f844341b5",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.tx": "4eb5f5d0f30f26497eb0ac6ac9719d09c67e284f1ed0385c93f3ef27a671da3d",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.ty": "ee2e0d4819d9fbcc403689c3bf2e49face401b605932f093bc58ab6461130fdd",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.x": "fbe9cb5c47200d1b7769a26e579be3b7130b556831f9d850e77c4c74f2599b33",
+      "main/data/pubmed/pubmed/raw/ind.pubmed.y": "e6c807633307a07ed659249006536a147c7999c797f11a2560752990181b41b3",
+      "main/data/squirrel/.DS_Store": "ce3d83b4959920d8f8928a3bf96f1efc9faeb2ab01e1073f0ef02e4f07aa2e73",
+      "main/data/squirrel/raw/squirrel": "7c019d75547474e2c32af7e0f4e40f0e0bcb12cc52ed67e83e946c839a979989",
+      "main/data/texas/.DS_Store": "8618f93d44adacf1619eead8082106bde33b80e8e3b400e70c80816a10a892a0",
+      "main/data/texas/raw/out1_graph_edges.txt": "0fe85183243a78cbee9b85a684f8240963d04d1020d10e9cd2b8cfb25e33b476",
+      "main/data/texas/raw/out1_node_feature_label.txt": "cf5a3ca346cdd1210b8342e22517fcbbdae658065b7a3145f59350e50e6236a3",
+      "main/dataset_loader.py": "7edcbfa3f959cd900bde3cd5a2f0d02a3e3b2ff86510b7917bbacd0affa9fb5c",
+      "main/full.sh": "11206ed9ee3d7498d0283f847b52787c22bbf3b9f7cfc36dd44a9fb5a9288991",
+      "main/models.py": "a0e4459cd154f966869cd6be56e61cbccac8333613c56908e869bf5bc10dada1",
+      "main/semi-fix.sh": "d27590722a0d9e385050edf86acfcb41a9633b86c45d51b6b3166a66017622e4",
+      "main/semi-rnd.sh": "3cd7f5b54063198e9e0664aaef3a9a322b09bd8c0c5733a9cc7b9bbfa8d7886c",
+      "main/training.py": "5b5a3a9785922429526586bc2c33b8bd3235b81a2ff4f94d319c9c710d70118b",
+      "main/utils.py": "8f0f7ccc56c0e482115c9f7da6b9b8e5892b39f0f8c0161016c45ca0a656a13f",
+      "non-homophilous/ChebnetII_pro.py": "bd32bf7e728b09e4cd4cf13a4f0f30becae6b4c8f9d7a3dca089e4202a9163ae",
+      "non-homophilous/README.md": "c704dbe49be552c7f4f4d49720d10f8b9d3a628b294d15a33efe172c76d6d5c0",
+      "non-homophilous/__pycache__/ChebnetII_pro.cpython-38.pyc": "b7fea7dddc2b4cbf8ded64f7c3f20e3463a3d38e8b96354a9deaf6c48d43e1ff",
+      "non-homophilous/__pycache__/data_utils.cpython-38.pyc": "56e74da327ff023777f594aa7d2c686faf306fcf00c0697f3b30e164cf693a19",
+      "non-homophilous/__pycache__/dataset.cpython-38.pyc": "cf116f05929f147d6898d3768ead0f64c59f49c804063b98d38e173593b96acc",
+      "non-homophilous/__pycache__/homophily.cpython-38.pyc": "29e5785f1e6dc6c5f4ffb2059dc5d4f47f259e57f04b28f44da0231820a3d15d",
+      "non-homophilous/__pycache__/load_data.cpython-38.pyc": "be599469469ae32294b80e869471257e02a8f500388ac5dd1bb6e38be780289b",
+      "non-homophilous/__pycache__/logger.cpython-38.pyc": "8a811e99a501b11a3c6eb696dd894b2458179c9e86c21da092940b5b81753492",
+      "non-homophilous/__pycache__/models.cpython-38.pyc": "c6dd457b35659988b6906c17dedf3c5402eb648a9c973d28fd38e4bd6331db5d",
+      "non-homophilous/__pycache__/utils.cpython-38.pyc": "f1d0615c65eaa95b43bfe7779de91feb431e4adfa3d28388296e561f0f7fde02",
+      "non-homophilous/data/.DS_Store": "0eee6bf7acfd8edef756d0d11a2b78394255f52ed3c938885f7c3387a1784c17",
+      "non-homophilous/data/facebook100/Amherst41.mat": "3108e4b2edb01be05c5a61147583a40e61012820fff7eebe621dd26018caaf00",
+      "non-homophilous/data/facebook100/Cornell5.mat": "d9ff76ae34e855cb77b0779a3a320f7f73f848901cb13352e2734c17804c4aec",
+      "non-homophilous/data/facebook100/Johns Hopkins55.mat": "fc7243bf257155df03afbc397ab34b5f8eb8e75f40cd1603398e207a033ef50f",
+      "non-homophilous/data/facebook100/Penn94.mat": "85a9b5b6aa908695d0c154648ddb88977480c58ba3000c70bb973e64fa7bc69a",
+      "non-homophilous/data/facebook100/Reed98.mat": "d12ec74dc8c6e237385975b976c3709555a83629a1260be693fb688e3446070e",
+      "non-homophilous/data/genius.mat": "d52b8344300945d574b9bb948f221578deac31ac2194122e461b1ab07e4e1ac0",
+      "non-homophilous/data/splits/.DS_Store": "d65165279105ca6773180500688df4bdc69a2c7b771752f0a46ef120b7fd8ec3",
+      "non-homophilous/data/splits/arxiv-year-splits.npy": "a2d4c8b2ed621270642dcf4886c3f6e425da664b2d31c7a28fb11a6da763077a",
+      "non-homophilous/data/splits/fb100-Penn94-splits.npy": "88a1060358482d8e25b978ab59c4ff71771388cd5ffac3dd775a3cd9dc85b032",
+      "non-homophilous/data/splits/genius-splits.npy": "602cd9412352b80bf16c861535634b6c09ac33404e64450165d35f9bacdfb96d",
+      "non-homophilous/data/splits/twitch-e-DE-splits.npy": "3e620e7b0d26e8b433e7e0bc0753d40c7004bfb51eba2d2926748f8be80e7806",
+      "non-homophilous/data/splits/twitch-gamer-splits.npy": "1983107bf72a28f3933d050489434798030967d571be10a8ace1474ba2c5665d",
+      "non-homophilous/data/twitch/DE/musae_DE_edges.csv": "54feaf3e3e70a485fe07f8611e4d2677841b97f77b8358204bcf4a48cc884d86",
+      "non-homophilous/data/twitch/DE/musae_DE_features.json": "7b39c42570f05cd46017c765df8d8a1bc03f19787c3eb0f9684f50a52476ae3a",
+      "non-homophilous/data/twitch/DE/musae_DE_target.csv": "2188f58a093bb9db363d3eaf7c3a52c2adc8ff6b23cbcb4f53875f87061c0321",
+      "non-homophilous/data/twitch/ENGB/musae_ENGB_edges.csv": "5ea4d7f7267454e9523577eb2a9b4dcb7a22dd660a548240f01b815d08e0e3cc",
+      "non-homophilous/data/twitch/ENGB/musae_ENGB_features.json": "efcd846f7b687d299c9c674f3cda43cd70de8307d2558895bddd3645eb38d500",
+      "non-homophilous/data/twitch/ENGB/musae_ENGB_target.csv": "e9d51399878216d2dd662b0a152b602cccde7b5cbb8452cb91d9379f64114443",
+      "non-homophilous/data/twitch/ES/musae_ES_edges.csv": "17801d2cc45fc4909a431ce7a190c0565d4af87b0548ca7705cf2bef7da4c884",
+      "non-homophilous/data/twitch/ES/musae_ES_features.json": "598a610ef7e0469c5ad800c11f7ad89797e6a27d7d66b670782a5516cc344725",
+      "non-homophilous/data/twitch/ES/musae_ES_target.csv": "f843427bae58289100e78c6c211fa4a1ae0d5fbf2c665841df9e390b00dcffb5",
+      "non-homophilous/data/twitch/FR/musae_FR_edges.csv": "9924263f7e8edaa7278dcbc37bd90c8712cb0ea1726d85e054a5588b7959f887",
+      "non-homophilous/data/twitch/FR/musae_FR_features.json": "b6ecbefd5606f46d30a9b4be7b574e5427d9e0314f1bd6a1861942ae718d3573",
+      "non-homophilous/data/twitch/FR/musae_FR_target.csv": "dd0a9e7ba565cbb95ae66003892709742bd08c26387656e3e235fc25205663b4",
+      "non-homophilous/data/twitch/PTBR/musae_PTBR_edges.csv": "b72d93a3c8a82883771a2f3822fce229885fa0d40367fb105c0535fb36c773b9",
+      "non-homophilous/data/twitch/PTBR/musae_PTBR_features.json": "12ba6c60ce009b1bec8fd5ad110539775d14a2b96011df19ba9f72ad1393a406",
+      "non-homophilous/data/twitch/PTBR/musae_PTBR_target.csv": "ecba7d1287e72ae7c3f42c922be475283288c0c67346245c72109690460444bd",
+      "non-homophilous/data/twitch/README.txt": "be79f746cd8e37916346d7e15ba1bf09ba054e307c596fbce260ae27b27b3dd6",
+      "non-homophilous/data/twitch/RU/musae_RU_edges.csv": "fd307587a550289f746056ea12a7336171ab2053c9e08c42dba77499126ca5b2",
+      "non-homophilous/data/twitch/RU/musae_RU_features.json": "c5357468471545a6169de463ef706f321446dc667d9d62d49e68c0b3feef9675",
+      "non-homophilous/data/twitch/RU/musae_RU_target.csv": "db7617528355be994352e491e7b25d060fed466d0d81c09cadd90fa10f15c071",
+      "non-homophilous/data/twitch/TW/musae_TW_edges.csv": "47c986023f1f434f76026ddfb3ab544be24849011400c99402083d06d3dfa017",
+      "non-homophilous/data/twitch/TW/musae_TW_features.json": "9508cc55f4b891018f278df4cec40d622aba2b04c1bca9451fd9e8ce11321c7b",
+      "non-homophilous/data/twitch/TW/musae_TW_target.csv": "65b75f23be40140d2e326813c3f81419f1a94aa1091acfc0279f0403be8165f7",
+      "non-homophilous/data/twitch/citing.txt": "36016c1d9f1251594636dba9683198e9d0b0e70d11cbe47f991cc567dfbd0e70",
+      "non-homophilous/data_utils.py": "7b5f8f3e7bab4529b0f7776e06d76de5aff09c44cbc7e159864e7226e112bcf0",
+      "non-homophilous/dataset.py": "28071c39bb336f04f336908fdce947835f7664a750870445511094cf24431f39",
+      "non-homophilous/homophily.py": "1406b3e99f324db63ef5de33d247ba6c1ccfcdc3611781ae8e61384cc5367dde",
+      "non-homophilous/large_train.py": "87d61ccbb8ee50570a57460256a265795674cc667fbe9a2a86b78cc6175a58e9",
+      "non-homophilous/load_data.py": "5f6950bbaa494b0f7423c841929f6c0a645017cd78dece4b88a532a1b362c58c",
+      "non-homophilous/logger.py": "a2d37954c0843c24c17eb668359a0d169b2f59dbac99c7529fa735570846ed05",
+      "non-homophilous/main.py": "1be7e31f99a5103139cb89a385f4f16a208cce3c62fa562fd6765676e3d220f8",
+      "non-homophilous/models.py": "f8583f6a142cecc4b32d0bb62b88de61754aec29298f8dcf622c0c1ab8846e3e",
+      "non-homophilous/parse.py": "323604af7bb180fbc70c5ab05b75cc7633f21a50587368add3edac0e3823f9b0",
+      "non-homophilous/processing.py": "e366a788432d6ae266b7d82c357bd2a959e180090c9f39691e3abdbcbbd2d0df",
+      "non-homophilous/utils.py": "b947c5436304d301267d2070deb5c87cbda88fe1ab531d2c3ad6eff3a6b19159",
+      "ogb/README.md": "104bc2509bcd69f19df427bc630e8a48ece73e12da9438f1de9f84038534394c",
+      "ogb/large_train.py": "80a7ead57a3975c9752c267a3b56edb8bc5774451a0e2c607bd9d8c74cf8330a",
+      "ogb/model.py": "b6dbb89beab7a3c48d36a0b7bb0285fa9ade651ecc5f390300b6538c2a3ceaf8",
+      "ogb/processing.py": "4f83bb485473fb8a67e828ab3662c8507c9a63c945d50bbc831fdb363c6133d7",
+      "ogb/utils.py": "6742a81d487e5fd428cca3413bc741bd19ca50eb5fc82e1d782dfa3f3b2eefe5"
+    },
+    "raw_data_files_verified": 8,
+    "raw_data_files_sha256": {
+      "main/data/cora/cora/raw/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+      "main/data/cora/cora/raw/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+      "main/data/cora/cora/raw/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+      "main/data/cora/cora/raw/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+      "main/data/cora/cora/raw/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+      "main/data/cora/cora/raw/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+      "main/data/cora/cora/raw/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+      "main/data/cora/cora/raw/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1"
+    },
+    "model_and_tensor_files_verified": 20,
+    "model_and_tensor_artifacts": [
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_000_model.pt",
+        "sha256": "395545061f359cb3a8f65aa93a80f4df752a6675487af713677caa8ef2a3e05f",
+        "bytes": 418680
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_000_tensors.pt",
+        "sha256": "f6519301952f802f536a562b175daf72f440b72722f2181dbe93434309b32f57",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_001_model.pt",
+        "sha256": "6f87fb24ae957356e7d1d69c42a51b95937766486af20e4fa2bd05cc9d435ffc",
+        "bytes": 419186
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_001_tensors.pt",
+        "sha256": "45421b63c91b8171989e9d5864bca0d76f94b5fbf3581ed03a7026f4d05ba2af",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_002_model.pt",
+        "sha256": "0da289f45e875d12addc418388403ebb71efd6ee49b1d148c63463a8d776783e",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_002_tensors.pt",
+        "sha256": "400f447026464e11dee1fe5d082846f8341f5a583f7cc357b72661e4db5b02d1",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_003_model.pt",
+        "sha256": "800a522caf6a752ce075f693f5baf6b76d0c41ab5382ebcb8e21b2c0d34a11a2",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_003_tensors.pt",
+        "sha256": "f1de77ffc8270b955ef4ea7cacda15a377215b517f0fc32a3bd1fa9aa1c1ac3d",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_004_model.pt",
+        "sha256": "02993a4c7fe3d5bf8a286d7e581998bc37a6e949c74767c1f00d57755f0f7c36",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_004_tensors.pt",
+        "sha256": "97b00cfd9c1ae1cfcd3506e983ec30b65ad9e6c7be551d09ad68a91decdaa601",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_005_model.pt",
+        "sha256": "6f6d956915bf451855560ddaf3e5fc3e0529ca8a6324bb14e196a74989031873",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_005_tensors.pt",
+        "sha256": "f4bee5a3d29966d2b0432a478fe6fdb7853da2bf84e8a2da4f103d126fde6591",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_006_model.pt",
+        "sha256": "f44b2aae92a61e4ebea21463d458ebd8f26edefdc179f692d19b10cd29d28f0b",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_006_tensors.pt",
+        "sha256": "f4626a43ef162d2f9cdf8b47566d862f52d4042fb951c4b707ccde0c07f74924",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_007_model.pt",
+        "sha256": "bdbf2c4ba6613089381badc81e0fffa3f980a170dae796a3ddea38cc32308acc",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_007_tensors.pt",
+        "sha256": "fa608491b9b8d542b20f3626dba4a1befa8c9f9cf7f352c8f10ad0c94ceb1544",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_008_model.pt",
+        "sha256": "8271da1d569d60f90965c2149379818b3a5e542a0b362185688c7e585fc657a3",
+        "bytes": 419192
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_008_tensors.pt",
+        "sha256": "d4957fed666f9eb6e7969e4cec7ae39bc8c5102eea1b0ef0ba0ba47e7b747ebf",
+        "bytes": 15846888
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_009_model.pt",
+        "sha256": "77157580604571d54f0a274710e9b1c33e962f96787b09ea870faec58e803ed5",
+        "bytes": 419204
+      },
+      {
+        "path": ".autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/run_009_tensors.pt",
+        "sha256": "ef96887bf1292780602f2c43fa5413d3afd5236a5a64054133f037fcc3c929fd",
+        "bytes": 15846888
+      }
+    ]
+  },
+  "compatibility": {
+    "native_preflight": {
+      "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+      "platform": "Windows-11-10.0.22631-SP0",
+      "device": "cpu",
+      "native_probe_pass": true,
+      "status": "prepared",
+      "checks": [
+        "optimizer_update",
+        "finite_loss",
+        "numpy_interoperability"
+      ],
+      "versions": {
+        "torch": "2.5.1+cpu",
+        "numpy": "1.26.4"
+      }
+    },
+    "numeric_compatibility": [
+      {
+        "kind": "numpy_ragged_summary",
+        "path": "main/training.py",
+        "source_sha256": "5b5a3a9785922429526586bc2c33b8bd3235b81a2ff4f94d319c9c710d70118b",
+        "variable": "results",
+        "numpy_alias": "np",
+        "schema": {
+          "rows": 10,
+          "columns": [
+            {
+              "kind": "scalar"
+            },
+            {
+              "kind": "scalar"
+            },
+            {
+              "kind": "array",
+              "shape": [
+                11
+              ],
+              "dtype": "float32"
+            }
+          ]
+        },
+        "calls": [
+          {
+            "line": 181,
+            "column": 37,
+            "operation": "mean",
+            "original_expression": "np.mean(results, axis=0)"
+          },
+          {
+            "line": 182,
+            "column": 27,
+            "operation": "var",
+            "original_expression": "np.var(results, axis=0)"
+          }
+        ],
+        "error": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (10, 3) + inhomogeneous part."
+      }
+    ],
+    "note": "The first author attempt completed ten runs but failed its NumPy ragged-array summary. The recorded generic numeric adapter was applied and the full original experiment reran; only the final successful capture and independent evaluation above are accepted. Modern CPU compatibility is recorded and does not establish equivalence to every original software/hardware environment."
+  },
+  "cleanup": {
+    "task_active": false,
+    "orphaned": false,
+    "cleanup_failed": false,
+    "cleanup_unconfirmed": false,
+    "active_scopes": {
+      "active_workers": [],
+      "active_runs": [],
+      "active_executions": []
+    },
+    "environment_status": "released",
+    "training_python_status": "released",
+    "freed_bytes": 1565324308,
+    "remaining": [],
+    "errors": []
+  },
+  "delivery_audit": {
+    "checks_count": 19,
+    "checks": {
+      "completed": true,
+      "strict_verified": true,
+      "completion_checks": true,
+      "all_ten_runs": true,
+      "full_test_counts": true,
+      "source_counter_completion": true,
+      "fresh_process": true,
+      "all_predictions_verified": true,
+      "twenty_model_tensor_hashes": true,
+      "pinned_author_hashes": true,
+      "raw_cora_hashes": true,
+      "source_unchanged_during_run": true,
+      "task_released": true,
+      "environment_released": true,
+      "original_report_matches_result": true,
+      "model_matches_saved_view": true,
+      "zip_metrics_match": true,
+      "zip_view_model_matches": true,
+      "original_evidence_unchanged": true
+    },
+    "all_passed": true,
+    "report_zip_sha256": "827808e9eafff9de4f73b8286f04ebafd72c6b5c57702fac15dde94a8c3bd400"
+  },
+  "original_evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/chebnetii_final_1794738924712911000/receipt.json",
+      "sha256": "a40cbb469e5d6a264adc2494aaed9272207e10131f9b1a7980514368faef5ec5",
+      "bytes": 3239971
+    },
+    {
+      "path": ".tmp/acceptance_20261115/chebnetii_final_delivery/audit.json",
+      "sha256": "8c51b78d95c108535aed7c8e5b4ccfe9d40bc307804ece933b2dce03025e1da1",
+      "bytes": 2106
+    },
+    {
+      "path": "data/runtime/dropmessage_final_20261115_source_freeze.json",
+      "sha256": "3717a9b42ec15587795aff38de5ed35d614ed8e02f2b19f0ab6cb97eb08fc429",
+      "bytes": 33186
+    },
+    {
+      "path": "examples/papers/pdf/chebnetii_independent_20261011_function.pdf",
+      "sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+      "bytes": 713026
+    },
+    {
+      "path": ".tmp/acceptance_20261115/chebnetii_final_delivery/report.md",
+      "sha256": "0bdc0e43a952d5174602d8229dc8d1477b4a45b343539e92790cbbaecfb7b3ba",
+      "bytes": 16269
+    },
+    {
+      "path": ".tmp/acceptance_20261115/chebnetii_final_delivery/report.zip",
+      "sha256": "827808e9eafff9de4f73b8286f04ebafd72c6b5c57702fac15dde94a8c3bd400",
+      "bytes": 172785
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/experiment_protocol.json",
+      "sha256": "975c33ca2fbf8e117654091ab19205e7edbda1107811f9eec7fa98d3b5ee4b61",
+      "bytes": 58158
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/strict_validation.json",
+      "sha256": "2b01239406431584068cf4fc7217d418713dbf3a6dd6c45dddb5d8340b5c15b6",
+      "bytes": 837
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/strict_execution_verification.json",
+      "sha256": "2c462d1b86f8e59867b3f508f9e73382b8d43b19fca5baadfab5ee09ee4b5d0d",
+      "bytes": 34410
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/dataset.json",
+      "sha256": "d23ccd8e79424173dd1aff2b53733b52810fffd14365cf803cf82de4c2563ea5",
+      "bytes": 1363
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/repository.json",
+      "sha256": "7b4a128396d53cef988fbcad69058b4586e25f742aebb5093c7416d9c3cb077d",
+      "bytes": 14765
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/execution.json",
+      "sha256": "e4b9122d9d45aa84060b1e631fe3e14d5538a321067d2c49cd93f6b297c3174b",
+      "bytes": 132610
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/numeric_repairs.json",
+      "sha256": "cff1b8109a2004ec7bad3a7bcede94ad452817f3278121fec126b1991a8da608",
+      "bytes": 1316
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/environment_cleanup.json",
+      "sha256": "8e858ea50f2fae1cb5616992ad64aee40796161b8a90d6a847085099bcc8aed7",
+      "bytes": 2470
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/runtime_manifest.json",
+      "sha256": "415743685d0d96bf9a6b6b909c60d79d91f9290f84ab091599ed14aec2c21e77",
+      "bytes": 339
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/.autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/train/_autorepro_capture/capture.json",
+      "sha256": "7bb9ebaa643f27e9615ba2f1b743b61d3e8034ffebb79a8e05280967ee7da85a",
+      "bytes": 19198
+    },
+    {
+      "path": "data/acceptance_20261115/chebnetii_final_1794738924712911000/runs/repository_04011fcb227944cebc8d38e05050a795/.autorepro_repository_runs/d5dcd085dfe4435ba3bb98bd00b7745f/artifacts/independent_evaluation/_autorepro_capture/independent_metrics.json",
+      "sha256": "4c5faa5763eb95014090145e022e0bc34a7036fa3a08792eb39b43b3f8c8d7db",
+      "bytes": 9251
+    }
+  ],
+  "limitations": [
+    "ChebNetII is a development/regression paper, so this result is not unused independent-paper acceptance.",
+    "The result covers one selected Table 6 Cora experiment and does not reproduce all experiments in the paper.",
+    "The project 5% relative reference rule does not independently validate the paper uncertainty interval.",
+    "This is a read-only summary of preserved successful evidence. Earlier failed/interrupted trials are not upgraded."
+  ]
+}

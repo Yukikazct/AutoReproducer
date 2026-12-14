@@ -1,4 +1,4 @@
-"""Real PDF bytes must select only their visible paper identity, without a model."""
+"""Real uploads use AI. Only explicit profiles can bind preset evidence to PDF bytes."""
 import hashlib
 import json
 from pathlib import Path
@@ -13,9 +13,18 @@ import src.repository_reproduction as repository
 from src.agents.paper_reader import PaperReaderAgent
 from src.llm.llm_client import LLMClient
 from src.orchestrator import Orchestrator
+from src.repository_routing import REZERO_DISCOVERY_REPOSITORY, REZERO_TITLE
 
 
 TITLE = "Neural Ordinary Differential Equations"
+
+
+@pytest.fixture(autouse=True)
+def isolate_legacy_parser_pair(monkeypatch):
+    # These fixtures exercise the established PyPDF2/pdfplumber contracts;
+    # independent modern-reader recovery has its own real-PDF tests.
+    monkeypatch.setattr(pdf_input, '_extract_modern_pypdf', Mock(side_effect=ImportError('isolated parser pair')))
+    monkeypatch.setattr(pdf_input, '_extract_pdfium', Mock(side_effect=ImportError('isolated parser pair')))
 
 
 def write_pdf(path, lines=(), *, metadata_title=None, encrypted=False, later_pages=()):
@@ -58,12 +67,13 @@ def write_pdf(path, lines=(), *, metadata_title=None, encrypted=False, later_pag
     (["Implicit Neural Representations with", "Periodic Activation Functions", "Authors", "Abstract"],
      "siren_camera_quick", "official_method_experiment"),
 ])
-def test_visible_canonical_pdf_title_selects_fixed_profile_with_actual_byte_provenance(tmp_path, lines, profile, scope):
+def test_visible_canonical_pdf_title_only_binds_evidence_for_an_explicit_profile(tmp_path, lines, profile, scope):
     path = write_pdf(tmp_path / "unrelated-filename.pdf", lines)
     request = {"pdf_path": str(path), "paper_title": "unrelated title textbox state",
                "use_llm_review": False, "allow_result_summary_review": False,
                "optimization_mode": "off"}
-    result = pdf_input.resolve_pdf_request(request)
+    assert pdf_input.resolve_pdf_request(request) == request
+    result = pdf_input.resolve_pdf_request({**request, "experiment_profile": profile})
     assert result["experiment_profile"] == profile
     resolution = result["pdf_resolution"]
     assert resolution["source"] == "exact_pdf_header"
@@ -112,6 +122,7 @@ def test_strict_pdf_does_not_discard_an_explicit_unsupported_preset(tmp_path):
 ])
 def test_metadata_mentions_references_later_pages_and_similar_titles_cannot_route(tmp_path, lines, metadata, later):
     path = write_pdf(tmp_path / "mention.pdf", lines, metadata_title=metadata, later_pages=later)
+    assert pdf_input.supported_pdf_title(pdf_input.extract_pdf_input(path)) is None
     request = {"pdf_path": str(path)}
     result = pdf_input.resolve_pdf_request(request)
     assert result == request and result is not request
@@ -363,7 +374,38 @@ def test_pdf_later_page_resource_evidence_is_not_lost_by_reader_viewport_limits(
     assert author_url in result["extracted_code_urls"]
 
 
-def test_direct_orchestrator_routes_visible_pdf_to_author_profile_without_generic_agents(monkeypatch, tmp_path):
+@pytest.mark.parametrize("title,body", [
+    (TITLE, "Neural ODE method details."),
+    ("Are Transformers Effective for Time Series Forecasting?", "DLinear method details."),
+    ("Implicit Neural Representations with Periodic Activation Functions", "SIREN method details."),
+    (REZERO_TITLE, "Our code is available at " + REZERO_DISCOVERY_REPOSITORY),
+])
+def test_known_pdf_reaches_configured_model_and_cannot_fall_back_to_preset(monkeypatch, tmp_path, title, body):
+    path = write_pdf(tmp_path / "paper.pdf", [title, "Authors", "Abstract", body])
+    llm = LLMClient(mock_mode=False, base_url="https://api.invalid", model="fixture-model", api_key="fixture-key")
+    # Exercise the real client up to the network boundary, including its failure path.
+    transport = Mock(side_effect=OSError("fixture API unavailable"))
+    monkeypatch.setattr("urllib.request.urlopen", transport)
+    preset = Mock(side_effect=AssertionError("An upload must not run a preset"))
+    monkeypatch.setattr(repository, "RepositoryReproduction", preset)
+    logger = Mock()
+    logger.get_summary.return_value = []
+    logger.get_stats.return_value = {}
+    orchestrator = Orchestrator(llm_client=llm, mock_mode=False, logger=logger,
+                                resource_manager=Mock(data_root=tmp_path))
+    result = orchestrator.run({"pdf_path": str(path), "author_execution_only": True,
+                               "pdf_resolution": {"profile": "stale-preview"}})
+    transport.assert_called_once()
+    request = transport.call_args.args[0]
+    assert request.full_url == "https://api.invalid/v1/chat/completions"
+    payload = json.loads(request.data)
+    assert payload["model"] == "fixture-model"
+    assert body in payload["messages"][-1]["content"]
+    assert result["state"] == "ERROR" and "fixture API unavailable" in result["error"]
+    preset.assert_not_called()
+
+
+def test_direct_orchestrator_runs_explicit_pdf_profile_without_generic_agents(monkeypatch, tmp_path):
     path = write_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", "Readable method content."])
     llm = LLMClient(mock_mode=False)
     llm.chat = Mock(side_effect=AssertionError("No generic model calls"))
@@ -377,7 +419,8 @@ def test_direct_orchestrator_routes_visible_pdf_to_author_profile_without_generi
     reviewed = Mock()
     reviewed.run.return_value = {"state": "COMPLETED", "error": None, "data": {}}
     monkeypatch.setattr(repository, "RepositoryReproduction", Mock(return_value=reviewed))
-    result = orchestrator.run({"pdf_path": str(path), "use_llm_review": False})
+    result = orchestrator.run({"pdf_path": str(path), "use_llm_review": False,
+                               "experiment_profile": "neural_ode_spiral"})
     request = reviewed.run.call_args.args[0]
     assert request["experiment_profile"] == "neural_ode_spiral"
     assert result["data"]["pdf_resolution"] == request["pdf_resolution"]

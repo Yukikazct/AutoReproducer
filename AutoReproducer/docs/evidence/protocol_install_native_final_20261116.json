@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-16T06:20:58.207848+00:00",
+  "kind": "same_frozen_source_dedicated_native_cpu_regression",
+  "source_sha256": "889cbf5fc17141b3a4ac49fae8a394c567f36988242824fc87b5b6895ee089f4",
+  "product_files": 214,
+  "passed": 379,
+  "skipped": 0,
+  "failures": 0,
+  "errors": 0,
+  "pytest_elapsed_s": 183.67,
+  "xml_elapsed_s": "183.367",
+  "test_files": [
+    "tests/test_experiment_protocol.py",
+    "tests/test_dependency_install_evidence.py",
+    "tests/test_owned_dependency_commands.py",
+    "tests/test_dependency_install_retry.py",
+    "tests/test_code_executor_deps.py",
+    "tests/test_code_executor_retry_feedback.py",
+    "tests/test_dependency_install_monitor.py",
+    "tests/test_discovered_repository_runtime.py",
+    "tests/test_strict_validation.py",
+    "tests/test_strict_validation_service.py",
+    "tests/test_strict_validation_entrypoint.py",
+    "tests/test_frontend_dependency_install_progress.py"
+  ],
+  "product_and_tests_unchanged": true,
+  "scope": "Same12files as original358passed/21skipped. A new independent public-wheel CPU test cache enabled those21native fixtures; this rerun is379total, not379plus358. Includes real native training/reload on invented unit-test data; does not establish a new paper, CUDA, or all historical suites.",
+  "native_cache": {
+    "root": "D:\\code\\AutoReproducer\\.native-tests\\cpu-cpython312-20261116\\deps\\repository\\cpython-312-win32-AMD64\\cpu-fixture-20261116",
+    "source": "New public-wheel pip --target installation outside application data and without copying/linking production caches.",
+    "health": {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-cpython312-20261116\\receipt.json",
+      "sha256": "76f97d5e097b2b6009b2ea1f57a904cc683ab82d3b7a3437343dca883a41e6c1",
+      "bytes": 2031
+    },
+    "install_log": {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-cpython312-20261116\\install.log",
+      "sha256": "c5b2bfbb098fb2880d92f25dd1b6bdfd55aa4442d5613c253078bd1607aafc95",
+      "bytes": 3835
+    }
+  },
+  "previous_skipped_evidence_preserved": {
+    "path": "docs/evidence/protocol_install_final_20261116.json",
+    "sha256": "d792bcb64d9346f21ebbd8e0f361aa1fa646e4c2168b35aae98adde3c30edbf1",
+    "bytes": 5463
+  },
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261116/prepare_dedicated_native_cpu_20261116.py",
+      "sha256": "9b62493fff5d7c8bee2d666827da35e9ad3df895157eaecca8871be1b7e0bd47",
+      "bytes": 3083
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_native_regression_20261116.py",
+      "sha256": "f3179c3ee3174bba879bb0939429bd71421fb15ef24bfe1aa9223756721bc32f",
+      "bytes": 4475
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_native_verified_20261116/regression_receipt.json",
+      "sha256": "8743bb326c294a441a23abae82a95986151d02cd335690d0e9c2ff0549a27719",
+      "bytes": 50500
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_native_verified_20261116/regression.xml",
+      "sha256": "b2808ef7f0f7cb14fcb36fe362051d85006975bea99d488c5519a4c1d5c8d842",
+      "bytes": 60849
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_native_verified_20261116/regression.log",
+      "sha256": "815d8ee0a2250a4646fad8be55fa627f0f5f83e33349ee46330b1c60d2268f48",
+      "bytes": 937
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_native_verified_20261116/command.ps1",
+      "sha256": "68c75564c4ab6012911c6469a00c1ce193a957ae7cf673edcaeb04c942bcc3f6",
+      "bytes": 194
+    }
+  ]
+}

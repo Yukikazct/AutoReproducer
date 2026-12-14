@@ -57,7 +57,7 @@ from frontend.llm_config import (
 from frontend import pipeline_entrypoint
 from frontend import repository_entrypoint
 
-if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 2:
+if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 4:
     repository_entrypoint = importlib.reload(repository_entrypoint)
 
 PROFILE_LABELS = repository_entrypoint.profile_labels()
@@ -314,23 +314,6 @@ def render_paper_input():
             preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
             if preview.get("error"):
                 st.error(preview["error"])
-            elif preview.get("resolution"):
-                selected = get_profile(preview["resolution"]["profile"])
-                resolution = preview["resolution"]
-                if resolution.get("source") == "pdf_author_code_repository":
-                    st.success("PDF 原文作者代码声明已匹配实验：" + resolution["discovery_repository_url"])
-                    st.caption("作者主仓库与实际训练仓库分别记录；经 ReZero-examples 的 README 定位训练仓库："
-                               + resolution["training_repository_url"])
-                    with st.expander("作者仓库到训练实验的引用链"):
-                        for hop in resolution["repository_relationship"]["hops"]:
-                            st.markdown(f"[{hop['repository_url']} · README 第 {hop['line']} 行]"
-                                        f"({hop['source_url']}) → [{hop['target_repository_url']}]"
-                                        f"({hop['linked_url']})")
-                            st.text(hop["quote"])
-                else:
-                    st.success("PDF 首页已匹配作者仓库：" + selected["repository"]["url"])
-                st.markdown(f"[论文]({selected['paper']['url']}) · [作者代码]({selected['repository']['url']})")
-                st.caption("将执行：" + selected["label"] + "；结果由实际运行输出给出。")
             else:
                 st.caption("从论文正文寻找仓库并尝试运行，实际报错会显示在日志中。")
                 if (not st.session_state.mock_mode
@@ -378,6 +361,10 @@ def render_paper_input():
             st.selectbox("实验操作", ["运行实验", "准备实验环境", "仅准备源码和命令"], key="method_action")
             st.caption('自动安装运行依赖，直接执行作者实验。')
             return
+        if selected.get("adapter_id") == "conv_arithmetic":
+            st.caption("运行作者的图例生成程序，逐项核对 19 个输出网格和 36 个数值。无需 API。")
+            st.checkbox("仅准备代码和命令（不运行）", key="repository_prepare_only")
+            return
         st.checkbox("仅准备代码、数据和命令（不训练）", key="repository_prepare_only")
         st.caption('直接执行作者实验，首次运行会安装隔离依赖。')
 
@@ -403,18 +390,11 @@ with st.sidebar:
         # Current web inputs use author repositories. Engine availability alone
         # does not make those execution paths support Docker; normalize old sessions.
         st.session_state.use_docker = False
-        st.toggle("Docker 沙箱执行（暂未开放）", value=False, disabled=True,
-                  help="当前网页的作者仓库与固定预设使用本地受控进程；Docker 执行尚未接通。")
         if st.session_state.mock_mode:
-            st.caption("Mock 模式不执行真实代码，无需 Docker")
+            st.caption("Mock 模式不执行真实代码")
         else:
             st.caption("作者仓库和固定预设使用本地受控进程，依赖安装在隔离目录；"
                        "依赖隔离不等于容器沙箱。")
-
-        # 预留可选入口；当前版本不执行优化，也不消耗优化预算。
-        st.session_state.enable_optimization = False
-        st.checkbox("启用智能优化（预留）", key="enable_optimization", disabled=True)
-        st.caption("当前所有流程均未开放智能优化；固定预设也只执行所选作者实验。")
 
     render_llm_settings()
     base_url = st.session_state.llm_base_url
@@ -466,19 +446,6 @@ with st.sidebar:
             # that input mode and must not leak a previous long optimization.
             method_selected = False
             requires_api = False
-    elif input_mode == "上传PDF" and uploaded_file and not corpus_paper:
-        preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
-        if preview.get("resolution") and not manual_repo_url:
-            # The backend re-reads the immutable upload and rebuilds its evidence.
-            # Choosing the reviewed route here also selects the fresh worker when
-            # this Streamlit process still owns cached earlier adapters.
-            experiment_profile = preview["resolution"]["profile"]
-            method_selected = False
-            requires_api = False
-
-    if uploaded_file and not st.session_state.mock_mode and not experiment_profile and not corpus_paper:
-        author_execution_only = True
-
     strict_validation = False
     experiment_request = {}
     source_repair = False
@@ -664,8 +631,6 @@ if start_btn and not st.session_state.running:
                               bool(st.session_state.get("repository_prepare_only")) if experiment_profile else False),
                 prepare_environment=method_selected and st.session_state.get("method_action") == "准备实验环境",
                 optimization_mode="off",
-                max_candidates=int(st.session_state.get("method_max_candidates", 3)),
-                budget_seconds=7200,  # Legacy argument; current execution has no deadline.
                 use_llm_review=False, allow_result_summary_review=False,
                 model_name=model_name, base_url=base_url,
                 api_key=api_key,
@@ -736,8 +701,7 @@ _hero_status = ("running" if st.session_state.running else
                 "success" if st.session_state.current_state == "COMPLETED" else
                 "idle")
 _mode_label = "Mock 演示" if st.session_state.mock_mode else "真实运行"
-_runtime_label = ("流程演示" if st.session_state.mock_mode else
-                  "Docker 沙箱" if st.session_state.use_docker else "本地隔离环境")
+_runtime_label = "流程演示" if st.session_state.mock_mode else "本地隔离环境"
 st.markdown(f"""
 <div class="hero">
     <div class="hero-top">
@@ -833,7 +797,10 @@ with tab1:
     pdf_source = (snap or {}).get("pdf_resolution") or {}
     if pdf_source:
         selected = get_profile(pdf_source["profile"])
-        st.caption("根据 PDF 首页识别论文：" + pdf_source["title"])
+        if pdf_source.get("source") == "exact_pdf_sha256":
+            st.caption("已核对上传的 PDF 与预设论文的 SHA-256，文件内容一致。")
+        else:
+            st.caption("根据 PDF 首页识别论文：" + pdf_source["title"])
         st.markdown(f"作者仓库：[源码]({selected['repository']['url']}) · PDF SHA-256：`{pdf_source['sha256']}`")
     has_method_study = any(stage["id"] == "method_advice" and stage.get("status") != "skipped"
                            for stage in stages)
@@ -1098,7 +1065,9 @@ with tab1:
             elif validation.get("status") == "quality_target_not_met":
                 st.warning("方法实验已运行，但未达到预设工程效果门槛。")
             elif validation.get("is_reproduced") is True:
-                if (data.get("experiment_spec") or {}).get("adapter_id") == "rezero":
+                if (data.get("experiment_spec") or {}).get("adapter_id") == "conv_arithmetic":
+                    st.success(validation["reason"])
+                elif (data.get("experiment_spec") or {}).get("adapter_id") == "rezero":
                     st.success("ReZero CIFAR-10 完整实验已完成，独立数值验收通过。")
                     st.caption("本结论限于 ReZero PreActResNet18 的 CIFAR-10 超收敛实验，不覆盖 enwiki8 或整篇论文。")
                 else:

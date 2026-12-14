@@ -13,6 +13,7 @@ from streamlit.testing.v1 import AppTest
 
 import frontend.backend_pipeline as backend
 import frontend.history_manager as history
+import frontend.repository_entrypoint as repository_entrypoint
 import src.local_llm_settings as local_settings
 import src.pdf_input as pdf_input
 import src.runtime_preparation as runtime
@@ -57,11 +58,12 @@ def safe_handoff(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("review", [True, False])
-def test_backend_pdf_is_identified_before_store_handoff_and_disables_legacy_review(tmp_path, safe_handoff, review):
+def test_explicit_pdf_profile_is_verified_before_store_handoff_and_disables_legacy_review(tmp_path, safe_handoff, review):
     requests, requirement, prepare, host_factory = safe_handoff
     source = write_pdf(tmp_path / "paper.pdf", [TITLE, "Authors", "Abstract"])
     progress = tmp_path / "progress.jsonl"
     result = backend.run_pipeline_core(str(progress), pdf_path=str(source),
+                                       experiment_profile="neural_ode_spiral",
                                        use_llm_review=review, allow_result_summary_review=False)
     request, = requests
     assert request["experiment_profile"] == "neural_ode_spiral"
@@ -102,7 +104,6 @@ def test_generic_pdf_upload_preserves_execution_objective_through_managed_worker
     monkeypatch.setenv('LLM_MODEL', 'fixture-model')
     monkeypatch.setenv('LLM_API_KEY', 'fixture-key')
     threads = []
-    from frontend import repository_entrypoint
     fresh_backend = repository_entrypoint.load_repository_backend()
     real_start = fresh_backend.run_pipeline_background
     progress_paths = []
@@ -183,15 +184,16 @@ def test_missing_pdf_parser_recovers_before_host_agents_and_resolves_again_in_ma
     managed = {"active": False}
     requests = []
 
-    class ReviewedFixture:
+    class ReaderFixture:
         def run(self, request, on_event):
             requests.append(request)
+            document = pdf_input.extract_pdf_input(request["pdf_path"])
             return {"state": "COMPLETED", "error": None,
-                    "data": {"pdf_resolution": request["pdf_resolution"]}}
+                    "data": {"pdf_input": {"sha256": document.sha256}}}
 
     def factory(**kwargs):
         assert managed["active"], "Host agents ran before parser recovery"
-        return ReviewedFixture()
+        return ReaderFixture()
 
     monkeypatch.setattr(backend, "_create_orchestrator", factory)
 
@@ -214,15 +216,20 @@ def test_missing_pdf_parser_recovers_before_host_agents_and_resolves_again_in_ma
     requirement.assert_not_called()
     assert resolver.call_count == 2
     request, = requests
-    assert request["experiment_profile"] == "neural_ode_spiral"
-    assert result["data"]["pdf_resolution"]["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert request["experiment_profile"] is None and request["pdf_resolution"] is None
+    assert result["data"]["pdf_input"]["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
 
 
-@pytest.mark.parametrize("title", [TITLE, "Are Transformers Effective for Time Series Forecasting?"])
-def test_pdf_provenance_survives_author_source_failure_in_both_reviewed_pipeline_types(monkeypatch, tmp_path, title):
+@pytest.mark.parametrize("title,profile", [
+    (TITLE, "neural_ode_spiral"),
+    ("Are Transformers Effective for Time Series Forecasting?", "dlinear_etth1_reference"),
+])
+def test_pdf_provenance_survives_author_source_failure_in_both_reviewed_pipeline_types(
+        monkeypatch, tmp_path, title, profile):
     import src.repository_reproduction as repository
     source = write_pdf(tmp_path / "paper.pdf", [title, "Authors", "Abstract"])
-    request = pdf_input.resolve_pdf_request({"pdf_path": str(source), "use_llm_review": False})
+    request = pdf_input.resolve_pdf_request({"pdf_path": str(source), "use_llm_review": False,
+                                             "experiment_profile": profile})
     unavailable = Mock(side_effect=RuntimeError("author source unavailable fixture"))
     monkeypatch.setattr(repository, "export_repository", unavailable)
     logger = AuditLogger(log_dir=str(tmp_path / "logs"))
@@ -253,16 +260,18 @@ def test_actual_upload_start_verifies_bytes_and_ignores_stale_preset_controls(mo
 
     monkeypatch.setattr(st, "file_uploader", uploaded_file)
     threads, progress_paths = [], []
-    real_start = backend.run_pipeline_background
+    fresh_backend = repository_entrypoint.load_repository_backend()
+    real_start = fresh_backend.run_pipeline_background
 
     def start(path, **kwargs):
         assert not Path(path).exists(), "Do not overwrite an existing user run"
+        assert Path(kwargs["pdf_path"]).read_bytes() == payload
         progress_paths.append(Path(path))
         thread = real_start(path, **kwargs)
         threads.append(thread)
         return thread
 
-    monkeypatch.setattr(backend, "run_pipeline_background", start)
+    monkeypatch.setattr(fresh_backend, "run_pipeline_background", start)
     app = AppTest.from_file(str(APP), default_timeout=30)
     app.session_state["input_mode"] = "上传PDF"
     app.session_state["mock_mode"] = False
@@ -275,7 +284,7 @@ def test_actual_upload_start_verifies_bytes_and_ignores_stale_preset_controls(mo
     try:
         app.run()
         assert not app.exception
-        assert any("rtqichen/torchdiffeq" in notice.value for notice in app.success)
+        assert not any("rtqichen/torchdiffeq" in notice.value for notice in app.success)
         assert not any(item.label == '先运行作者仓库代码' for item in app.sidebar.checkbox)
         assert not any(item.key == 'pdf_llm_review' for item in app.sidebar.checkbox)
         next(button for button in app.sidebar.button if "开始复现" in button.label).click().run()
@@ -284,8 +293,10 @@ def test_actual_upload_start_verifies_bytes_and_ignores_stale_preset_controls(mo
         threads[0].join(timeout=5)
         assert not threads[0].is_alive()
         request, = requests
-        assert request["experiment_profile"] == "neural_ode_spiral"
-        assert request["pdf_resolution"]["sha256"] == hashlib.sha256(payload).hexdigest()
+        assert request["experiment_profile"] is None and not request.get("pdf_resolution")
+        assert request["mock_mode"] is False and request["author_execution_only"] is True
+        assert request["base_url"] == "https://api.invalid" and request["model_name"] == "fixture-model"
+        assert request["api_key"] == "fixture-key"
         assert request["use_llm_review"] is False
         assert request["prepare_only"] is False and request["prepare_environment"] is False
         assert request["optimization_mode"] == "off" and request["enable_optimization"] is False

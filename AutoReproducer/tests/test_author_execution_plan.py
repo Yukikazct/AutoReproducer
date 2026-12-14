@@ -204,6 +204,69 @@ def test_original_cuda_calls_select_matching_wheels_on_available_host(
     assert 'torch==2.5.1+' + ('cu121' if expected == 'cuda' else 'cpu') in plan['requirements']['compatibility']
 
 
+def reversed_cuda_fixture(tmp_path):
+    fixture, _ = fixture_packet(tmp_path)
+    script = fixture['workspace'] / 'train.py'
+    script.write_text('import argparse\nimport torch\n'
+        'parser = argparse.ArgumentParser()\n'
+        "parser.add_argument('--cuda', action='store_false')\n"
+        'args = parser.parse_args()\n'
+        'if args.cuda:\n    torch.empty((1,)).cuda()\n', encoding='utf-8')
+    fixture['snapshot']['files']['train.py'] = hashlib.sha256(script.read_bytes()).hexdigest()
+    packet = build_evidence_packet(fixture['pdf'], fixture['workspace'], fixture['snapshot'])
+    packet.update(author_execution_only=True, execution_host={'gpu_probe_confirmed': True, 'cuda_device_indices': [0]})
+    proposal = execution_proposal(fixture)
+    proposal.update(device='cuda', citations=[], datasets=[])
+    proposal['steps'][0]['argv'] = ['python', 'train.py', '--cuda']
+    return fixture, packet, proposal
+
+
+def test_author_boolean_mismatch_prevents_cuda_dependencies_and_preserves_valid_cpu(tmp_path):
+    fixture, packet, proposal = reversed_cuda_fixture(tmp_path)
+    with pytest.raises(PlanEvidenceError, match='disable every directly visible CUDA placement') as captured:
+        author.validate_author_execution_plan(proposal, packet, fixture['workspace'])
+    assert captured.value.planning_evidence['stage'] == 'author_device_placement'
+    proof = captured.value.planning_evidence['steps'][0]
+    assert proof['source_sha256'] == fixture['snapshot']['files']['train.py']
+    assert proof['placements'][0]['action'] == 'store_false'
+    proposal['device'] = 'cpu'
+    plan = author.validate_author_execution_plan(proposal, packet, fixture['workspace'])
+    assert plan['capture']['device'] == 'cpu'
+    assert plan['steps'][0]['argv'] == ['python', 'train.py', '--cuda']
+    assert 'torch==2.5.1+cpu' in plan['requirements']['compatibility']
+
+
+@pytest.mark.parametrize('corrects_device', [False, True])
+def test_model_device_retry_does_not_switch_to_another_experiment(tmp_path, monkeypatch, corrects_device):
+    from src import execution_host
+    fixture, packet, invalid = reversed_cuda_fixture(tmp_path)
+    monkeypatch.setattr(execution_host, 'probe_execution_host', lambda: packet['execution_host'])
+
+    class DevicePlanner:
+        mock_mode = False
+
+        def __init__(self):
+            self.feedback_seen = False
+
+        def chat(self, prompt, **kwargs):
+            self.feedback_seen |= 'disable every directly visible CUDA placement' in prompt
+            proposal = deepcopy(invalid)
+            if self.feedback_seen and corrects_device:
+                proposal['steps'][0]['argv'].remove('--cuda')
+            return json.dumps(proposal)
+
+    model = DevicePlanner()
+    if not corrects_device:
+        with pytest.raises(PlanEvidenceError, match='disable every directly visible CUDA placement'):
+            author.propose_author_execution_plan(model, packet, fixture['workspace'])
+    else:
+        plan = author.propose_author_execution_plan(model, packet, fixture['workspace'])
+        assert plan['capture']['device'] == 'cuda'
+        assert plan['steps'][0]['argv'] == ['python', 'train.py']
+        assert 'torch==2.5.1+cu121' in plan['requirements']['compatibility']
+    assert model.feedback_seen
+
+
 @pytest.mark.parametrize('model_available', [False, True])
 def test_literal_launcher_survives_missing_model_or_model_error_and_crlf_continuations(tmp_path, model_available):
     fixture, _ = fixture_packet(tmp_path)
@@ -227,6 +290,105 @@ def test_literal_launcher_survives_missing_model_or_model_error_and_crlf_continu
     assert plan['steps'][0]['argv'] == ['python', 'train.py', '--epochs', '17']
     assert plan['command_source']['path'] == 'demo.sh'
     assert plan['reviews_removed'] is True
+
+
+def python_wrapper_fixture(tmp_path, source=None):
+    fixture = make_experiment(tmp_path)
+    workspace = fixture['workspace']
+    wrapper = workspace / 'run_experiment.py'
+    wrapper.write_text(source or
+        "import os\nos.system('python train.py --epochs 400 --seed 1 --cpu')\n", encoding='utf-8')
+    readme = workspace / 'README.md'
+    # The shorter original example must not hide a rejected reproduction wrapper.
+    readme.write_text('Reproduce with:\npython run_experiment.py\n'
+                      'A separate example:\npython train.py --epochs 17 --seed 7 --cpu\n', encoding='utf-8')
+    for path in (wrapper, readme):
+        fixture['snapshot']['files'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    packet = build_evidence_packet(fixture['pdf'], workspace, fixture['snapshot'])
+    packet['author_execution_only'] = True
+    proposal = execution_proposal(fixture)
+    proposal.update(citations=[], claims={})
+    proposal['steps'] = [{'id': 'train', 'kind': 'train', 'argv': ['python', 'run_experiment.py'],
+                         'cwd': '.', 'timeout_s': None}]
+    return fixture, packet, proposal
+
+
+def test_pure_python_wrapper_requires_original_child_before_dependency_preparation(tmp_path):
+    fixture, packet, proposal = python_wrapper_fixture(tmp_path)
+    workspace = fixture['workspace']
+    before = {name: hashlib.sha256((workspace / name).read_bytes()).hexdigest()
+              for name in fixture['snapshot']['files']}
+    packet['repository']['files'].pop('train.py', None)
+    with pytest.raises(PlanEvidenceError, match='only delegates one Python process') as captured:
+        author.validate_author_execution_plan(proposal, packet, workspace)
+    evidence = captured.value.planning_evidence
+    assert captured.value.category == 'missing_information'
+    assert evidence['stage'] == 'author_python_launcher'
+    assert evidence['source_sha256'] == before['run_experiment.py']
+    assert evidence['child_sha256'] == before['train.py']
+    assert evidence['delegated']['argv'] == ['python', 'train.py', '--epochs', '400', '--seed', '1', '--cpu']
+    assert evidence['delegated']['source_path'] == 'train.py'
+    assert evidence['delegated']['cwd'] == '.'
+    assert packet['repository']['files']['train.py']['sha256'] == before['train.py']
+    assert before == {name: hashlib.sha256((workspace / name).read_bytes()).hexdigest() for name in before}
+
+
+@pytest.mark.parametrize('path', ['literal', 'available', 'available_with_required'])
+def test_wrapper_rejection_cannot_fall_through_to_quickstart_or_native_defaults(tmp_path, path):
+    fixture, packet, _ = python_wrapper_fixture(tmp_path)
+    if path == 'literal':
+        operation = lambda: author.plan_from_author_commands(packet, fixture['workspace'])
+    else:
+        from src.author_command_inference import discover_author_commands
+        discovery = discover_author_commands(packet, fixture['workspace'])
+        completion = {'required_entrypoint': 'run_experiment.py'} if path.endswith('_required') else {}
+        operation = lambda: author._plan_from_available_sources(packet, fixture['workspace'], discovery, **completion)
+    with pytest.raises(PlanEvidenceError) as captured:
+        operation()
+    assert captured.value.planning_evidence['stage'] == 'author_python_launcher'
+
+
+def test_model_replans_original_child_with_complete_launcher_values(tmp_path):
+    fixture, packet, wrapper_proposal = python_wrapper_fixture(tmp_path)
+    child_proposal = deepcopy(wrapper_proposal)
+    child_proposal['steps'][0]['argv'] = ['python', 'train.py', '--epochs', '400', '--seed', '1', '--cpu']
+    class CorrectedLLM:
+        mock_mode = False
+        def __init__(self):
+            self.prompts = []
+        def chat(self, prompt, **kwargs):
+            self.prompts.append(prompt)
+            return json.dumps(wrapper_proposal if len(self.prompts) == 1 else child_proposal)
+    llm = CorrectedLLM()
+    plan = author.propose_author_execution_plan(llm, packet, fixture['workspace'])
+    assert len(llm.prompts) == 2
+    assert 'only delegates one Python process' in llm.prompts[1]
+    assert '"400"' in llm.prompts[1] and '"--seed","1"' in llm.prompts[1]
+    assert plan['steps'][0]['argv'] == child_proposal['steps'][0]['argv']
+    assert plan['steps'][0]['entrypoint']['source_path'] == 'train.py'
+    assert any(item['path'] == 'train.py' for item in plan['requirements']['import_evidence'])
+
+
+def test_repeated_model_wrapper_failure_cannot_become_native_default_fallback(tmp_path):
+    fixture, packet, proposal = python_wrapper_fixture(tmp_path)
+    class UncorrectedLLM:
+        mock_mode = False
+        def chat(self, *args, **kwargs):
+            return json.dumps(proposal)
+    with pytest.raises(PlanEvidenceError) as captured:
+        author.propose_author_execution_plan(UncorrectedLLM(), packet, fixture['workspace'])
+    evidence = captured.value.planning_evidence
+    assert evidence['stage'] == 'author_execution_plan'
+    assert any(item.get('evidence', {}).get('stage') == 'author_python_launcher'
+               for item in evidence['failure_details'])
+    assert 'only delegates one Python process' in evidence['fallback_failure']
+
+
+def test_native_repeated_python_batch_is_not_flattened_by_single_child_guard(tmp_path):
+    fixture, packet, proposal = python_wrapper_fixture(tmp_path,
+        "import os\nfor seed in range(3):\n    os.system('python train.py --epochs 400 --seed ' + str(seed))\n")
+    plan = author.validate_author_execution_plan(proposal, packet, fixture['workspace'])
+    assert plan['steps'][0]['argv'] == ['python', 'run_experiment.py']
 
 
 def test_no_silent_downgrade_of_paper_reference_objective(tmp_path):

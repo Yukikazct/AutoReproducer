@@ -1,6 +1,5 @@
 """Run a fixed real-paper experiment, without paper review gates."""
 import argparse
-import getpass
 import json
 import os
 import sys
@@ -9,8 +8,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.repository_profiles import PROFILE_LABELS
-from src.llm.llm_client import LLMClient
-from frontend.llm_config import resolve_llm_config
 from src.process_lifecycle import termination_signals, watch_parent_session
 
 
@@ -23,14 +20,25 @@ def Orchestrator(*args, **kwargs):
 @watch_parent_session()
 @termination_signals()
 def main(argv=None):
+    # Neither the local preset nor its bootstrap worker needs provider credentials.
+    # The shared orchestrator otherwise reads these from the process environment.
+    names = ("LLM_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "AUTOREPRO_GITHUB_TOKEN")
+    credentials = {name: os.environ.pop(name) for name in names if name in os.environ}
+    try:
+        return _run(argv, credentials.values())
+    finally:
+        os.environ.update(credentials)
+
+
+def _run(argv, private_values):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=list(PROFILE_LABELS), default="dlinear_etth1_reference")
     parser.add_argument("--prepare-only", action="store_true", help="只校验代码、数据并保存计划，不安装依赖、不训练")
     parser.add_argument("--prepare-environment", action="store_true", help="方法预设：准备代码、数据、依赖和设备，不训练")
-    parser.add_argument("--optimization", choices=["off", "suggest", "validate"], default="off")
-    parser.add_argument("--max-candidates", type=int, choices=[1, 2, 3], default=3)
-    parser.add_argument("--budget-seconds", type=int, default=7200,
-                        help="旧版参数，仅保留调用兼容；不限制作者代码运行时间")
+    # Accept obsolete options for existing invocations without advertising or applying them.
+    parser.add_argument("--optimization", choices=["off", "suggest", "validate"], help=argparse.SUPPRESS)
+    parser.add_argument("--budget-seconds", type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--max-candidates", type=int, choices=[1, 2, 3], help=argparse.SUPPRESS)
     parser.add_argument("--offline", action="store_true", help="准备时只复用经版本/哈希校验的本地代码与数据；缺失即失败")
     parser.add_argument("--llm-review", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--analysis-mode", choices=["multi_agent", "public_protocol"], default="multi_agent", help=argparse.SUPPRESS)
@@ -40,23 +48,6 @@ def main(argv=None):
         parser.error("--prepare-only and --prepare-environment are mutually exclusive")
     if args.prepare_environment and args.profile.startswith("dlinear"):
         parser.error("--prepare-environment is available for method experiment profiles")
-
-
-    # Resolve hidden input before handing control to a noninteractive worker.
-    # Python older than 3.11 can still bootstrap without tomllib.
-    try:
-        from src.local_llm_settings import load_local_llm_settings
-    except ModuleNotFoundError as exc:
-        if exc.name != "tomllib":
-            raise
-    else:
-        load_local_llm_settings()
-    use_llm_review = False  # Legacy CLI review flags cannot enable deleted stages.
-    needs_llm = False
-    args.optimization = "off"
-    token = ""
-    if needs_llm:
-        token = os.environ.get("LLM_API_KEY") or (getpass.getpass("API Key (hidden): ") if sys.stdin.isatty() else "")
 
     from src.runtime_preparation import (
         runtime_requirement, prepare_runtime, run_owned_process, safe_runtime_diagnostic,
@@ -68,9 +59,6 @@ def main(argv=None):
         prepared = prepare_runtime(Path(__file__).resolve().parents[1], offline=args.offline,
             progress_callback=lambda event: print(event.get("message", ""), flush=True))
         forwarded = list(argv) if argv is not None else sys.argv[1:]
-        worker_env = os.environ.copy()
-        if token:
-            worker_env["LLM_API_KEY"] = token
         print("安全运行环境已就绪，正在执行预设；结束后输出完整结果。", flush=True)
         worker_cleaned, failure, cleanup = False, None, None
         def confirmed_cleanup():
@@ -79,7 +67,7 @@ def main(argv=None):
         try:
             completed = run_owned_process(
                 [prepared.executable, "-X", "utf8", str(Path(__file__).resolve()), *forwarded],
-                cwd=Path(__file__).resolve().parents[1], timeout_s=None, env=worker_env,
+                cwd=Path(__file__).resolve().parents[1], timeout_s=None, env=os.environ.copy(),
                 on_cleanup=confirmed_cleanup,
             )
             worker_cleaned = True
@@ -95,9 +83,9 @@ def main(argv=None):
                 if cleanup.get("errors") and failure is not None:
                     failure.add_note("工作进程环境自动释放失败：" + str(cleanup["errors"]))
         def private_output(value):
-            for name in ("LLM_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "AUTOREPRO_GITHUB_TOKEN"):
-                if worker_env.get(name):
-                    value = value.replace(worker_env[name], "[REDACTED]")
+            for secret in private_values:
+                if secret:
+                    value = value.replace(secret, "[REDACTED]")
             return value
         if completed.stdout:
             print(private_output(completed.stdout), end="", flush=True)
@@ -114,18 +102,10 @@ def main(argv=None):
         elif event.get("type") == "repository_output":
             print(event.get("text", ""), end="", flush=True)
 
-    llm = None
-    if needs_llm:
-        cfg = resolve_llm_config(api_key=token)
-        llm = LLMClient(**cfg, mock_mode=False, timeout=120, max_tokens=8192)
-        del token, cfg
-    result = Orchestrator(mock_mode=False, llm_client=llm).run({"experiment_profile": args.profile,
-        "prepare_only": args.prepare_only, "offline": args.offline,
-        **({"prepare_environment": args.prepare_environment, "optimization_mode": args.optimization,
-            "max_candidates": args.max_candidates, "budget_seconds": args.budget_seconds}
-           if not args.profile.startswith("dlinear") else {}),
-        "use_llm_review": use_llm_review, "analysis_mode": args.analysis_mode,
-        "allow_result_summary_review": args.result_review and use_llm_review}, on_event=progress)
+    request = {"experiment_profile": args.profile, "prepare_only": args.prepare_only, "offline": args.offline}
+    if not args.profile.startswith("dlinear"):
+        request["prepare_environment"] = args.prepare_environment
+    result = Orchestrator(mock_mode=False).run(request, on_event=progress)
     data = result["data"]
     print(json.dumps({"state": result["state"], "error": result.get("error"),
                       "validation": data.get("validation"), "run_dir": data.get("run_dir")},

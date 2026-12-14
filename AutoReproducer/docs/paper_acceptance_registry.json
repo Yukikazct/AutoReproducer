@@ -392,6 +392,20 @@
           "product_sha256": "d579d9f38b812d498a77e9492967ef9665b8a3b5558eec2ae93b81f212f6cf4a",
           "evidence": "docs/evidence/issue30_chebnetii_20261021.json",
           "scope": "Known-sample PDF/API regression: 10 complete native runs, independent saved-model predictions, exact original-loader inputs, paper mean comparison and report directly COMPLETED. Not unused-paper acceptance."
+        },
+        {
+          "outcome": "strict_regression_verified",
+          "recorded_at": "2026-11-16T05:29:02.679892+00:00",
+          "source_sha256": "949d5f7d8581886fdc7e7256f5168eabb5a100f8aa9c4edc083fea1a6958d72d",
+          "evidence": "docs/evidence/chebnetii_strict_20261115.json",
+          "note": "Historical20261115generation only:10complete native runs and5316updates, independent checkpoint reload and predictions,82.44percent versus paper82.42. This result is not transferred to subsequent product generations."
+        },
+        {
+          "outcome": "strict_protocol_unavailable_partial_author_execution_cancelled",
+          "recorded_at": "2026-11-16T05:29:02.679892+00:00",
+          "source_sha256": "fbf9de06a97c57bbe274a616c7785cdd815dbaddc4e5f776254efc7adce734de",
+          "evidence": "docs/evidence/chebnetii_latest_strict_20261116.json",
+          "note": "Real8528strict request with source_repairfalse: citation typo followed by missing required alignment.status exhausted protocol repairs. Strict unavailable and warning followed by ordinary author_process. Agent used product cancellation after8of10partial stdout results; totalupdates unknown, no complete capture/independent reload/papercomparison/delivery. Active task scopes0/environmentreleased; standardcleanup14of18because finalreports/archives absent. Owned service stopped. Not strict or complete training acceptance."
         }
       ]
     },
@@ -1952,6 +1966,374 @@
           "source_audit_evidence": ".tmp/p1_dropgnn_runtime_source_audit_20261101/receipt.json",
           "run_evidence": "data/recovery/684f2d79e4204f32a95b95196ce278c0/runs/repository_11a0d08dcf2942c09a69a81917ec961c/result.json",
           "note": "Real PDF discovery and AI planning retained the original README LCC argv/cwd and default ten seeds x 1000 epochs. CPU author training naturally returned exit 0 after 145 seconds with 10000 observed optimizer updates; all nine original author files and 212 frozen product files remained unchanged. Original stdout retained Test Mean 0.9100000262260437 and Test Std 0.1147192046046257, but these bare aggregate labels were not extracted by the frozen metric parser; registered Train/Test Acc 1.0 came only from the final seed. Two AI pairing attempts failed with Quoted method row does not match the requested method variant; comparison remained unavailable and paper_metrics_verified=false, is_reproduced=null. Cleanup audit passed all 18 checks with released status, no errors or remaining dependency/training environments. This is author-command completion with failed automated comparison, not independent numerical reproduction."
+        }
+      ]
+    },
+    {
+      "id": "dropmessage-unifying-random-dropping-for-graph-neural-networks",
+      "title": "DropMessage: Unifying Random Dropping for Graph Neural Networks",
+      "aliases": [
+        "DropMessage"
+      ],
+      "source_ids": [
+        "arxiv:2204.10037"
+      ],
+      "pdf_sha256": [
+        "9c3a44fda4b8291057d43d80bcb431ed5bf1e65f162f66fce7b97685b17a1e4c"
+      ],
+      "repository_url": "https://github.com/zjunet/DropMessage",
+      "repository_revision": "1b52da82daf52a426fb7364fea60eb90b38d0b8b",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-15T09:28:15.801316+00:00",
+          "evidence": "docs/evidence/dropmessage_screening_20261115.json",
+          "note": "Static PDF and original source review only; no API planning, installs or author execution. The PDF directly names the official repository on page 1. Keep the complete documented Cora command and native 500 epochs; the documented seed differs from the paper multi-run statistic."
+        },
+        {
+          "outcome": "executed_comparison_unavailable",
+          "completed_at": "2026-11-15T11:02:25.037780+00:00",
+          "evidence": ".tmp/acceptance_20261115/dropmessage_original_attempt/audit.json",
+          "note": "Original full500-epoch native command completed, final test acc0.841; source repair was enabled but no compatibility patch was applied. Preserve original result; replays are regressions."
+        }
+      ],
+      "retirement_reason": "Real browser author execution completed; final prose metric extraction required a generic product repair before comparison acceptance."
+    },
+    {
+      "id": "node-dependent-local-smoothing-for-scalable-graph-learning",
+      "title": "Node Dependent Local Smoothing for Scalable Graph Learning",
+      "aliases": [
+        "NDLS"
+      ],
+      "source_ids": [
+        "arxiv:2110.14377"
+      ],
+      "pdf_sha256": [
+        "b9df38b35c574bfeca1bd54550ff9517dd6e46701b530107deffca0c840a833c"
+      ],
+      "repository_url": "https://github.com/zwt233/NDLS",
+      "repository_revision": "e10b52ce3b8b8c4bac060f50130196b09cdc40b1",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-15T11:04:51.319745+00:00",
+          "evidence": "docs/evidence/ndls_screening_20261115.json",
+          "note": "Static PDF/source review only. Preserve full native200epochs, default1run, original label-smoothing/test-selection behavior; disclose differences from paper10-run statistics."
+        },
+        {
+          "outcome": "executed_comparison_unavailable",
+          "completed_at": "2026-11-15T11:34:22.724299+00:00",
+          "evidence": ".tmp/acceptance_20261115/ndls_original_attempt/audit.json",
+          "note": "Full native200epoch Cora run,1run,200optimizer updates,final0.843; no source compatibility patch applied; original source/result/report retained."
+        }
+      ],
+      "retirement_reason": "Completed native author run exposed PDF font-control glyph extraction failure; a generic product extraction repair is required."
+    },
+    {
+      "id": "learning-strong-graph-neural-networks-with-weak-information",
+      "title": "Learning Strong Graph Neural Networks with Weak Information",
+      "aliases": [
+        "D2PT"
+      ],
+      "source_ids": [
+        "arxiv:2305.18457"
+      ],
+      "pdf_sha256": [
+        "4c3fd594360a6eff2c2f2de78df5afd85d3bfd4fe7ef0e9beffd24ccf4026526"
+      ],
+      "repository_url": "https://github.com/yixinliu233/D2PT",
+      "repository_revision": "fc2fe2c53fa8bce9f8d5767b2cc2989e2b7fab6f",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-15T12:01:08.630512+00:00",
+          "evidence": "docs/evidence/d2pt_screening_20261115.json",
+          "note": "Static original PDF/source review only. Preserve the complete documented Cora command, five native trials and 2000-epoch cap per trial. Final AVG_ACC/+- aggregate parsing and independent checkpoint reload remain unverified; per-trial reference comparison must not be reported as five-run aggregate reproduction."
+        },
+        {
+          "outcome": "unused_paper_browser_author_execution_passed",
+          "completed_at": "2026-11-15T12:10:06+00:00",
+          "evidence": "docs/evidence/d2pt_browser_20261115.json",
+          "source_sha256": "3fcda0f44686db6cba20630ad502d5a0dd67913a0e56aeeb27abcc1e3f53fc54",
+          "note": "Full five native trials,10000 optimizer updates,source unchanged,MD/ZIP/browser reconnect and cleanup passed. Reference-only comparison; no scientific reproduction verdict."
+        },
+        {
+          "outcome": "strict_request_interrupted_after_crlf_binding_rejection",
+          "evidence": "docs/evidence/d2pt_strict_interrupted_20261115.json",
+          "note": "Strict plan unavailable before training. Agent stopped duplicate ordinary fallback; cleanup released. Generic byte-preserving source binding repair retires this paper as a regression."
+        }
+      ],
+      "retirement_reason": "Additional strict-request trial exposed a generic Windows CRLF source-text binding bug. Earlier ordinary browser acceptance is retained for its frozen source generation; future runs are regression evidence."
+    },
+    {
+      "id": "nagphormer-a-tokenized-graph-transformer-for-node-classification-in-large-graphs",
+      "title": "NAGphormer: A Tokenized Graph Transformer for Node Classification in Large Graphs",
+      "aliases": [
+        "NAGphormer"
+      ],
+      "source_ids": [
+        "arxiv:2206.04910"
+      ],
+      "pdf_sha256": [
+        "6755a740a79a628c24cda98fcad48c9f4a7841f42e493f5fc7b8d83a4ac98b6f"
+      ],
+      "repository_url": "https://github.com/JHL-HUST/NAGphormer",
+      "repository_revision": "dd709f935d42796adfec74a40443e316626f5433",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-15T12:40:28.987300+00:00",
+          "evidence": "docs/evidence/nagphormer_screening_20261115.json",
+          "note": "Static original PDF/source/archive metadata only; no author imports, installs, unpickling, training or model planning. Preserve full commands.txt Cora command, one native seed and unchanged2000-epoch ceiling/early-stop50. Known original data-path, device1 and removed-DGL-API compatibility risks remain unverified; no product repair tailored to this candidate."
+        },
+        {
+          "outcome": "failed_before_original_training",
+          "evidence": "docs/evidence/nagphormer_failed_20261115.json",
+          "source_sha256": "4177c8495ae190d56ceb15b491f0229517d4a7c1596606fc89a96067b0b914e7",
+          "note": "GPU dependency preparation failed; CPU environment installed, but the original data path was missing. Full original source, extracted bundled inputs and failure reports preserved; both18-check cleanup audits passed. A separate selector timeout created no task."
+        }
+      ],
+      "retirement_reason": "Real frozen browser GPU preparation and CPU author-command trials failed before optimizer training. CPU run exposed an unsupported original .pt path concatenation mismatch; retained as failure evidence, not a new acceptance pass."
+    },
+    {
+      "id": "frequency-domain-mlps-are-more-effective-learners-in-time-series-forecasting",
+      "title": "Frequency-domain MLPs are More Effective Learners in Time Series Forecasting",
+      "aliases": [
+        "FreTS",
+        "FreLinear"
+      ],
+      "source_ids": [
+        "arxiv:2311.06184"
+      ],
+      "pdf_sha256": [
+        "58831c4ba67de88c1e36363c6ce1674ddb34284b8f7a7fb80a8e53322cb5d805"
+      ],
+      "repository_url": "https://github.com/aikunyi/FreTS",
+      "repository_revision": "6de28ab19f83955087e2690cdfbb29b065ab0b9c",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-15T13:26:42.508750+00:00",
+          "evidence": "docs/evidence/frets_ecg_screening_20261115.json",
+          "note": "Static official PDF/source review only. No author import, install, training or model planning. Select paper Table1 FreTS/ECG using the unmodified bundled ECG_data.csv and supported original CLI; production planner must determine all parameters from paper/source. Default ETTm1 is not bundled and is not selected. Retain native one trial,maximum10epochs and patience3; paper ECG short-term uses input12,prediction12,batch32. FreLinear maps to models.FreTS; retain original int/string channel branch behavior and disclose resulting protocol limitation. Original torch1.9 declaration requires existing general native compatibility policy. No manually staged data."
+        },
+        {
+          "outcome": "browser_trial_failed_then_agent_cancelled_fallback",
+          "recorded_at": "2026-11-15T13:43:48.660803+00:00",
+          "frozen_source_sha256": "4177c8495ae190d56ceb15b491f0229517d4a7c1596606fc89a96067b0b914e7",
+          "evidence": "docs/evidence/frets_browser_20261115.json",
+          "note": "First trial completed all native ECG training but source-ID comparison failed. Unchanged-source reasoner retry fell back to ETTm1 and was cancelled before training. Both outcomes preserved; no new-paper acceptance."
+        }
+      ],
+      "retirement_reason": "Real trial exposed explicit ECG request lost by literal-command fallback after invalid model planning; used for generic requested-dataset fallback repair."
+    },
+    {
+      "id": "hypergcn-a-new-method-of-training-graph-convolutional-networks-on-hypergraphs",
+      "title": "HyperGCN: A New Method of Training Graph Convolutional Networks on Hypergraphs",
+      "aliases": [
+        "HyperGCN"
+      ],
+      "source_ids": [
+        "arxiv:1809.02589"
+      ],
+      "pdf_sha256": [
+        "1aa43c364a73b9b3e533369b1ea43da221dda8b314ded9b31fbe4092637944af",
+        "a2aea017acafe630f32939056d2979f3bb9618eba6ef370ceebc5f58d72dcbe5"
+      ],
+      "repository_url": "https://github.com/malllabiisc/HyperGCN",
+      "repository_revision": "de049387d8d8c9fe6ebab83cb4b49cacfd4ed534",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-15T14:04:14.035957+00:00",
+          "evidence": "docs/evidence/hypergcn_screening_20261115.json",
+          "note": "Static original PDF, source and author-lab publication review only; no author execution/install/model planning. PDF has no direct repository link; author laboratory entry binds title, all authors, paper and code. Retain full original README split1 DBLP command and 200epochs; paper100split mean cannot be claimed from one native run. No manual data staging."
+        },
+        {
+          "outcome": "browser_failed_before_training_after_missing_package_repair",
+          "recorded_at": "2026-11-16T02:49:49.091609+00:00",
+          "source_sha256": "79d04154bb37504bfb8d5c86197c100bd9f8c0ecfc15a8fbf48675c3071bb18c",
+          "evidence": "docs/evidence/hypergcn_browser_20261116.json",
+          "note": "Original overnight installation attempt is orphaned with cleanup unconfirmed. Separate same-freeze browser retry repaired missing configargparse, then failed at argument parsing on missing PyYAML. Zero optimizer updates; 78 author files and four DBLP inputs unchanged; retry saved reports consistent and all 18 cleanup checks passed. No new-paper acceptance or scientific reproduction."
+        },
+        {
+          "outcome": "native_training_completed_comparison_unavailable",
+          "evidence": "docs/evidence/hypergcn_regression_20261116.json",
+          "source_sha256": "b7e7feb4f53f75bec29e6524c44f9806fa2c0e20078a3780c94cf6384c3d9d1f",
+          "note": "Full200epochs/200optimizer updates; bothmissing-package repairs succeeded without author-source edits. Accuracy was mistakenly paired with paper test-error and rejected; browser delivery not verified. Cleanup18checks passed."
+        }
+      ],
+      "retirement_reason": "Real frozen browser trial exposed an unsupported original argparse missing-yaml diagnostic after automatic configargparse recovery. Retired before a generic explicit missing-package CLI diagnostic repair; future executions are regression evidence. The earlier interrupted owner remains cleanup-unconfirmed separately from the released retry."
+    },
+    {
+      "id": "bsrbf-kan-a-combination-of-b-splines-and-radial-basis-functions-in-kolmogorov-arnold-networks",
+      "title": "BSRBF-KAN: A combination of B-splines and Radial Basis Functions in Kolmogorov-Arnold Networks",
+      "aliases": [
+        "BSRBF-KAN",
+        "BSRBF_KAN"
+      ],
+      "source_ids": [
+        "arxiv:2406.11173v5"
+      ],
+      "pdf_sha256": [
+        "7d9b94239682a5b46691af2ad9a8c04c9cb07699eca3b63d2a67e86ccb27ffb5"
+      ],
+      "repository_url": "https://github.com/hoangthangta/BSRBF_KAN",
+      "repository_revision": "f25112cb5124f759983b5a216c854646850305d3",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-16T03:21:01.712034+00:00",
+          "evidence": "docs/evidence/bsrbfkan_screening_20261116.json",
+          "note": "Static original PDF and official source inspection only. No author execution, imports, dependency installation or model planning. Preserve complete supported original BSRBF-KAN/MNIST command; README25epochs,one native run,all60000train/10000evaluation examples. PaperTable2 reports15epochs/five runs; any mismatch remains reference_only. Ordinary internal torchvision download has no compiled native provenance; no hand-staged data or metrics."
+        },
+        {
+          "outcome": "native_training_completed_comparison_unavailable",
+          "recorded_at": "2026-11-16T03:50:53.897214+00:00",
+          "source_sha256": "e55fdfba8941baf29f2c243b2d4e4245707c471a1194881b07f708d634bf1272",
+          "evidence": "docs/evidence/bsrbfkan_browser_20261116.json",
+          "note": "Full original README25epochs/23450optimizer updates,60000train/10000evaluation examples; one missing prettytable dependency repaired automatically without author-source edits. Dataset-row grouping was incorrectly treated as dataset-column evidence and all normalized second-attempt rows were rejected. Original comparison unavailable; browser download/reconnect not reached. Formal dataset provenance remains false; separate8file MNIST audit and18cleanup checks passed. No independent checkpoint reload or scientific reproduction."
+        }
+      ],
+      "retirement_reason": "Real frozen browser training completed, then exposed a generic dataset row-group table evidence gap. Retired before the generic positional evidence repair; future executions or saved-proposal replays are regression evidence, preserving this original unavailable comparison and incomplete browser delivery."
+    },
+    {
+      "id": "block-modeling-guided-graph-convolutional-neural-networks",
+      "title": "Block Modeling-Guided Graph Convolutional Neural Networks",
+      "aliases": [
+        "BM-GCN",
+        "BMGCN"
+      ],
+      "source_ids": [
+        "doi:10.1609/aaai.v36i4.20319"
+      ],
+      "pdf_sha256": [
+        "0e7a2a02673ee63c6d6275b8bbe45f94338a189b68ecd7598507f35119c3a8bf",
+        "87e2b0c99fe6cee4af1153105cdbf3d1bb967305c4c3cca6cc156386801ccff8"
+      ],
+      "repository_url": "https://github.com/hedongxiao-tju/BM-GCN",
+      "repository_revision": "2311863cb4bbc3f07d221190b2b65aa373269ea0",
+      "status": "regression",
+      "retirement_reason": "Static candidate screening exposed an unsupported literal string.format output parent. Used for a generic output-prefix product repair before any author execution; not an unused holdout.",
+      "history": [
+        {
+          "outcome": "static_screening_triggered_generic_output_prefix_repair",
+          "recorded_at": "2026-11-16T03:22:21.908310+00:00",
+          "evidence": "docs/evidence/bmgcn_static_regression_20261116.json",
+          "note": "No author imports, dependency installation, training or manual directory/data staging. Generic repair is separately tested; static source probe is not a browser or scientific acceptance."
+        }
+      ]
+    },
+    {
+      "id": "continuous-graph-neural-networks",
+      "title": "Continuous Graph Neural Networks",
+      "aliases": [
+        "CGNN",
+        "ContinuousGNN"
+      ],
+      "source_ids": [
+        "arxiv:1912.00967",
+        "pmlr:v119/xhonneux20a"
+      ],
+      "pdf_sha256": [
+        "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0"
+      ],
+      "repository_url": "https://github.com/DeepGraphLearning/ContinuousGNN",
+      "repository_revision": "a82332eb5d85e80fd233ab35e4d155f34eb1275d",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-16T03:53:36.586787+00:00",
+          "evidence": "docs/evidence/cgnn_screening_20261116.json",
+          "note": "Static original source, bundled text data, publisher PDF and package-wheel metadata only; no author import, execution, dependency installation or model planning. Publisher official Code link binds repository; PDF has no direct repository link. Retain complete original Cora CGNN launcher child invocation, one native run and400epochs, full2708nodes/140train/500dev/1000test. Original1432feature vocabulary differs from paper1433; paper10runs/50searches is not this one-run example. No manually staged data, injected command or metric. Production planner must independently choose full original invocation; ordinary reference_only scope."
+        },
+        {
+          "outcome": "wrong_repository_discovery_before_author_execution",
+          "recorded_at": "2026-11-16T04:19:06.310972+00:00",
+          "source_sha256": "09ad647b965fe08aed564ab86ca3b6b4cd3100e931077e739265eb52f4109231",
+          "evidence": "docs/evidence/cgnn_browser_20261116.json",
+          "note": "Official repository was never attempted. Two unrelated sources were downloaded and rejected; one unrelated download failed. No original command/spec or training,0optimizer updates, no comparison or browser downloads/reconnect. Reports agree. Resource-release checks pass; raw cleanup17/18retains metadata-missing source_workspace failure while both physical wrong-source workspaces were rehashed and retained. Separate investigation UI locator timed out before submission and created no second task."
+        },
+        {
+          "outcome": "parent_launcher_completed_child_failed_before_training",
+          "recorded_at": "2026-11-16T04:38:50.655414+00:00",
+          "source_sha256": "bfceea61732a67ad4c04f4c253473f040a42b7734e77d4c07706ddb85cae97e6",
+          "evidence": "docs/evidence/cgnn_regression_20261116.json",
+          "note": "Generic README discovery repair reached the official fixed author repository.15original Git blob files including6Cora inputs and13text bindings match. Bare os.system parent returned0/COMPLETED; child resolved PATH Python3.11 with prepared cpython312NumPy, failed importing before training,0epochs/updates. No comparison/downloads/reconnect. Original result unchanged;18cleanup checks and verified8526service stop passed. Retained regression, not fresh acceptance."
+        },
+        {
+          "outcome": "direct_author_child_reached_missing_dependency_then_install_build_failed",
+          "recorded_at": "2026-11-16T05:29:02.679892+00:00",
+          "source_sha256": "fbf9de06a97c57bbe274a616c7785cdd815dbaddc4e5f776254efc7adce734de",
+          "evidence": "docs/evidence/cgnn_launcher_regression_20261116.json",
+          "note": "Full original direct child26argv tokens/cwdsrc/400epochs and15canonical author blobs including6Cora files verified. Missing orion import triggered existing automatic dependency repair; subsequent build requirements failed before any epoch or optimizer update. Retained generic installer log cannot identify the failing transitive package.18cleanup checks and owned8527service stop verified; no paper comparison, browser downloads or reconnect. Source unmodified. Retired regression, not fresh acceptance."
+        }
+      ],
+      "retirement_reason": "Real frozen browser trial failed at repository discovery before author execution; only unrelated paper-list/tutorial repositories were attempted. Used for a generic exact-title README discovery repair after independent source/eligibility audit. Future runs are regressions; preserve original ERROR, zero updates, no comparison/delivery and raw17of18cleanup result."
+    },
+    {
+      "id": "fc-kan-function-combinations-in-kolmogorov-arnold-networks",
+      "title": "FC-KAN: Function Combinations in Kolmogorov-Arnold Networks",
+      "aliases": [
+        "FC-KAN",
+        "FC_KAN"
+      ],
+      "source_ids": [
+        "arxiv:2409.01763v5"
+      ],
+      "pdf_sha256": [
+        "32aa079d54b5ce306f7c70345631e51a6d69a3cfc052747ad4f7fd195a75445e"
+      ],
+      "repository_url": "https://github.com/hoangthangta/FC_KAN",
+      "repository_revision": "53e00fed04112a14342f766e332ceb5310c06098",
+      "status": "regression",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-16T06:45:00.738808+00:00",
+          "evidence": "docs/evidence/fckan_screening_20261116.json",
+          "note": "Static original PDF/source and independent available-history review only; no author execution/import/install or model planning. Original complete FC-KAN/DoG+BS/quadratic MNIST command uses25epochs,full60000train/10000evaluation examples,one run. PaperTable2 reports5run means; reference_only at most. Preserve variant and original stdout; table grouped-row evidence for sixth result row remains a known unverified risk. Native torchvision provenance,dependency/runtime compatibility and independent checkpoint reload are not established; no manual data staging."
+        },
+        {
+          "outcome": "native_training_completed_comparison_unavailable",
+          "recorded_at": "2026-11-16T15:48:54.332482+08:00",
+          "source_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+          "evidence": "docs/evidence/fckan_browser_20261116.json",
+          "run_id": "repository_ed91b837c39246a99d4eb93055ae7ec3",
+          "note": "Full unchanged original FC-KAN/DoG+BS/quadratic MNIST command completed25epochs/23450optimizer updates on60000train/10000evaluation examples. Existing automatic missing transformers and prettytable repairs succeeded without author-source changes. Paper pairing failed source validation for the sixth grouped-table result row; final comparison unavailable. Browser MD/ZIP downloads and refresh/reconnect were not reached. Original frozen source 8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242, initial registration, failed result and freeze snapshot are retained unchanged.18cleanup checks passed; formal dataset provenance, independent checkpoint reload and scientific reproduction remain unverified."
+        }
+      ],
+      "retirement_reason": "The original frozen browser trial completed full unchanged author training but failed required paper-comparison source validation, leaving comparison unavailable and browser downloads/reconnect incomplete. This executed paper is no longer an unused independent candidate. Future reruns or saved-proposal replays are regression evidence and cannot upgrade the original failed browser trial or replace its frozen snapshot."
+    },
+    {
+      "id": "prkan-parameter-reduced-kolmogorov-arnold-networks",
+      "title": "PRKAN: Parameter-Reduced Kolmogorov-Arnold Networks",
+      "aliases": [
+        "PRKAN"
+      ],
+      "source_ids": [
+        "arxiv:2501.07032v4"
+      ],
+      "pdf_sha256": [
+        "2c3fa27d6e7ec8b798652effa512a7f6ad877c5beea07ef623341148a4eff2f7"
+      ],
+      "repository_url": "https://github.com/hoangthangta/All-KAN",
+      "repository_revision": "0ea4b4e91e428dc5e95a802fa896b6343d66d7cf",
+      "status": "candidate",
+      "history": [
+        {
+          "outcome": "registered_unused_candidate",
+          "registered_at": "2026-11-16T15:48:54.332482+08:00",
+          "evidence": "docs/evidence/prkan_screening_20261116.json",
+          "note": "Static original PDF/source and available-history review only; no author execution/import/install, model planning, data staging or product/test changes. Complete original README attention/layer/norm_pos2 MNIST command retains25epochs,one run,full60000train/10000evaluation examples. Current original run.py unconditionally calls CUDA profiling APIs: real CUDA is required and CPU fallback is invalid. Paper5run means permit reference_only at most. Table2layer result is row7 with grouped-table evidence risk; page13 independent prose explicitly binds layer-normalized PRKAN-attn/MNIST validation accuracy97.46%. Production must independently select complete original command and valid citations. Dependency/GPU compatibility, native dataset provenance and independent checkpoint reload remain unverified."
         }
       ]
     },

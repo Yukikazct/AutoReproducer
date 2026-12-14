@@ -2,6 +2,7 @@
 from copy import deepcopy
 from src.method_profiles import METHOD_LABELS, method_profile
 from src.rezero_profiles import REZERO_LABELS, rezero_profile
+from src import conv_arithmetic
 
 PAPER_TITLE = "Are Transformers Effective for Time Series Forecasting?"
 REPO_URL = "https://github.com/cure-lab/LTSF-Linear"
@@ -17,9 +18,12 @@ PROFILE_LABELS = {
 }
 PROFILE_LABELS.update(METHOD_LABELS)
 PROFILE_LABELS.update(REZERO_LABELS)
+PROFILE_LABELS[conv_arithmetic.PROFILE] = conv_arithmetic.LABEL
 
 
 def get_profile(profile_id):
+    if profile_id == conv_arithmetic.PROFILE:
+        return conv_arithmetic.profile()
     if profile_id in REZERO_LABELS:
         return rezero_profile(profile_id)
     if profile_id in METHOD_LABELS:

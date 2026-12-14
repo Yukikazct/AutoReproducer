@@ -40,7 +40,8 @@ def compiled(tmp_path, *, loader=LOADER, entry=ENTRY, name='Cora', normalize=Tru
         full = tmp_path / path
         full.parent.mkdir(parents=True, exist_ok=True)
         full.write_bytes(text.encode())
-        files[path] = {'text': text, 'sha256': hashlib.sha256(full.read_bytes()).hexdigest()}
+        raw = full.read_bytes()
+        files[path] = {'text': raw.decode('utf-8-sig'), 'sha256': hashlib.sha256(raw).hexdigest()}
     declaration = {'kind': 'author_loader', 'path': 'scripts/datasets.py', 'function': 'load'}
     effective = {'dataset': {'value': name}, 'normalize_features': {'value': normalize}}
     train = {'argv': ['python', 'train.py', '--dataset', name], 'cwd': 'scripts'}
@@ -104,3 +105,13 @@ def test_selected_invocation_must_have_one_fixed_original_binding(tmp_path, entr
 def test_a_different_dataset_cannot_acquire_a_planetoid_contract(tmp_path):
     with pytest.raises(AuthorLoaderUnsupported):
         compiled(tmp_path, name='SyntheticReplacement')
+
+
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+@pytest.mark.parametrize('bom', [False, True])
+def test_original_source_bytes_accept_lf_crlf_and_utf8_bom(tmp_path, newline, bom):
+    prefix = '\ufeff' if bom else ''
+    result = compiled(tmp_path, loader=prefix + LOADER.replace('\n', newline),
+                      entry=prefix + ENTRY.replace('\n', newline))
+    assert result['name'] == 'Cora'
+    assert result['transform'] == 'NormalizeFeatures'

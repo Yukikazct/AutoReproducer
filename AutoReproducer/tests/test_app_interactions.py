@@ -283,13 +283,11 @@ def test_repository_preset_clears_stale_docker_and_starts_locally(app, monkeypat
     monkeypatch.setattr(pipeline, "run_pipeline_background", start)
     app.sidebar.toggle[0].set_value(False).run()
     app.sidebar.radio(key="input_mode").set_value("官方仓库预设").run()
-    docker = next(toggle for toggle in app.sidebar.toggle if "Docker" in toggle.label)
-    assert docker.disabled is True and docker.value is False
+    assert not any("Docker" in toggle.label for toggle in app.sidebar.toggle)
     app.session_state["use_docker"] = True
     app.run()
     assert app.session_state["use_docker"] is False
-    docker = next(toggle for toggle in app.sidebar.toggle if "Docker" in toggle.label)
-    assert docker.disabled is True and docker.value is False
+    assert not any("Docker" in toggle.label for toggle in app.sidebar.toggle)
     next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
     assert not app.exception
     start.assert_called_once()

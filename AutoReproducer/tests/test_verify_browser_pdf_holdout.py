@@ -314,7 +314,6 @@ class Page:
             "模型名称": Field("custom.model+version"),
             "API Key": Field(),
             "Mock 演示模式（无需 API）": Field(checked=True),
-            "Docker 沙箱执行（暂未开放）": Field(checked=False),
             "增强独立核验（可选）：重载模型并复算指标": Field(),
             "AI 自动修复：失败后修复并重试": Field(checked=True),
             "智能调查与排障": Field(checked=True),
@@ -323,8 +322,7 @@ class Page:
             "实验方法 / 模型（可选）": Field(),
             "实验数据集（可选）": Field(),
         }
-        for label in ("Mock 演示模式（无需 API）", "Docker 沙箱执行（暂未开放）"):
-            self.fields[label].visible = lambda: self.panel_open["运行环境"]
+        self.fields["Mock 演示模式（无需 API）"].visible = lambda: self.panel_open["运行环境"]
         for label in ("API 地址（OpenAI 兼容）", "模型名称", "API Key"):
             self.fields[label].visible = lambda: self.panel_open["LLM API 配置"]
         self.expanded, self.tested, self.waited = [], False, False
@@ -379,7 +377,6 @@ def test_configuration_uses_current_labels_and_page_provider(overrides):
     }
     assert page.fields["API Key"].presses == ["Enter"]
     assert not page.fields["Mock 演示模式（无需 API）"].checked
-    assert not page.fields["Docker 沙箱执行（暂未开放）"].checked
 
 
 @pytest.mark.parametrize('environment_open', [False, True])
@@ -957,7 +954,8 @@ def test_current_v6_renderer_passes_independent_comparison_audit(
                     'wrong_difference', 'wrong_comparability', 'wrong_live_actual', 'wrong_reloaded_actual',
                     'wrong_live_difference', 'wrong_reloaded_difference', 'wrong_live_comparability',
                     'wrong_reloaded_comparability', 'wrong_conclusion']
-] + [(True, matched, 'wrong_pass') for matched in [True, False]])
+] + [(True, matched, failure) for matched in [True, False]
+     for failure in ['wrong_pass', 'hidden_marker_only']])
 def test_browser_report_download_and_reload_preserve_each_mode_conclusion(
         completed_run, strict_completed_run, tmp_path, strict, matched, failure):
     result = strict_completed_run[0] if strict else completed_run[0]
@@ -1057,7 +1055,25 @@ def test_browser_report_download_and_reload_preserve_each_mode_conclusion(
 
         def get_by_text(self, marker):
             assert marker.search(report)
-            return SimpleNamespace(first=SimpleNamespace(wait_for=lambda **kwargs: None))
+            # Inactive overview tabs retain an earlier hidden copy. Selecting
+            # the first match before visibility filtering must not pass.
+            class Markers:
+                visible_only = False
+
+                def filter(self, *, visible):
+                    assert visible is True
+                    self.visible_only = True
+                    return self
+
+                @property
+                def first(self):
+                    return SimpleNamespace(wait_for=self.wait_for)
+
+                def wait_for(self, **kwargs):
+                    assert self.visible_only, 'First matching marker is hidden in the inactive overview'
+                    assert failure != 'hidden_marker_only', 'No visible matching report marker'
+
+            return Markers()
 
         @contextmanager
         def expect_download(self, **kwargs):

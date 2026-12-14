@@ -1,0 +1,744 @@
+{
+  "schema_version": 1,
+  "created_at_utc": "2026-11-15T13:31:41.434294+00:00",
+  "screening_kind": "read_only_original_pdf_source_author_lab_and_pickle_opcodes_no_execution",
+  "paper": {
+    "title": "HyperGCN: A New Method of Training Graph Convolutional Networks on Hypergraphs",
+    "source_id": "arxiv:1809.02589",
+    "authors": [
+      "Naganand Yadati",
+      "Madhav Nimishakavi",
+      "Prateek Yadav",
+      "Vikram Nitin",
+      "Anand Louis",
+      "Partha Talukdar"
+    ],
+    "pdfs": [
+      {
+        "kind": "NeurIPS2019_final",
+        "url": "https://proceedings.neurips.cc/paper_files/paper/2019/file/1efa39bcaec6f3900149160693694536-Paper.pdf",
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN_pdf\\neurips2019_final.pdf",
+        "pages": 12,
+        "bytes": 889357,
+        "sha256": "1aa43c364a73b9b3e533369b1ea43da221dda8b314ded9b31fbe4092637944af"
+      },
+      {
+        "kind": "arxiv_v4",
+        "url": "https://arxiv.org/pdf/1809.02589",
+        "path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN_pdf\\paper_1809.02589.pdf",
+        "pages": 23,
+        "bytes": 2336798,
+        "sha256": "a2aea017acafe630f32939056d2979f3bb9618eba6ef370ceebc5f58d72dcbe5"
+      }
+    ],
+    "official_repository_binding": {
+      "pdf_direct_code_link_found": false,
+      "author_lab_url": "https://malllabiisc.github.io/publications/",
+      "local_html": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN_pdf\\author_lab_publications.html",
+      "html_sha256": "2c941efc4d659bcf57b4c778463fa0aa91240f14846a0887fd5d87859ecb5423",
+      "verbatim_publication_entry_html": "<td>\n\t\t\t\t\t\t\t\t\t<a href=\"http://papers.nips.cc/paper/8430-hypergcn-a-new-method-for-training-graph-convolutional-networks-on-hypergraphs\">HyperGCN: A New Method of Training Graph Convolutional Networks on Hypergraphs</a> [<a href=\"https://github.com/malllabiisc/HyperGCN\">code</a>]<br> \n\t\t\t\t\t\t\t\t\tNaganand Yadati, Madhav Nimishakavi, Prateek Yadav, Vikram Nitin, Anand Louis and Partha Talukdar<br>\n\t\t\t\t\t\t\t\t\t<A HREF=\"https://nips.cc/\"> Thirty-third Conference on Neural Information Processing Systems (NeurIPS 2019) </A>, Vancouver, Canada<br>\n\t\t\t\t\t\t\t\t\t<br><br>\n\t\t\t\t\t\t\t\t</td>",
+      "same_entry_names_paper_all_authors_neurips_and_code_repository": true,
+      "repository_readme_title_and_author_citation_match": true
+    }
+  },
+  "author_repository": {
+    "url": "https://github.com/malllabiisc/HyperGCN",
+    "revision": "de049387d8d8c9fe6ebab83cb4b49cacfd4ed534",
+    "local_source_root": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN",
+    "acquisition": "git clone --depth 1; no author code executed",
+    "file_count": 78,
+    "file_inventory": {
+      ".gitignore": {
+        "bytes": 1307,
+        "sha256": "00e151b2651c401873bc2aa978287834e08ab325637f987cb745e970179d3167"
+      },
+      "hmlap.png": {
+        "bytes": 51539,
+        "sha256": "76862ba3477de8db7b6e97694fcccdd805c5f8e3ce3f92ce668faed3719eddaa"
+      },
+      "hypergcn.py": {
+        "bytes": 826,
+        "sha256": "a7b2c7fc5db74436944f5f7be0499f0f5276dcdda20fc9c3ff1fcddb6600ccac"
+      },
+      "LICENSE": {
+        "bytes": 11558,
+        "sha256": "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+      },
+      "README.md": {
+        "bytes": 2167,
+        "sha256": "1d985e10e8c136451d063ca84aaf4c694a8fb1d760b4e0a224859cb3fe740567"
+      },
+      "config/coauthorship.yml": {
+        "bytes": 6,
+        "sha256": "ccfb3d27853063f1f1e298823bce8dcee4a1f0662d64ef44db25ac01aa0005c2"
+      },
+      "config/config.py": {
+        "bytes": 2657,
+        "sha256": "cfdf9d0e8c1d6c3fc365692967d9cd77b73e05929a45c760ccd74576f53a881c"
+      },
+      "data/data.py": {
+        "bytes": 2960,
+        "sha256": "5f6f1330bf482def00af8167eabacfbc330462583edd3a65864d580a6bb11372"
+      },
+      "model/model.py": {
+        "bytes": 3410,
+        "sha256": "611d85b105ec6fc2b2218f894625f233b76ef2751127d2def0a2cdc6f0bce265"
+      },
+      "model/networks.py": {
+        "bytes": 1548,
+        "sha256": "78d6ee98e1cb978cab651c68c265548a2ceab7a8fa63ec455fe1c5167f43da26"
+      },
+      "model/utils.py": {
+        "bytes": 6669,
+        "sha256": "20ac77ce4d8b4514791b515b43d8fbec6c3b628ca384187df55e9c6a035d6002"
+      },
+      "slides/HyperGCN.pdf": {
+        "bytes": 1920660,
+        "sha256": "dd244dde8cacec7ab639041763d3393fd4b5223b5f316ac6438453872233fd5a"
+      },
+      "slides/HyperGCN_poster.pdf": {
+        "bytes": 617220,
+        "sha256": "26e3148f9177ea8d93bca839c3100dd13953d29453f6c871ee9caa30a621ccab"
+      },
+      "data/coauthorship/cora/features.pickle": {
+        "bytes": 404937,
+        "sha256": "a20ab3c4903d6cf97d277f5ce8d26735e31d08c888cdd11e3f0a5bb78d7c0602"
+      },
+      "data/coauthorship/cora/hypergraph.pickle": {
+        "bytes": 37783,
+        "sha256": "777d661210bdd122a4ce25284e07c6368e875a28122e75dca912c631db0935f6"
+      },
+      "data/coauthorship/cora/labels.pickle": {
+        "bytes": 5436,
+        "sha256": "0e6edd0d971dde22c1116fa662362262163a7a6d557eafd60ac6857de4569527"
+      },
+      "data/coauthorship/dblp/features.pickle": {
+        "bytes": 12988709,
+        "sha256": "7d48e64c921fe380402066553a5a1b84c919388b2b6b5efe73a6719f3f394998"
+      },
+      "data/coauthorship/dblp/hypergraph.pickle": {
+        "bytes": 750549,
+        "sha256": "a8dbbed2041a8c1b836cbc29986ca777128eb9d75f2e006da899a801971f3278"
+      },
+      "data/coauthorship/dblp/labels.pickle": {
+        "bytes": 82711,
+        "sha256": "8c95becadfa803f4dcfa56d535758619622a5f80ed18b481ab854754cd5927c8"
+      },
+      "data/coauthorship/cora/splits/1.pickle": {
+        "bytes": 51582,
+        "sha256": "858c01eb7840ccde5658cf6dbd390306d7207e761dd5a7de3144ec5fcf7c1c50"
+      },
+      "data/coauthorship/cora/splits/10.pickle": {
+        "bytes": 51582,
+        "sha256": "81671577cded62c8b9c0cb3d2fdec3207432bf30b129d4f4cef430ef9bd8412c"
+      },
+      "data/coauthorship/cora/splits/2.pickle": {
+        "bytes": 51582,
+        "sha256": "653cab3ccc01e47a88316a43623798fe7a60ea09810f07876ec335dbba4453c8"
+      },
+      "data/coauthorship/cora/splits/3.pickle": {
+        "bytes": 51582,
+        "sha256": "5b59c16558e62a75ab57f8a344c563a860c104bd098506a04c356d0e98f7fd21"
+      },
+      "data/coauthorship/cora/splits/4.pickle": {
+        "bytes": 51582,
+        "sha256": "cc7be482e7ecfe3f0a2ac464c9df971327fe4e1170f146e26e87bf9dcaaaa79d"
+      },
+      "data/coauthorship/cora/splits/5.pickle": {
+        "bytes": 51582,
+        "sha256": "b2046f5a3421ebd91fc14fc676756dfae46493a5b6896d4b1d5dbf372e9e5f4e"
+      },
+      "data/coauthorship/cora/splits/6.pickle": {
+        "bytes": 51582,
+        "sha256": "b555c4f43bf8789cb6f0c356f3ea472c22e889ab52029730c470d420e6787470"
+      },
+      "data/coauthorship/cora/splits/7.pickle": {
+        "bytes": 51582,
+        "sha256": "06eca0840479684d1b61f96d86cc02b70e7afedda24d478dec7007b367c4460e"
+      },
+      "data/coauthorship/cora/splits/8.pickle": {
+        "bytes": 51582,
+        "sha256": "6e0b4b5b8ed3d78c7d50804f05099ab611d2a949c811751e60b296fbabc405d5"
+      },
+      "data/coauthorship/cora/splits/9.pickle": {
+        "bytes": 51582,
+        "sha256": "83065eeb78458770e371f4db6840511abb9daf03881424dff6735346e33ea749"
+      },
+      "data/coauthorship/dblp/splits/1.pickle": {
+        "bytes": 785043,
+        "sha256": "d24ed6070f615eb35912bc33a7d1b0271c5e26bf60a89b73df735590ca33fef1"
+      },
+      "data/coauthorship/dblp/splits/10.pickle": {
+        "bytes": 785043,
+        "sha256": "80f40e084adb047386ad8e9715021a1b57dac68ba9ecbba5a49037cc1288a6f1"
+      },
+      "data/coauthorship/dblp/splits/2.pickle": {
+        "bytes": 785043,
+        "sha256": "2f61fc4d209ab6ce1bc5f634cda063ad2a058ae338396b12185c124c99ea2f8e"
+      },
+      "data/coauthorship/dblp/splits/3.pickle": {
+        "bytes": 785043,
+        "sha256": "91511ed1f244d62ae15155d871b245f58e8f01c7c5e932065938f973e900e984"
+      },
+      "data/coauthorship/dblp/splits/4.pickle": {
+        "bytes": 785043,
+        "sha256": "c18258343cff451a5da4901585fe8692ec4066250e441ada86191e9ddcfe7f44"
+      },
+      "data/coauthorship/dblp/splits/5.pickle": {
+        "bytes": 785043,
+        "sha256": "22a11bd5eaaf442fd409167800ad3d7b023501bc0a2f2a58ddd4dc1270b2cafa"
+      },
+      "data/coauthorship/dblp/splits/6.pickle": {
+        "bytes": 785043,
+        "sha256": "932883568d75982486015e8a0c335967134e46bd68346e825caa53989a90dd90"
+      },
+      "data/coauthorship/dblp/splits/7.pickle": {
+        "bytes": 785043,
+        "sha256": "fb3ea136ef62d6a096dbaf3deb98b85cec18db4d1c77fc005f73d8324c1abf75"
+      },
+      "data/coauthorship/dblp/splits/8.pickle": {
+        "bytes": 785043,
+        "sha256": "1c2be4bcf333506b0f32c884ce35b599023983a1b9828d251cfe9a6a5ff0c44c"
+      },
+      "data/coauthorship/dblp/splits/9.pickle": {
+        "bytes": 785043,
+        "sha256": "9f37daae0cf8f7b769e7e8742a50bb324fa25ce03b77c0ea23799c38d9470391"
+      },
+      "data/cocitation/citeseer/features.pickle": {
+        "bytes": 854949,
+        "sha256": "a1b1d07241c818e1551b1b4871bbf2116fe870773373372f9dbc5582c78236f4"
+      },
+      "data/cocitation/citeseer/hypergraph.pickle": {
+        "bytes": 72410,
+        "sha256": "b8deecbecef20618d4e23af5b81b1936b36810fc4565ca476353e8a6d7f5884d"
+      },
+      "data/cocitation/citeseer/labels.pickle": {
+        "bytes": 6646,
+        "sha256": "c3368a596786df4208f2777e1c8017b7a2a20307aee8c7ed4f2571d9f529611d"
+      },
+      "data/cocitation/cora/features.pickle": {
+        "bytes": 404937,
+        "sha256": "a20ab3c4903d6cf97d277f5ce8d26735e31d08c888cdd11e3f0a5bb78d7c0602"
+      },
+      "data/cocitation/cora/hypergraph.pickle": {
+        "bytes": 101905,
+        "sha256": "49abc7fff72a07de24e50d9d740d5cc63a32a40b2508995c16816fcb2729de80"
+      },
+      "data/cocitation/cora/labels.pickle": {
+        "bytes": 5436,
+        "sha256": "0e6edd0d971dde22c1116fa662362262163a7a6d557eafd60ac6857de4569527"
+      },
+      "data/cocitation/pubmed/features.pickle": {
+        "bytes": 7983497,
+        "sha256": "bd06c0412db6524505f01f8783059f3727a98a32362b17567094536ca1714e8d"
+      },
+      "data/cocitation/pubmed/hypergraph.pickle": {
+        "bytes": 301672,
+        "sha256": "2814bec14eee7a9358781f0ae08dd2d15958754331aad7cf8d4ae7a5fd29cceb"
+      },
+      "data/cocitation/pubmed/labels.pickle": {
+        "bytes": 374809,
+        "sha256": "1babaf269f6bc2c1453b9d4178d71c018575beb527576e29a3681e8414200827"
+      },
+      "data/cocitation/citeseer/splits/1.pickle": {
+        "bytes": 63060,
+        "sha256": "7319e9eb5471e972de57dee7fd1a33fad954108c4484380f71002a58915e9673"
+      },
+      "data/cocitation/citeseer/splits/10.pickle": {
+        "bytes": 63060,
+        "sha256": "a69cc20a7014442dfae3e64cf68e5e7ab13a8b34c19d4fad6bdd0eca40f2b26b"
+      },
+      "data/cocitation/citeseer/splits/2.pickle": {
+        "bytes": 63060,
+        "sha256": "e845ba6c4724db5ec7d615729f612d6ac55aa7cd5beafc88a6b62a6fa375c454"
+      },
+      "data/cocitation/citeseer/splits/3.pickle": {
+        "bytes": 63060,
+        "sha256": "24e41bb4af0e74cb64d6dfe2809b1cd64c653f4cf22c7a2032e75a53cbc74e5b"
+      },
+      "data/cocitation/citeseer/splits/4.pickle": {
+        "bytes": 63060,
+        "sha256": "b892fe1d36702164a3fab11ceea9dd37f4714bf7531e9b79c5535c595f52409c"
+      },
+      "data/cocitation/citeseer/splits/5.pickle": {
+        "bytes": 63060,
+        "sha256": "501cb6bec93fb35aca42a3410ce53c61a03814dc1332bcfcf7cf1c0799bf93f7"
+      },
+      "data/cocitation/citeseer/splits/6.pickle": {
+        "bytes": 63060,
+        "sha256": "82b9cc27e4b4d310c293d61b4c85f5702b56d99f7446fd97041711e6b4ca9f2c"
+      },
+      "data/cocitation/citeseer/splits/7.pickle": {
+        "bytes": 63060,
+        "sha256": "e310c338701bc1faf5f22e0be92eeea2175791ec91de15114896e3b7232dfe0a"
+      },
+      "data/cocitation/citeseer/splits/8.pickle": {
+        "bytes": 63060,
+        "sha256": "a7f876d5287e65ef26f09b4c2d01b7bec9b4709a882ae07445bd0f3cf21d9099"
+      },
+      "data/cocitation/citeseer/splits/9.pickle": {
+        "bytes": 63060,
+        "sha256": "572946e55479c5e42892ce15c0d84e38dc080b81626e57d3843435fcbc85675e"
+      },
+      "data/cocitation/cora/splits/1.pickle": {
+        "bytes": 51582,
+        "sha256": "858c01eb7840ccde5658cf6dbd390306d7207e761dd5a7de3144ec5fcf7c1c50"
+      },
+      "data/cocitation/cora/splits/10.pickle": {
+        "bytes": 51582,
+        "sha256": "81671577cded62c8b9c0cb3d2fdec3207432bf30b129d4f4cef430ef9bd8412c"
+      },
+      "data/cocitation/cora/splits/2.pickle": {
+        "bytes": 51582,
+        "sha256": "653cab3ccc01e47a88316a43623798fe7a60ea09810f07876ec335dbba4453c8"
+      },
+      "data/cocitation/cora/splits/3.pickle": {
+        "bytes": 51582,
+        "sha256": "5b59c16558e62a75ab57f8a344c563a860c104bd098506a04c356d0e98f7fd21"
+      },
+      "data/cocitation/cora/splits/4.pickle": {
+        "bytes": 51582,
+        "sha256": "cc7be482e7ecfe3f0a2ac464c9df971327fe4e1170f146e26e87bf9dcaaaa79d"
+      },
+      "data/cocitation/cora/splits/5.pickle": {
+        "bytes": 51582,
+        "sha256": "b2046f5a3421ebd91fc14fc676756dfae46493a5b6896d4b1d5dbf372e9e5f4e"
+      },
+      "data/cocitation/cora/splits/6.pickle": {
+        "bytes": 51582,
+        "sha256": "b555c4f43bf8789cb6f0c356f3ea472c22e889ab52029730c470d420e6787470"
+      },
+      "data/cocitation/cora/splits/7.pickle": {
+        "bytes": 51582,
+        "sha256": "06eca0840479684d1b61f96d86cc02b70e7afedda24d478dec7007b367c4460e"
+      },
+      "data/cocitation/cora/splits/8.pickle": {
+        "bytes": 51582,
+        "sha256": "6e0b4b5b8ed3d78c7d50804f05099ab611d2a949c811751e60b296fbabc405d5"
+      },
+      "data/cocitation/cora/splits/9.pickle": {
+        "bytes": 51582,
+        "sha256": "83065eeb78458770e371f4db6840511abb9daf03881424dff6735346e33ea749"
+      },
+      "data/cocitation/pubmed/splits/1.pickle": {
+        "bytes": 374832,
+        "sha256": "3d8e52735980ec98c3ec464a1ed9cc99202199fb354561737a50279e76617226"
+      },
+      "data/cocitation/pubmed/splits/10.pickle": {
+        "bytes": 374832,
+        "sha256": "f1092efa57e7790883b4900dc786340a08e86546dec8198dbe543b8392571b54"
+      },
+      "data/cocitation/pubmed/splits/2.pickle": {
+        "bytes": 374832,
+        "sha256": "d65b64fd775ee2ba1e9f5f5d91b21dfbbec54dc38d4eb92e544fad457d104e8d"
+      },
+      "data/cocitation/pubmed/splits/3.pickle": {
+        "bytes": 374832,
+        "sha256": "a1f93ccc2b1263ab175d7ecf9e8cf14b34253f6e2d632f8fedd2440c759d737e"
+      },
+      "data/cocitation/pubmed/splits/4.pickle": {
+        "bytes": 374832,
+        "sha256": "02085254fa6c3532aa438fef4f0f3c5a2e7c85fd3e1ae88369589a1534bd5404"
+      },
+      "data/cocitation/pubmed/splits/5.pickle": {
+        "bytes": 374832,
+        "sha256": "469a9c528241670316cec4ec78d337e93b9c15cd159033b83dc449a2ee84066e"
+      },
+      "data/cocitation/pubmed/splits/6.pickle": {
+        "bytes": 374832,
+        "sha256": "4b6a2c532128312e3df7f78c637eb6280f40302dc3e60f57e502cb272b9083b6"
+      },
+      "data/cocitation/pubmed/splits/7.pickle": {
+        "bytes": 374832,
+        "sha256": "e4a57306eb6514c5fef0df9994175a041f5de33a021600368a7060b653dc919a"
+      },
+      "data/cocitation/pubmed/splits/8.pickle": {
+        "bytes": 374832,
+        "sha256": "1ea2095ff88452096dea616ba2decccab06caacfcdad8680f39fc56574b3a0fa"
+      },
+      "data/cocitation/pubmed/splits/9.pickle": {
+        "bytes": 374832,
+        "sha256": "3194e6b292e47e6e79a12b3aad13e2b02d0991e3fed351c23bef0f0ce309f1d4"
+      }
+    },
+    "author_files_modified": false,
+    "author_code_imported": false,
+    "author_code_executed": false
+  },
+  "original_command": {
+    "argv": [
+      "python",
+      "hypergcn.py",
+      "--mediators",
+      "True",
+      "--split",
+      "1",
+      "--data",
+      "coauthorship",
+      "--dataset",
+      "dblp"
+    ],
+    "cwd": ".",
+    "readme_evidence": {
+      "path": "README.md",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\README.md",
+      "sha256": "1d985e10e8c136451d063ca84aaf4c694a8fb1d760b4e0a224859cb3fe740567",
+      "first_line": 16,
+      "last_line": 24,
+      "quote": "### Training model (Node classifiction):\n\n- To start training run:\n\n  ```shell\n  python hypergcn.py --mediators True --split 1 --data coauthorship --dataset dblp\n  ```\n\n  - `--mediators` denotes whether to use mediators (True) or not (False) "
+    },
+    "native_cli_parameters": [
+      {
+        "flags": [
+          "-c",
+          "--my-config"
+        ],
+        "source_line": 65,
+        "is_config_file": true,
+        "help": "config file path"
+      },
+      {
+        "flags": [
+          "--data"
+        ],
+        "source_line": 66,
+        "type": "str",
+        "default": "coauthorship",
+        "help": "data name (coauthorship/cocitation)"
+      },
+      {
+        "flags": [
+          "--dataset"
+        ],
+        "source_line": 67,
+        "type": "str",
+        "default": "dblp",
+        "help": "dataset name (e.g.: cora/dblp/acm for coauthorship, cora/citeseer/pubmed for cocitation)"
+      },
+      {
+        "flags": [
+          "--mediators"
+        ],
+        "source_line": 68,
+        "type": "bool",
+        "default": false,
+        "help": "True for Laplacian with mediators, False for Laplacian without mediators"
+      },
+      {
+        "flags": [
+          "--fast"
+        ],
+        "source_line": 69,
+        "type": "bool",
+        "default": false,
+        "help": "faster version of HyperGCN (True)"
+      },
+      {
+        "flags": [
+          "--split"
+        ],
+        "source_line": 70,
+        "type": "int",
+        "default": 0,
+        "help": "train-test split used for the dataset"
+      },
+      {
+        "flags": [
+          "--depth"
+        ],
+        "source_line": 71,
+        "type": "int",
+        "default": 2,
+        "help": "number of hidden layers"
+      },
+      {
+        "flags": [
+          "--dropout"
+        ],
+        "source_line": 72,
+        "type": "float",
+        "default": 0.5,
+        "help": "dropout probability for GCN hidden layer"
+      },
+      {
+        "flags": [
+          "--rate"
+        ],
+        "source_line": 73,
+        "type": "float",
+        "default": 0.01,
+        "help": "learning rate"
+      },
+      {
+        "flags": [
+          "--decay"
+        ],
+        "source_line": 74,
+        "type": "float",
+        "default": 0.0005,
+        "help": "weight decay"
+      },
+      {
+        "flags": [
+          "--epochs"
+        ],
+        "source_line": 75,
+        "type": "int",
+        "default": 200,
+        "help": "number of epochs to train"
+      },
+      {
+        "flags": [
+          "--gpu"
+        ],
+        "source_line": 76,
+        "type": "int",
+        "default": 3,
+        "help": "gpu number to use"
+      },
+      {
+        "flags": [
+          "--cuda"
+        ],
+        "source_line": 77,
+        "type": "bool",
+        "default": true,
+        "help": "cuda for gpu"
+      },
+      {
+        "flags": [
+          "--seed"
+        ],
+        "source_line": 78,
+        "type": "int",
+        "default": 5,
+        "help": "seed for randomness"
+      },
+      {
+        "flags": [
+          "-f"
+        ],
+        "source_line": 79
+      }
+    ],
+    "configuration_defaults": {
+      "data": "coauthorship",
+      "dataset": "dblp",
+      "mediators": false,
+      "fast": false,
+      "split": 0,
+      "gpu": 3,
+      "cuda": true,
+      "seed": 5,
+      "depth": 2,
+      "dropout": 0.5,
+      "epochs": 200,
+      "rate": 0.01,
+      "decay": 0.0005
+    },
+    "native_yaml_override": {
+      "path": "config/coauthorship.yml",
+      "quote": "gpu: 0",
+      "effective_gpu": 0
+    },
+    "effective_selected_arguments": {
+      "data": "coauthorship",
+      "dataset": "dblp",
+      "mediators": true,
+      "fast": false,
+      "split": 1,
+      "depth": 2,
+      "dropout": 0.5,
+      "epochs": 200,
+      "gpu": 0,
+      "cuda": true,
+      "seed": 5,
+      "rate": 0.01,
+      "decay": 0.0005
+    },
+    "native_repetitions": 1,
+    "native_train_epochs": 200,
+    "native_early_stopping": false,
+    "native_model_selection": "Use the final model after 200 epochs; no validation-based checkpoint selection.",
+    "training_evidence": {
+      "path": "model/model.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\model\\model.py",
+      "sha256": "611d85b105ec6fc2b2218f894625f233b76ef2751127d2def0a2cdc6f0bce265",
+      "first_line": 20,
+      "last_line": 42,
+      "quote": "\n\treturns:\n\tthe trained model\n    \"\"\"    \n    \n    hypergcn, optimiser = HyperGCN['model'], HyperGCN['optimiser']\n    hypergcn.train()\n    \n    X, Y = dataset['features'], dataset['labels']\n\n    for epoch in tqdm(range(args.epochs)):\n\n        optimiser.zero_grad()\n        Z = hypergcn(X)\n        loss = F.nll_loss(Z[T], Y[T])\n\n        loss.backward()\n        optimiser.step()\n\n    HyperGCN['model'] = hypergcn\n    return HyperGCN\n\n"
+    },
+    "seed_evidence": {
+      "path": "hypergcn.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\hypergcn.py",
+      "sha256": "a7b2c7fc5db74436944f5f7be0499f0f5276dcdda20fc9c3ff1fcddb6600ccac",
+      "first_line": 7,
+      "last_line": 19,
+      "quote": "# seed\nimport os, torch, numpy as np\ntorch.manual_seed(args.seed)\nnp.random.seed(args.seed)\n\n\n\n# gpu, seed\nos.environ[\"CUDA_DEVICE_ORDER\"] = \"PCI_BUS_ID\"        \nos.environ[\"CUDA_VISIBLE_DEVICES\"] = str(args.gpu)\nos.environ['PYTHONHASHSEED'] = str(args.seed)\n\n"
+    },
+    "gpu_cpu_fallback_evidence": [
+      {
+        "path": "model/model.py",
+        "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\model\\model.py",
+        "sha256": "611d85b105ec6fc2b2218f894625f233b76ef2751127d2def0a2cdc6f0bce265",
+        "first_line": 116,
+        "last_line": 126,
+        "quote": "\n    # cuda\n    args.Cuda = args.cuda and torch.cuda.is_available()\n    if args.Cuda:\n        hypergcn.cuda()\n        X, Y = X.cuda(), Y.cuda()\n\n    # update dataset with torch autograd variable\n    dataset['features'] = Variable(X)\n    dataset['labels'] = Variable(Y)\n"
+      },
+      {
+        "path": "model/networks.py",
+        "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\model\\networks.py",
+        "sha256": "78d6ee98e1cb978cab651c68c265548a2ceab7a8fa63ec455fe1c5167f43da26",
+        "first_line": 16,
+        "last_line": 19,
+        "quote": "        super(HyperGCN, self).__init__()\n        d, l, c = args.d, args.depth, args.c\n        cuda = args.cuda and torch.cuda.is_available()\n"
+      }
+    ],
+    "device_behavior": "Original config/coauthorship.yml selects GPU 0. CUDA is used only when torch.cuda.is_available(); otherwise the original source uses CPU. No CLI or source intervention is needed for CPU fallback."
+  },
+  "data": {
+    "required_bundled_inputs": [
+      {
+        "path": "data/coauthorship/dblp/features.pickle",
+        "bytes": 12988709,
+        "sha256": "7d48e64c921fe380402066553a5a1b84c919388b2b6b5efe73a6719f3f394998"
+      },
+      {
+        "path": "data/coauthorship/dblp/labels.pickle",
+        "bytes": 82711,
+        "sha256": "8c95becadfa803f4dcfa56d535758619622a5f80ed18b481ab854754cd5927c8"
+      },
+      {
+        "path": "data/coauthorship/dblp/hypergraph.pickle",
+        "bytes": 750549,
+        "sha256": "a8dbbed2041a8c1b836cbc29986ca777128eb9d75f2e006da899a801971f3278"
+      },
+      {
+        "path": "data/coauthorship/dblp/splits/1.pickle",
+        "bytes": 785043,
+        "sha256": "d24ed6070f615eb35912bc33a7d1b0271c5e26bf60a89b73df735590ca33fef1"
+      }
+    ],
+    "all_required_default_inputs_exist": true,
+    "pickle_globals_read_only_opcode_listing": {
+      "data/coauthorship/dblp/features.pickle": [],
+      "data/coauthorship/dblp/labels.pickle": [],
+      "data/coauthorship/dblp/hypergraph.pickle": [],
+      "data/coauthorship/dblp/splits/1.pickle": []
+    },
+    "pickle_deserialization_performed": false,
+    "loading_evidence": {
+      "path": "data/data.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\data\\data.py",
+      "sha256": "5f6f1330bf482def00af8167eabacfbc330462583edd3a65864d580a6bb11372",
+      "first_line": 9,
+      "last_line": 24,
+      "quote": "    parses the dataset\n    \"\"\"\n    dataset = parser(args.data, args.dataset).parse()\n\n    current = os.path.abspath(inspect.getfile(inspect.currentframe()))\n    Dir, _ = os.path.split(current)\n    file = os.path.join(Dir, args.data, args.dataset, \"splits\", str(args.split) + \".pickle\")\n\n    if not os.path.isfile(file): print(\"split + \", str(args.split), \"does not exist\")\n    with open(file, 'rb') as H: \n        Splits = pickle.load(H)\n        train, test = Splits['train'], Splits['test']\n\n    return dataset, train, test\n\n"
+    },
+    "features_labels_hypergraph_evidence": {
+      "path": "data/data.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\data\\data.py",
+      "sha256": "5f6f1330bf482def00af8167eabacfbc330462583edd3a65864d580a6bb11372",
+      "first_line": 59,
+      "last_line": 84,
+      "quote": "        loads the coauthorship hypergraph, features, and labels of cora\n\n        assumes the following files to be present in the dataset directory:\n        hypergraph.pickle: coauthorship hypergraph\n        features.pickle: bag of word features\n        labels.pickle: labels of papers\n\n        n: number of hypernodes\n        returns: a dictionary with hypergraph, features, and labels as keys\n        \"\"\"\n        \n        with open(os.path.join(self.d, 'hypergraph.pickle'), 'rb') as handle:\n            hypergraph = pickle.load(handle)\n            print(\"number of hyperedges is\", len(hypergraph))\n\n        with open(os.path.join(self.d, 'features.pickle'), 'rb') as handle:\n            features = pickle.load(handle).todense()\n\n        with open(os.path.join(self.d, 'labels.pickle'), 'rb') as handle:\n            labels = self._1hot(pickle.load(handle))\n\n        return {'hypergraph': hypergraph, 'features': features, 'labels': labels, 'n': features.shape[0]}\n\n\n\n    def _1hot(self, labels):"
+    },
+    "paper_table3_page6": {
+      "nodes": 43413,
+      "hyperedges": 22535,
+      "features": 1425,
+      "classes": 6,
+      "label_rate": 0.04,
+      "note": "Paper statistics only; not independently established from deserialized runtime data."
+    },
+    "no_manual_data_staging": true
+  },
+  "paper_comparison": {
+    "pdf_kind": "NeurIPS2019_final",
+    "pdf_page": 7,
+    "table": "Table4",
+    "method_row": "HyperGCN",
+    "dataset_column": "DBLP / co-authorship",
+    "metric": "test_error",
+    "value": 24.09,
+    "unit": "percent",
+    "std": 2.0,
+    "direction": "lower_is_better",
+    "native_paper_repetitions": 100,
+    "caption_quote": "Table 4: Results of SSL experiments. We report mean test error± standard deviation (lower is better)\nover 100 train-test splits. Please refer to section 5 for details.",
+    "method_row_quote": "H, X HyperGCN 24.09± 2.0 25 .56± 1.6 30 .08± 1.8 32 .37± 1.7 37 .35± 1.6",
+    "table_visual_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN_pdf\\final_page07_visual.png",
+    "table_cells_visually_verified": true,
+    "runtime_output_evidence": {
+      "path": "hypergcn.py",
+      "local_path": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_HyperGCN\\hypergcn.py",
+      "sha256": "a7b2c7fc5db74436944f5f7be0499f0f5276dcdda20fc9c3ff1fcddb6600ccac",
+      "first_line": 29,
+      "last_line": 37,
+      "quote": "from model import model\nHyperGCN = model.initialise(dataset, args)\n\n\n\n# train and test HyperGCN\nHyperGCN = model.train(HyperGCN, dataset, train, args)\nacc = model.test(HyperGCN, dataset, test, args)\nprint(\"accuracy:\", float(acc), \", error:\", float(100*(1-acc)))"
+    },
+    "runtime_printed_metrics": {
+      "accuracy": "float(acc), ratio",
+      "error": "float(100*(1-acc)), percent"
+    },
+    "automatic_pairing_unverified": true,
+    "no_manually_derived_accuracy_reference": "The paper reference is error 24.09%; do not silently turn it into accuracy 75.91% or treat one split as a 100-split mean."
+  },
+  "compatibility_static_audit": {
+    "third_party_modules": [
+      "torch",
+      "numpy",
+      "scipy",
+      "tqdm",
+      "configargparse",
+      "yaml (required by ConfigArgParse YAMLConfigFileParser)"
+    ],
+    "dgl_imports_found": false,
+    "pyg_imports_found": false,
+    "torch_scatter_or_torch_sparse_imports_found": false,
+    "requirements_file_bundled": false,
+    "declared_environment": "README: Compatible with PyTorch 1.0 and Python 3.x.",
+    "removed_numpy_scalar_aliases_found": false,
+    "scipy_sparse_A_property_found": false,
+    "sparse_conversion_calls": [
+      "features.pickle object.todense() at data/data.py:75",
+      "sp.csr_matrix(...).todense() at model/model.py:111",
+      "M.tocoo().astype(np.float32) at model/utils.py:234"
+    ],
+    "torch_sparse_calls": [
+      "torch.sparse.FloatTensor(indices, values, shape) at model/utils.py:240",
+      "torch.mm(sparse, dense) in custom SparseMM.forward/backward at model/utils.py:67,78"
+    ],
+    "findings": [
+      "No DGL/PyG/native extension dependency is present in the reviewed author imports.",
+      "Uses SciPy sparse matrix.todense(), without the removed .A property. Legacy CSR pickle module aliases and runtime loading remain unverified.",
+      "torch.sparse.FloatTensor is a legacy deprecated constructor; no invocation was performed during static screening.",
+      "Custom SparseMM uses torch.autograd.Function.apply with static forward/backward and torch.mm; compatibility is unverified until production execution.",
+      "Default DBLP expands 43,413 x 1,425 features to dense (about 248 MB float32, with larger temporary float64 copies); training includes two Laplacian reapproximations per epoch. Allow all 200 epochs to finish.",
+      "Current runtime known text metrics include accuracy but exclude error unless supplied as an expected metric. Metric parsing and paper pairing remain unverified."
+    ]
+  },
+  "freshness": {
+    "registry_sha256_at_check": "dcd94d857034ad2838fa7a4d1b07a2dde6d3bea24163a1170758aabd5f6aa624",
+    "existing_registry_entries": [],
+    "history_search_roots": [
+      "docs",
+      "data/runtime",
+      "examples/papers",
+      ".tmp/acceptance_20261115"
+    ],
+    "search_pattern": "HyperGCN|1809\\.02589|malllabiisc/HyperGCN",
+    "bounded_finding": "No prior HyperGCN execution/acceptance was identified in the registry or searched static receipts, audits and manifests. Library references to other HypergraphConv papers are unrelated. This is a bounded search, not proof over unavailable history.",
+    "no_model_api_calls_or_runtime_tasks": true
+  },
+  "screening_conclusion": {
+    "eligible_for_unused_author_path_trial": true,
+    "priority": "backup_after_FreTS_ECG",
+    "runtime_success_established": false,
+    "strict_full_paper_reproduction_established": false,
+    "automated_paper_pairing_established": false,
+    "no_product_or_registry_changes": true,
+    "no_import_install_training_or_plan_injection": true,
+    "limitations": "The single original split 1 command cannot establish the paper 100-split mean/std. The PDF has no direct code URL, but the author lab publication entry directly binds the paper, authors and official repository. Error metric adoption/pairing remain unknown."
+  }
+}

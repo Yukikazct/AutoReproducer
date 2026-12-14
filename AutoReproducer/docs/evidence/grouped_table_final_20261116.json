@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T04:09:36.092191+00:00",
+  "change": "Conservative dataset row-group table evidence and selected-column metric semantics",
+  "product_sha256": "09ad647b965fe08aed564ab86ca3b6b4cd3100e931077e739265eb52f4109231",
+  "product_files": 212,
+  "product_and_test_bytes_match_final_test_receipt": true,
+  "implementation": [
+    "Consume every character of an explicit Dataset/Model metric header, retaining wrapped or concatenated Train/Val/Test Acc. labels, F1 and named metadata columns in original order.",
+    "Bind only the immediately adjacent first dataset/method row: exact standalone dataset marker followed by the selected row, or exact glued dataset+method on that row. An intervening result/prose/group row remains unknown.",
+    "Require exact unique same-page complete header and row, exact full cell count and one metric/split/header-path position. Proposed numbers and model verification flags never select a position.",
+    "A grouped method-label shortcut must receive verified complete row-group evidence even if the dataset label also appears elsewhere on the selected row.",
+    "Read metric name and evaluation split from the verified selected leaf; unknown metric leaves cannot borrow another metric column such as F1. Preserve existing caption/tuple support where there is no conflicting metric-column header."
+  ],
+  "final_regression": {
+    "product_sha256": "09ad647b965fe08aed564ab86ca3b6b4cd3100e931077e739265eb52f4109231",
+    "product_files": 212,
+    "test_files": [
+      "tests/test_author_table_evidence.py",
+      "tests/test_author_claim_comparison.py",
+      "tests/test_author_claim_comparison_service.py",
+      "tests/test_report_view_model.py",
+      "tests/test_report_revisions.py",
+      "tests/test_holdout_registry.py"
+    ],
+    "passed": 396,
+    "tests": 397,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1,
+    "elapsed_s": 143.775,
+    "source_and_tests_unchanged": true,
+    "skip_details": [
+      {
+        "name": "test_native_author_output_reaches_comparison_without_retraining",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      }
+    ],
+    "receipt": {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_verified_20261116/regression_receipt.json",
+      "sha256": "8aa58cbd34cc76429a0a9324b67aafd830c53f6ec429a4acda82896da044d9a4",
+      "bytes": 48376
+    }
+  },
+  "independent_review": {
+    "group_boundary_probes_final": {
+      "passed": 26,
+      "total": 26,
+      "source_unchanged": true
+    },
+    "selected_metric_semantics_probes_final": {
+      "passed": 8,
+      "total": 8,
+      "source_unchanged": true
+    },
+    "probe_scripts_unchanged_across_before_and_after": true,
+    "no_new_blocking_findings_after_final_review": true
+  },
+  "earlier_generations_preserved": [
+    {
+      "generation": "v1",
+      "regression": {
+        "product_sha256": "f90e21d528ed1a18612d077ac07fd43b4e5d89ee3c37edf470adfacdea9b00ba",
+        "product_files": 212,
+        "test_files": [
+          "tests/test_author_table_evidence.py",
+          "tests/test_author_claim_comparison.py",
+          "tests/test_author_claim_comparison_service.py",
+          "tests/test_report_view_model.py",
+          "tests/test_report_revisions.py",
+          "tests/test_holdout_registry.py"
+        ],
+        "passed": 381,
+        "tests": 382,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "elapsed_s": 144.374,
+        "source_and_tests_unchanged": true,
+        "skip_details": [
+          {
+            "name": "test_native_author_output_reaches_comparison_without_retraining",
+            "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+          }
+        ],
+        "receipt": {
+          "path": ".tmp/acceptance_20261115/grouped_table_verified_20261116/regression_receipt.json",
+          "sha256": "e9da1bccbc1ca19dabb88718f0c0b7932bc566ddb3b0795736df9639149b9c69",
+          "bytes": 48346
+        }
+      },
+      "known_limitations": [
+        "Independent review found3dataset-boundary failures among26probes: later spaced/glued dataset result rows could be consumed as ordinary intervening rows."
+      ],
+      "qualifies_as_final_validation": false
+    },
+    {
+      "generation": "v2",
+      "regression": {
+        "product_sha256": "d6084fd4e7a1b53008aedad5992277f72362de894f2ff3b49515d8efca3733f6",
+        "product_files": 212,
+        "test_files": [
+          "tests/test_author_table_evidence.py",
+          "tests/test_author_claim_comparison.py",
+          "tests/test_author_claim_comparison_service.py",
+          "tests/test_report_view_model.py",
+          "tests/test_report_revisions.py",
+          "tests/test_holdout_registry.py"
+        ],
+        "passed": 387,
+        "tests": 388,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "elapsed_s": 143.801,
+        "source_and_tests_unchanged": true,
+        "skip_details": [
+          {
+            "name": "test_native_author_output_reaches_comparison_without_retraining",
+            "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+          }
+        ],
+        "receipt": {
+          "path": ".tmp/acceptance_20261115/grouped_table_final_verified_20261116/regression_receipt.json",
+          "sha256": "b077ec5b4e09cf25ba919d40d50a445a0fa0bec96ceed121336f7aa9251caa7b",
+          "bytes": 48358
+        }
+      },
+      "known_limitations": [
+        "Dataset-boundary probes26/26passed, but4of8metric semantic probes failed: unrecognized selected Acc. or Score leaves could borrow another F1 column and relabel the reference incorrectly."
+      ],
+      "qualifies_as_final_validation": false
+    }
+  ],
+  "saved_original_proposal_regression_replay": {
+    "product_sha256": "09ad647b965fe08aed564ab86ca3b6b4cd3100e931077e739265eb52f4109231",
+    "original_production_status": "unavailable",
+    "original_production_status_unchanged": true,
+    "original_artifact_hashes_rechecked": 56,
+    "all_original_artifacts_unchanged": true,
+    "attempt1_metric_name_errors_still_rejected": [
+      {
+        "index": 0,
+        "actual_id": "train_bsrbf_mnist:stdout:3",
+        "error": "Reference name must be 'accuracy'; got 'Val. Acc.'"
+      },
+      {
+        "index": 2,
+        "actual_id": "train_bsrbf_mnist:stdout:1",
+        "error": "Reference name must be 'accuracy'; got 'Train.\\nAcc.'"
+      },
+      {
+        "index": 3,
+        "actual_id": "train_bsrbf_mnist:stdout:3",
+        "error": "Reference name must be 'accuracy'; got 'Val. Acc.'"
+      }
+    ],
+    "attempt2_independent_rows_with_verified_positions": 5,
+    "attempt2_production_distinct_observed_records": 3,
+    "attempt2_production_validation_errors": [],
+    "accepted_row_statuses": [
+      "reference_only",
+      "reference_only",
+      "reference_only"
+    ],
+    "reference_and_observation_identity_checks": [
+      {
+        "index": 0,
+        "reference_name_value_split_unchanged": true,
+        "observed_name_value_unchanged": true,
+        "column_position_verified": true
+      },
+      {
+        "index": 1,
+        "reference_name_value_split_unchanged": true,
+        "observed_name_value_unchanged": true,
+        "column_position_verified": true
+      },
+      {
+        "index": 2,
+        "reference_name_value_split_unchanged": true,
+        "observed_name_value_unchanged": true,
+        "column_position_verified": true
+      },
+      {
+        "index": 3,
+        "reference_name_value_split_unchanged": true,
+        "observed_name_value_unchanged": true,
+        "column_position_verified": true
+      },
+      {
+        "index": 4,
+        "reference_name_value_split_unchanged": true,
+        "observed_name_value_unchanged": true,
+        "column_position_verified": true
+      }
+    ],
+    "training_started": false,
+    "author_code_imported_or_executed": false,
+    "api_calls": 0,
+    "manual_numeric_substitution": false,
+    "browser_downloads_or_reconnect_verified": false,
+    "scientific_reproduction_passed": false,
+    "scope": "Read-only replay of saved proposals, not a new browser run or a change to the original unavailable result. BSRBF-KAN is a regression sample."
+  },
+  "limits": [
+    "Only the immediately adjacent first row-group label is established. Later/wrapped groups or any intervening result row remain unknown; this does not claim general reconstruction of arbitrary PDF tables.",
+    "BSRBF-KAN original25epoch training remains completed with unavailable comparison and unverified MD/ZIP/reconnect. Later replay does not elevate that browser verdict.",
+    "README one25epoch run differs from paper15epochs/five-run protocols. All replay comparisons remain reference_only; no independent checkpoint reload or scientific reproduction occurred.",
+    "The skipped final native fixture needs a dedicated Torch2.5.1+cpu/NumPy1.26.4cache. It is not a passed native compatibility check.",
+    "Overlapping suites from different product generations are not added together. The historical7281passed full suite was not rerun on this final product generation."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_grouped_table_replay_20261116.json",
+      "sha256": "3aa8716d12e5b3cf21b779ad6550d22547f6654f2393d6933cedf19e43371952",
+      "bytes": 124871
+    },
+    {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_grouped_table_replay_20261116_v2.json",
+      "sha256": "9d042948af5b7dec9e2184e995ffb921cbbf5ee2bb61df50f1ffbfcdfaf01647",
+      "bytes": 124871
+    },
+    {
+      "path": ".tmp/acceptance_20261115/bsrbfkan_grouped_table_replay_20261116_v3.json",
+      "sha256": "64e25ed38a36187db3eea7228cd0555b9bbf8e47923bc9158e506defc91bbde0",
+      "bytes": 122649
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_metric_semantics_independent_after_semantic_fix_20261116.json",
+      "sha256": "dca084dff717d3cd5fb11b3cfeed846bc848ce2a8fb00a761ffc8e0316822a6e",
+      "bytes": 4077
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_metric_semantics_independent_before_semantic_fix_20261116.json",
+      "sha256": "56d3f89d98d42b82ca1841336eb09902f66f2aded39d3441338c5e793e9bf4ee",
+      "bytes": 4246
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_final_regression_20261116.py",
+      "sha256": "cd0fb7cdc26c9055237ecf6040b523c57173ab09f68d9fc4b51817e58856f8c9",
+      "bytes": 3906
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_final_verified_20261116/command.ps1",
+      "sha256": "c7f1ce7d224798b7129b7258e125d61b9005d6d1f51b95ac5c13ff01649bc22b",
+      "bytes": 190
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_final_verified_20261116/regression.log",
+      "sha256": "2982f5daee06fc390b75308a6060802fd8896bd7be0edf60472c05120a2d5a03",
+      "bytes": 948
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_final_verified_20261116/regression.xml",
+      "sha256": "6d91a2a070e9df328947b5bab0e8d0e323bbf77f66560cbb2844cd88664d69d1",
+      "bytes": 63013
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_final_verified_20261116/regression_receipt.json",
+      "sha256": "b077ec5b4e09cf25ba919d40d50a445a0fa0bec96ceed121336f7aa9251caa7b",
+      "bytes": 48358
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_final_verified_20261116/started.json",
+      "sha256": "9a40f1b500b51ed77ef6fe839390d5d777e6fcbd917b3dc5e3a67ee3084d03e8",
+      "bytes": 23913
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_independent_after_boundary_fix_20261116.json",
+      "sha256": "b2c2f0ab47589f7c8d0b271ecf378608a0d35b74ffd44cdab7a63a7049f8ba48",
+      "bytes": 8850
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_independent_after_semantic_fix_20261116.json",
+      "sha256": "24ca63dfe9c84f05d77885cd82232eef334371b6b2795f5a81991dc16ec82c6c",
+      "bytes": 8850
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_independent_before_boundary_fix_20261116.json",
+      "sha256": "edf01a03ca0af18f08753dbf2cbf26790c24dfbbfd15394771d3f1c240c6f139",
+      "bytes": 9199
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_regression_20261116.py",
+      "sha256": "473937507a5c702df31b84244ca629b92035607d20dfc197f7adb5bbc0189429",
+      "bytes": 3900
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_regression_20261116.py",
+      "sha256": "b8aa7d546c00e7eddcc3e2747f2ccaba7321621a329c75d37b9b5f75259fc496",
+      "bytes": 3915
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_verified_20261116/command.ps1",
+      "sha256": "3d22850adeadafe96f599ac20d794843f87c183f2aa17aa13c24023f4b929fb1",
+      "bytes": 199
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_verified_20261116/regression.log",
+      "sha256": "be6d0e103fcf63097bb33208ffb0559c17c27d3f46c1b8090b439e5f475dc6c7",
+      "bytes": 948
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_verified_20261116/regression.xml",
+      "sha256": "06a3b9a54f5aa270a2adf26ec58db36724f312e8d31781bcd344b00d0761d328",
+      "bytes": 64731
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_verified_20261116/regression_receipt.json",
+      "sha256": "8aa58cbd34cc76429a0a9324b67aafd830c53f6ec429a4acda82896da044d9a4",
+      "bytes": 48376
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_semantic_final_verified_20261116/started.json",
+      "sha256": "9497133fa4a11aa614016cd1647a48bf2e36359fab6ae86d43d76275e9a4c26b",
+      "bytes": 23913
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_verified_20261116/command.ps1",
+      "sha256": "7291707cfb418d30e89262a7c84f1d142c079b788da1ed3f63fa69295d9bfe5a",
+      "bytes": 184
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_verified_20261116/regression.log",
+      "sha256": "d4da3ac2f49ed42e8f70f5a4782d1ee803803e3458e4c268bc269ea626780978",
+      "bytes": 948
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_verified_20261116/regression.xml",
+      "sha256": "7a4b2260113f68032ed424ef60b97961aaf71af59e5e61ba9fe4c9f9c75bd5e4",
+      "bytes": 61851
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_verified_20261116/regression_receipt.json",
+      "sha256": "e9da1bccbc1ca19dabb88718f0c0b7932bc566ddb3b0795736df9639149b9c69",
+      "bytes": 48346
+    },
+    {
+      "path": ".tmp/acceptance_20261115/grouped_table_verified_20261116/started.json",
+      "sha256": "60018a588e25c471eb49c3e8c42a2b4fa544b071dff9bd39f2ed4e1778dfe9f3",
+      "bytes": 23913
+    },
+    {
+      "path": ".tmp/acceptance_20261115/probe_grouped_metric_semantics_independent_20261116.py",
+      "sha256": "e50443a6dc3d991645c24c7b00459b66ebdce540a2e11b9987e9818217dec48c",
+      "bytes": 3590
+    },
+    {
+      "path": ".tmp/acceptance_20261115/probe_grouped_table_independent_20261116.py",
+      "sha256": "bf3ae401816f0ed8bf8da3ddbd0173c6e0e7904b6d4b13739dd2cbfcb8613e2c",
+      "bytes": 5349
+    },
+    {
+      "path": ".tmp/acceptance_20261115/replay_bsrbfkan_grouped_table_20261116.py",
+      "sha256": "22a8a99979986e2a6a5599715f0adfa0327b11c320000a4e120f666838c22a9b",
+      "bytes": 4819
+    },
+    {
+      "path": ".tmp/acceptance_20261115/write_grouped_table_final_evidence_20261116.py",
+      "sha256": "c30970437632c1dfa5ec4bbcdde42f78eb40609d8e76cf984ed91a5023934351",
+      "bytes": 17571
+    },
+    {
+      "path": "data/recovery/e7b8820bb0b84d87b17eccbc3f7774db/runs/repository_4fae8a8af96d4d3ba3026e4d07bf4e0f/author_claim_comparison.json",
+      "sha256": "6d1c3b52f96129b81343f1081f906448b35ea254a7dd635867410d17df413051",
+      "bytes": 56707
+    },
+    {
+      "path": "docs/evidence/bsrbfkan_browser_20261116.json",
+      "sha256": "3ce097bf2c55250812e14e63b409c7a420a2300d53a2129509acbb8d4d8c8840",
+      "bytes": 26800
+    },
+    {
+      "path": "src/author_claim_comparison.py",
+      "sha256": "9df2f1c3bc1ed2fc1a1cedac9a7f06ddea16aceac4110898cbdd86d0d4fd4bae",
+      "bytes": 83754
+    },
+    {
+      "path": "src/author_table_evidence.py",
+      "sha256": "4261cf5a8165f164e9d0d969335e7550c95161346061789b153d568711bee542",
+      "bytes": 38647
+    },
+    {
+      "path": "tests/test_author_claim_comparison.py",
+      "sha256": "f5d08335ef93155b476857762a01a50680330b913dc913f58c7d75d906c99606",
+      "bytes": 86332
+    },
+    {
+      "path": "tests/test_author_table_evidence.py",
+      "sha256": "16e3ad7fbbcc19fa44531aa2f6d575344757fd979d99a8ef4c89d816c2b790b3",
+      "bytes": 30566
+    }
+  ]
+}

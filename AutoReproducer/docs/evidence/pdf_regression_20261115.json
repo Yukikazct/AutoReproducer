@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "evidence_kind": "pdf_affected_regression_stored_tool_output",
+  "extracted_at_utc": "2026-11-15T12:21:32.471587+00:00",
+  "repository_root": "D:\\code\\AutoReproducer\\AutoReproducer",
+  "provenance": {
+    "session_log": "C:\\Users\\24886\\.codex\\sessions\\2026\\11\\15\\rollout-2026-11-15T18-18-32-01a1deb7-3992-7480-96e2-c05e518e4a3f.jsonl",
+    "command_event_line": 1088,
+    "command_event_timestamp_utc": "2026-11-15T11:52:41.611Z",
+    "command_event_id": "exec-97502587-25db-458b-b76c-ca673b67ec5c",
+    "command_started_at_utc": "2026-11-15T11:51:57.497000+00:00",
+    "command_completed_at_utc": "2026-11-15T11:52:41.611000+00:00",
+    "tool_return_line": 1118,
+    "tool_return_timestamp_utc": "2026-11-15T11:54:18.463Z",
+    "tool_return_call_id": "call_2659f0f634ae4c30a22b9bb063668e49",
+    "extraction_scope": "Only the selected command, test selection, result, event metadata, and later current-file hashes were copied. No conversation messages or credentials are included."
+  },
+  "execution": {
+    "working_directory": "D:\\code\\AutoReproducer\\AutoReproducer",
+    "shell_executable": "C:\\Users\\24886\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+    "shell_command": ".\\.venv-py312\\Scripts\\python.exe -c \"import subprocess,sys; from pathlib import Path; files=sorted(set(str(p) for pattern in ['test_pdf*.py','test_*reader*.py','test_*plan*evidence*.py','test_discovered_repository_plan.py'] for p in Path('tests').glob(pattern))); files.extend(['tests/test_author_claim_comparison.py','tests/test_author_table_evidence.py']); sys.exit(subprocess.run([sys.executable,'-m','pytest',*files,'-q']).returncode)\"",
+    "selection_patterns_under_tests": [
+      "test_pdf*.py",
+      "test_*reader*.py",
+      "test_*plan*evidence*.py",
+      "test_discovered_repository_plan.py"
+    ],
+    "additional_test_files": [
+      "tests/test_author_claim_comparison.py",
+      "tests/test_author_table_evidence.py"
+    ],
+    "test_file_count": 17,
+    "test_files": [
+      "tests/test_discovered_repository_plan.py",
+      "tests/test_pdf_evidence_cache.py",
+      "tests/test_pdf_input_routing.py",
+      "tests/test_pdf_markdown.py",
+      "tests/test_pdf_markdown_evidence.py",
+      "tests/test_pdf_modern_fallback.py",
+      "tests/test_pdf_pdfium_fallback.py",
+      "tests/test_pdf_pipeline_entrypoint.py",
+      "tests/test_pdf_recovery_modes.py",
+      "tests/test_pdf_repository_evidence.py",
+      "tests/test_pdf_repository_pipeline.py",
+      "tests/test_pdf_repository_preview.py",
+      "tests/test_pdf_repository_profile_routing.py",
+      "tests/test_plan_evidence_selection.py",
+      "tests/test_reader_evidence_context.py",
+      "tests/test_author_claim_comparison.py",
+      "tests/test_author_table_evidence.py"
+    ],
+    "test_file_list_provenance": "The stored command selects files with globs and does not print their resolved names. This 17-file list was expanded from the same expressions during extraction; it is not a separately captured historical file-list receipt."
+  },
+  "result": {
+    "summary": "676 passed, 1 warning in 43.25s",
+    "passed": 676,
+    "warnings": 1,
+    "pytest_elapsed_seconds": 43.25,
+    "exit_code": 0,
+    "command_event_duration_seconds": 44.1139835,
+    "warning_summary": "Existing PyPDF2 DeprecationWarning: PyPDF2 is deprecated. Please move to the pypdf library instead."
+  },
+  "independent_xml": {
+    "available": false,
+    "note": "No independent XML or original standalone regression receipt was preserved for this run. This document is a later extraction from the stored command/tool events, not a newly executed regression."
+  },
+  "current_file_hashes": {
+    "checked_at_utc": "2026-11-15T12:21:32.471587+00:00",
+    "historical_same_bytes_proven": false,
+    "note": "These SHA256 values were checked against current files after the run. They do not prove that execution used identical bytes.",
+    "sha256": {
+      "src/pdf_input.py": "7f2f093802dd7b598476d253ec632c85ddf13c8afdd8cd4ef232a5f1fc420942",
+      "requirements.txt": "dca3e8e30f3e4fcdae21ee6028ce134c879afc1474cbdf3f93f7291e35765a18"
+    }
+  }
+}

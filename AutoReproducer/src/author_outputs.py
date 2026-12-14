@@ -1,5 +1,6 @@
 """Find literal output parents in unchanged author Python, without evaluating it."""
 import ast
+import string
 
 
 def output_directories(source):
@@ -38,6 +39,22 @@ def output_directories(source):
                 text, complete = prefix(part, visited)
                 result += text
                 if not complete:
+                    return result, False
+            return result, True
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == 'format'
+                and isinstance(node.func.value, ast.Constant)
+                and isinstance(node.func.value.value, str)):
+            try:
+                parts = list(string.Formatter().parse(node.func.value.value))
+            except ValueError:
+                return '', False
+            result = ''
+            for text, field, _, _ in parts:
+                result += text
+                # Every replacement is unknown; never inspect or execute its
+                # argument, attribute/index lookup, conversion or format spec.
+                if field is not None:
                     return result, False
             return result, True
         if isinstance(node, ast.Call) and dotted(node.func) == 'os.path.join' and node.args and not node.keywords:

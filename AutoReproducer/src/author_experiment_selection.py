@@ -7,6 +7,24 @@ from src.author_cli_inference import infer_cli
 from src.experiment_request import normalize_experiment_request
 
 
+def _dataset_options(declarations):
+    options = [item for item in declarations if item['dest'] in {'dataset', 'dataset_name'}]
+    # A generic data path must not hide an existing dataset selector.
+    return options or [item for item in declarations if item['dest'] == 'data']
+
+
+def _generic_data_path(option, value):
+    if '/' in value or '\\' in value or value.startswith('~') or PurePosixPath(value).suffix:
+        return True
+    # Bare directory names can equal real dataset labels. Use only the
+    # original declaration's literal help, never a guessed path identity.
+    declaration = ast.parse(option['quote'], mode='eval').body
+    help_text = next((keyword.value.value for keyword in declaration.keywords
+        if keyword.arg == 'help' and isinstance(keyword.value, ast.Constant)
+        and isinstance(keyword.value.value, str)), '')
+    return bool(re.search(r'\b(?:path|directory|folder|root|file|filename)\b', help_text, re.I))
+
+
 def _name(value):
     return re.sub(r'[\W_]+', '', value.casefold()) if isinstance(value, str) else ''
 
@@ -108,7 +126,7 @@ def dataset_cli_from_metadata(cli, arguments):
            or item['nargs'] is not None or item['action'] not in {
                'store', 'store_true', 'store_false', 'store_const', 'count'} for item in declarations):
         return unknown
-    options = [item for item in declarations if item['dest'] in {'dataset', 'dataset_name'}]
+    options = _dataset_options(declarations)
     if len(options) != 1 or not options[0]['scalar_string']:
         return unknown
     option = options[0]
@@ -143,6 +161,23 @@ def dataset_cli_from_metadata(cli, arguments):
         index += 1
     if not _name(value):
         return unknown
+    if option['dest'] in {'dataset', 'dataset_name'} and (
+            '/' in value or '\\' in value or value.startswith('~')
+            or value in {'.', '..'} or PurePosixPath(value).suffix
+            or re.match(r'^[A-Za-z]:', value)):
+        # Authors also use --dataset for a loader directory. Neither its
+        # basename nor its full path establishes a dataset label or conflict.
+        return {'status': 'unverified',
+                'reason': 'The dataset selector contains a path, not a verified dataset label.'}
+    if option['dest'] == 'data':
+        try:
+            path_option = _generic_data_path(option, value)
+        except (SyntaxError, ValueError):
+            return {'status': 'unverified',
+                    'reason': 'The generic data declaration cannot be fully parsed.'}
+        if path_option:
+            return {'status': 'unverified',
+                    'reason': 'The generic data option contains a path, not a verified dataset label.'}
     return {'status': 'observed_cli_selection', 'value': value, 'origin': origin,
             'flags': flags, 'declaration': {'line': option['line'], 'quote': option['quote']},
             'default_evidence': defaults}
@@ -179,6 +214,25 @@ def bind_author_dataset_selection(steps, packet, workspace):
             'runtime_dataset_identity_verified': False}
 
 
+def require_fallback_dataset_selection(plan, packet):
+    """A default fallback cannot replace an explicitly selected experiment.
+
+    Model plans may retain unknown runtime identity, but a deterministic
+    fallback needs a matching original CLI selection before it can run.
+    This gate never supplies or changes author arguments.
+    """
+    from src.discovered_repository_plan import PlanEvidenceError
+
+    requested = normalize_experiment_request(packet.get('experiment_request'))
+    selection = plan.get('experiment_selection') or {}
+    if requested.get('dataset') and selection.get('dataset_status') != 'matched_cli_selection':
+        raise PlanEvidenceError('Fallback author command cannot establish the requested dataset from '
+            'original source: ' + requested['dataset'] + '. Select an evidenced matching original '
+            'invocation; do not change its defaults or training settings.',
+            planning_evidence={'stage': 'experiment_request_binding', 'fallback': True,
+                               'request': requested, 'observations': selection.get('steps', [])})
+
+
 def select_dataset_loop_bindings(argv, choices, packet, workspace, cwd):
     """Select only an author-enumerated dataset; leave seeds/settings alone."""
     from src.author_entrypoints import resolve_entrypoint
@@ -196,7 +250,7 @@ def select_dataset_loop_bindings(argv, choices, packet, workspace, cwd):
     observed = dataset_cli_from_metadata(cli, arguments)
     if observed['status'] != 'observed_cli_selection' or observed['origin'] != 'argv':
         return bindings
-    options = [item for item in cli['options'] if item['dest'] in {'dataset', 'dataset_name'}]
+    options = _dataset_options(cli['options'])
     if len(options) != 1 or not options[0]['scalar_string']:
         return bindings
     flags = options[0]['flags']

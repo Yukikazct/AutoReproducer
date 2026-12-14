@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-15T12:27:03.119973+00:00",
+  "scope": "Unused-paper real browser author execution and evidence-backed reference comparison; not independent numerical reproduction.",
+  "issues": [
+    27,
+    74,
+    41
+  ],
+  "input": "real_browser_pdf_upload",
+  "browser_acceptance_passed": true,
+  "scientific_reproduction_passed": false,
+  "eligibility": {
+    "independent": true,
+    "paper_id": "learning-strong-graph-neural-networks-with-weak-information",
+    "pdf_sha256": "4c3fd594360a6eff2c2f2de78df5afd85d3bfd4fe7ef0e9beffd24ccf4026526",
+    "source_sha256": "3fcda0f44686db6cba20630ad502d5a0dd67913a0e56aeeb27abcc1e3f53fc54",
+    "registry_sha256": "1b7d5fe51d96e6d425b416cbf002a68710585ec0da6a635963d61f11f03478d6"
+  },
+  "source_files": 212,
+  "current_source_sha256": "3fcda0f44686db6cba20630ad502d5a0dd67913a0e56aeeb27abcc1e3f53fc54",
+  "product_source_unchanged_since_freeze": true,
+  "git_head": "fdc36c6ccf0314cbb6d6b19c88a37840c197e84c",
+  "paper": "Learning Strong Graph Neural Networks with Weak Information",
+  "repository": {
+    "url": "https://github.com/yixinliu233/D2PT",
+    "revision": "fc2fe2c53fa8bce9f8d5767b2cc2989e2b7fab6f",
+    "source_files_rehashed": 35,
+    "source_files_unchanged": true
+  },
+  "original_command": [
+    "python",
+    "main.py",
+    "--dataset",
+    "cora",
+    "--T",
+    "20",
+    "--alpha",
+    "0.01",
+    "--hidden",
+    "256",
+    "--lambda_pa",
+    "1.5",
+    "--lambda_ce_aug",
+    "1.5",
+    "--num_neighbor",
+    "15",
+    "--missing_link",
+    "0.5",
+    "--missing_feature",
+    "0.5",
+    "--train_per_class",
+    "5"
+  ],
+  "cwd": ".",
+  "native_trials": [
+    {
+      "trial": 1,
+      "accuracy_fraction": 0.6833
+    },
+    {
+      "trial": 2,
+      "accuracy_fraction": 0.6525
+    },
+    {
+      "trial": 3,
+      "accuracy_fraction": 0.6671
+    },
+    {
+      "trial": 4,
+      "accuracy_fraction": 0.6728
+    },
+    {
+      "trial": 5,
+      "accuracy_fraction": 0.5851
+    }
+  ],
+  "native_epoch_cap_per_trial": 2000,
+  "observed_optimizer_updates": 10000,
+  "original_final_summary_quote": "[FINAL RESULT] AVG_ACC:65.21+-3.50",
+  "aggregate_parser_adopted": false,
+  "summary_note": "The five native trials completed. Current metric records retain only trial 5 (0.5851). The raw AVG_ACC aggregate is preserved here as an author-output quote, not substituted into the frozen automated comparison.",
+  "comparison": {
+    "status": "partial",
+    "rows": 1,
+    "reference_accuracy_percent": 66.0,
+    "reference_uncertainty_percent": 1.2,
+    "reference_runs": 5,
+    "adopted_actual_accuracy_fraction": 0.5851,
+    "adopted_actual_runs": 1,
+    "comparability": "reference_only",
+    "table_column_verified": false,
+    "is_reproduced": null,
+    "paper_metrics_verified": false
+  },
+  "data": {
+    "observed": true,
+    "canonical_source_match_verified": false,
+    "independent_paper_protocol_verified": false,
+    "files_rehashed": 9,
+    "raw_files_rehashed": 8,
+    "num_nodes": 2708,
+    "num_features": 1433,
+    "original_num_edges": 10556
+  },
+  "native_preflight": {
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.22631-SP0",
+    "device": "cuda",
+    "native_probe_pass": null,
+    "status": "prepared",
+    "checks": "disabled",
+    "versions": {
+      "torch": "2.5.1+cu121",
+      "numpy": "1.26.4"
+    }
+  },
+  "source_repair_status": "not_needed",
+  "completion_checks": {
+    "all_required_author_commands_returned": true,
+    "observed_training_updates": true,
+    "owned_processes_finished": true
+  },
+  "cleanup_checks": {
+    "cleanup_released": true,
+    "cleanup_has_no_errors": true,
+    "cleanup_has_no_remaining": true,
+    "training_python_released": true,
+    "docker_released": true,
+    "runtime_downloads_released": true,
+    "dependency_files_removed": true,
+    "training_environments_removed": true,
+    "final_report_retained": true,
+    "report_result_archive_retained": true,
+    "run_report_retained": true,
+    "run_result_retained": true,
+    "cleanup_receipt_retained": true,
+    "source_workspace_retained": true,
+    "application_python_retained": true,
+    "cleanup_receipt_matches": true,
+    "run_result_cleanup_matches": true,
+    "report_result_archive_cleanup_matches": true
+  },
+  "report_checks": {
+    "markdown_zip_identical": true,
+    "bundle_manifest_verified": true,
+    "bundle_evidence_consistent": true,
+    "full_output_attachment_identical": true,
+    "report_sha256": "69de594613cbb32f286ccec6edbc98986b7ec94b3f88887c49be92f814785e82",
+    "reconnect_preserved_comparison": true,
+    "saved_reports_identical": true,
+    "structured_records_identical": true
+  },
+  "execution_run_starts": 2,
+  "execution_run_ends": 2,
+  "live_page_completed": true,
+  "limitations": [
+    "Formal repository-identity review and native dependency preflight are disabled in this ordinary execution mode; the PDF code statement and pinned-revision audit are separate evidence.",
+    "Dataset constructor/file observations do not establish independently published checksums or paper split/protocol identity.",
+    "Unsupported AVG_ACC/+- final aggregate, incomplete table-column evidence and no independent checkpoint reload prevent a scientific reproduction verdict.",
+    "The installer live-panel assertions were not requested in this trial; its installation_checks flags must not be reported as passed."
+  ],
+  "evidence": [
+    {
+      "path": "data/runtime/d2pt_final_20261115_source_freeze.json",
+      "sha256": "bcd0b4cc5b0cfa4c7b56dae37760ce45b952cfe27b02596c501156410dc07617",
+      "bytes": 33410
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_final_web_20261115_acceptance.json",
+      "sha256": "57a9fbfc127f78b0767c79f6f1c8e74ad3403361f6bb32dbd2ec1d3576304776",
+      "bytes": 159771
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_final_web_20261115_full_result.json",
+      "sha256": "74064e77b86bba08a4323287e59759a37b3d974df2c88686ee49ef50a6f5feee",
+      "bytes": 3464858
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_final_web_20261115_cleanup.json",
+      "sha256": "7c2129ea39c17cb501807ad554fb3b554134a7faae3e4569566d1355e3aec8c9",
+      "bytes": 4980
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_final_web_20261115_downloaded_report.md",
+      "sha256": "69de594613cbb32f286ccec6edbc98986b7ec94b3f88887c49be92f814785e82",
+      "bytes": 20091
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_final_web_20261115_downloaded_report.zip",
+      "sha256": "fb6731a335f6ab475119363c7dd12519e4756b9a986ead90161e825640474f19",
+      "bytes": 201088
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_final_web_20261115_final.png",
+      "sha256": "93a50d2c0b8b6104753984ed6b12ae8dc7d2f1533a4b2ef928eff60cef7eff7d",
+      "bytes": 141953
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "screened_utc": "2026-11-15T11:04:51.319745+00:00",
+  "scope": "Static original PDF and source only; no author imports, installs, training or API planning.",
+  "title": "Node Dependent Local Smoothing for Scalable Graph Learning",
+  "aliases": [
+    "NDLS"
+  ],
+  "source_id": "arxiv:2110.14377",
+  "source_url": "https://arxiv.org/pdf/2110.14377",
+  "pdf": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_NDLS\\paper_2110.14377.pdf",
+  "pdf_sha256": "b9df38b35c574bfeca1bd54550ff9517dd6e46701b530107deffca0c840a833c",
+  "repository_url": "https://github.com/zwt233/NDLS",
+  "revision": "e10b52ce3b8b8c4bac060f50130196b09cdc40b1",
+  "pdf_repository_evidence": "PDF page17 Table6: NDLS https://github.com/zwt233/NDLS",
+  "readme_command": "cd src; python train.py --dataset cora/citeseer/pubmed",
+  "native_cora_selection": {
+    "argv": [
+      "python",
+      "train.py",
+      "--dataset",
+      "cora"
+    ],
+    "cwd": "src",
+    "note": "Cora is one of the README alternatives and the unchanged CLI default. No plan was executed or injected."
+  },
+  "native_defaults": {
+    "epochs": 200,
+    "runs": 1,
+    "k1": 200,
+    "k2": 20,
+    "seed": 123,
+    "lr": 0.1,
+    "hidden": 64,
+    "dropout": 0.5,
+    "epsilon1": 0.03,
+    "epsilon2": 0.05
+  },
+  "dataset": "Bundled original Cora raw pickles and indices; original load_data uses140 training,500validation,1000test.",
+  "metric_output": "print(f'Run {i+1}: Test Accuracy {final_acc}') and print(f'\\nMean Test Accuracy: {round(np.mean(test_acc), 4)}')",
+  "metric_unit_evidence": "src/utils.py accuracy: correct=preds.eq(labels).double().sum(); return correct/len(labels) (fraction).",
+  "paper_metric": {
+    "page": 8,
+    "table": 3,
+    "row": "NDLS",
+    "column": "Cora",
+    "mean_percent": 84.6,
+    "std_percent": 0.5,
+    "paper_repetitions": 10
+  },
+  "risks": [
+    "Single native default run differs from paper10-run statistic; ordinary comparison only.",
+    "README uses dataset alternatives; selected Cora must be author-grounded, not literal slash string.",
+    "k1=200 stores200fullCora float feature tensors (~3.1GB CPU RAM); run independently from full regression.",
+    "Original pins numpy1.19.2/scikit-learn0.23.2/networkx2.5 and torch1.7.1 require reviewed modern compatibility.",
+    "Original label-smoothing loop chooses greatest test accuracy across j; preserve and disclose original author method.",
+    "Native dropout0.5/k2=20 differ from paper hyperparameter grid/kmax40; preserve author defaults and report protocol differences."
+  ],
+  "source_and_data_sha256": {
+    "efficiency.png": "37e59023077a53f88823ee914c247367f8153d53348e3098c5ff904950a0e968",
+    "inductive_results.png": "1b3d79c0e71a86d4152e684fc12ee43360afdfd2cfdf7c7ad9cfff5a1ee4ec56",
+    "README.md": "c001f971c3e457493681c170e9773b388a1f2c3afd43433f3b3a7e86f6edf821",
+    "requirements.txt": "051f336a5141ac4109be002bc73f971450a0573e04965d982c9582d30abe4fc0",
+    "transductive_results.png": "3111347c072ca2f10910e2d33864fd01a041023fa42f970aa1be881a36343913",
+    "data/ind.citeseer.allx": "2ac30345d95c9ec933a817ee0bdd6a5f077f8c184a20e696910192d534414668",
+    "data/ind.citeseer.ally": "f704b2d986dde6c2669934de1f3ae5696a6cf9455c0f6b2646a2d135ea0a1c95",
+    "data/ind.citeseer.graph": "d79a4ef9d3e7169aee8946145f6b7306e35bc79bffad26346cfb94e10e9912a7",
+    "data/ind.citeseer.test.index": "b1611d77e7982b3907a4c4129b4f34407dbcc593d6bae7711f820073d2d6125f",
+    "data/ind.citeseer.tx": "539a8906a2da97628d212f2fdd668c109a8b3f0d36574b59e5d3fd5b5303da21",
+    "data/ind.citeseer.ty": "55e5bd1ba1e733a04598753ad1a8d57957f4b8f89e74519f41f4f4938767e4ce",
+    "data/ind.citeseer.x": "d20de19150741e555de0ed037195630fc194114ebc7fd72ced62810148aa22f6",
+    "data/ind.citeseer.y": "8ba87e515d8e3ee3cf52f6d2c5b86aa73f11ecad825a808455209ec26cd54924",
+    "data/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+    "data/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+    "data/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+    "data/ind.cora.test.index": "ce55514e6731c2f8fbbc948ebf23af5666818f8cb4de8dca7b2593a4ec4b572f",
+    "data/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+    "data/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+    "data/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+    "data/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1",
+    "data/ind.pubmed.allx": "508e538e2abdccdd54c4d3e9f49d638b4af7107d85845f66ddea5a5152658b7e",
+    "data/ind.pubmed.ally": "0c37bbe3b5014ec365e9d393cf4791925e5ed94fb194305d74f064a8d7b50f0e",
+    "data/ind.pubmed.graph": "5b89f0036ca22909471f1e6558eb42fa06e0c730a577bde5b058b40638f81dc9",
+    "data/ind.pubmed.test.index": "369709113b5f03046e6f4c3b0813fa7d7a81a20f47b7124f0d8c4eb5dfc90e4d",
+    "data/ind.pubmed.tx": "4eb5f5d0f30f26497eb0ac6ac9719d09c67e284f1ed0385c93f3ef27a671da3d",
+    "data/ind.pubmed.ty": "ee2e0d4819d9fbcc403689c3bf2e49face401b605932f093bc58ab6461130fdd",
+    "data/ind.pubmed.x": "fbe9cb5c47200d1b7769a26e579be3b7130b556831f9d850e77c4c74f2599b33",
+    "data/ind.pubmed.y": "e6c807633307a07ed659249006536a147c7999c797f11a2560752990181b41b3",
+    "src/model.py": "7745d98444b608dabd7ab783e0503d3b7a73a912bc03535b73d6059e1d956d8b",
+    "src/train.py": "2c54429909037dfe73cc6b1ffc7949a2654e9ddc9dfa59954bc1c5b12c5ada05",
+    "src/utils.py": "6ba3e865eff35528f1eb0f0025c9880702c72bdfa0e17a0384d7bc2682dbf3e0"
+  }
+}

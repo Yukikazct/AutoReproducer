@@ -39,14 +39,15 @@ def test_numeric_declaration_on_reference_pages_stays_a_reference(statement):
     assert routing.match_repository_profile(TITLE, [evidence]) is None
 
 
-def test_binary_pdf_routes_original_author_footnote_and_preserves_discovery_training_distinction(tmp_path):
+def test_explicit_pdf_profile_preserves_author_footnote_and_discovery_training_distinction(tmp_path):
     path = write_pdf(tmp_path / "arbitrary-filename.pdf", [
         "ReZero is All You Need:", "Fast Convergence at Large Depth", "Authors", "Abstract",
         "Paper content.", CLAIM + "https://github.", "com/majumderb/rezero",
     ], later_pages=(["Prior implementation: https://github.com/fastai/imagenet-fast"],))
     request = {"pdf_path": str(path), "paper_title": "stale unrelated textbox",
                "use_llm_review": False, "optimization_mode": "off"}
-    resolved = pdf_input.resolve_pdf_request(request)
+    assert pdf_input.resolve_pdf_request(request) == request
+    resolved = pdf_input.resolve_pdf_request({**request, "experiment_profile": PROFILE})
     assert resolved["experiment_profile"] == PROFILE
     resolution = resolved["pdf_resolution"]
     assert resolution["title"] == TITLE and resolution["source"] == "pdf_author_code_repository"
@@ -72,11 +73,11 @@ def test_binary_pdf_routes_original_author_footnote_and_preserves_discovery_trai
     assert "pdf_resolution" not in request
 
 
-def test_original_annotation_can_select_reviewed_profile_with_original_visible_declaration(tmp_path):
+def test_original_annotation_verifies_explicit_profile_with_original_visible_declaration(tmp_path):
     path = write_pdf(tmp_path / "annotation.pdf", [TITLE, "Authors", "Abstract",
                                                      "Our source code is available here."])
     add_uri(path, 0, AUTHOR, rect=(72, 655, 400, 668))
-    resolved = pdf_input.resolve_pdf_request({"pdf_path": str(path)})
+    resolved = pdf_input.resolve_pdf_request({"pdf_path": str(path), "experiment_profile": PROFILE})
     assert resolved["experiment_profile"] == PROFILE
     assert resolved["pdf_resolution"]["evidence"]["source"] == "pdf_annotation"
 
@@ -96,6 +97,8 @@ def test_repo_link_metadata_title_and_reference_cannot_replace_joint_original_ev
     path = write_pdf(tmp_path / "paper.pdf", [*header, *body], metadata_title=metadata)
     request = {"pdf_path": str(path)}
     assert pdf_input.resolve_pdf_request(request) == request
+    with pytest.raises(pdf_input.PDFInputError, match="未共同确认"):
+        pdf_input.resolve_pdf_request({**request, "experiment_profile": PROFILE})
 
 
 @pytest.mark.parametrize("explicit", [
@@ -171,12 +174,12 @@ def test_stale_extractor_is_upgraded_without_mutating_active_reader_globals(monk
     assert current.extract_repository_links([CLAIM + AUTHOR])[0]["is_author_code"]
 
 
-def test_pdf_route_selects_registered_full_experiment_and_author_training_revision(tmp_path):
+def test_explicit_pdf_profile_uses_registered_full_experiment_and_author_training_revision(tmp_path):
     from src.repository_adapters import get_adapter
     from src.repository_profiles import get_profile
 
     path = write_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", CLAIM + AUTHOR])
-    resolved = pdf_input.resolve_pdf_request({"pdf_path": str(path)})
+    resolved = pdf_input.resolve_pdf_request({"pdf_path": str(path), "experiment_profile": PROFILE})
     profile = get_profile(resolved["experiment_profile"])
     assert profile["adapter_id"] == "rezero"
     assert profile["repository"] == {"url": TRAINING, "revision": routing.REZERO_TRAINING_REVISION}
@@ -184,7 +187,7 @@ def test_pdf_route_selects_registered_full_experiment_and_author_training_revisi
     assert get_adapter(profile) is not None
 
 
-def test_direct_orchestrator_pdf_route_bypasses_single_file_generation_and_search(monkeypatch, tmp_path):
+def test_explicit_pdf_profile_bypasses_single_file_generation_and_search(monkeypatch, tmp_path):
     path = write_pdf(tmp_path / "paper.pdf", [TITLE, "Abstract", CLAIM + AUTHOR])
     llm = LLMClient(mock_mode=False)
     llm.chat = Mock(side_effect=AssertionError("Grounded routing must not call a model"))
@@ -198,7 +201,8 @@ def test_direct_orchestrator_pdf_route_bypasses_single_file_generation_and_searc
     reviewed = Mock()
     reviewed.run.return_value = {"state": "COMPLETED", "error": None, "data": {}}
     monkeypatch.setattr(repository, "RepositoryReproduction", Mock(return_value=reviewed))
-    result = orchestrator.run({"pdf_path": str(path), "use_llm_review": False})
+    result = orchestrator.run({"pdf_path": str(path), "use_llm_review": False,
+                               "experiment_profile": PROFILE})
     request = reviewed.run.call_args.args[0]
     assert request["experiment_profile"] == PROFILE and request["use_llm_review"] is False
     assert result["data"]["pdf_resolution"] == request["pdf_resolution"]

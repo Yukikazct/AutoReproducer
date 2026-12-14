@@ -733,6 +733,15 @@ def _discovered_plan_lines(data):
     plan = data.get("grounded_repository_plan") or {}
     if not plan:
         return []
+    if plan.get('figure_plan'):
+        ai = plan['figure_plan']
+        review = data.get('figure_review') or {}
+        return ['', '### AI 图例计划与复核', '',
+                '- **模型** ' + _markdown_text(_txt(plan.get('model'))),
+                '- **作者入口** ' + _inline_code(ai['generator']) + ' → ' + _inline_code(ai['renderer']),
+                '- **运行计划** ' + _markdown_text(_txt(ai.get('rationale'))),
+                '- **AI 复核** ' + _markdown_text(_txt(review.get('summary'), '尚未完成')),
+                '- **核验范围** ' + _markdown_text(_txt(review.get('limitations'), '尚未完成')), '']
     if plan.get('scope') == 'author_code_execution':
         ai_assessment = (data.get('validation') or {}).get('reproduction_assessment') or {}
         lines = ['### 本次 PDF 与作者源码确定的运行计划', '',
@@ -1208,6 +1217,9 @@ class ReportGeneratorAgent(BaseAgent):
             lines.append('- **未执行步骤**: ' + _markdown_text(_txt(step.get('id'))) + '；'
                          + _markdown_text(_txt(step.get('not_run') or step.get('blocked_by') or step.get('reason'), '未记录原因')))
         lines += ['', '## 指标与参考比较', '', *report_metric_lines(view.metrics)]
+        if spec.get('adapter_id') == 'conv_arithmetic' and validation.get('matrices'):
+            from src.conv_arithmetic import report_lines
+            lines += report_lines(validation)
         if validation.get('status') == 'author_code_completed':
             boundary = (view.conclusion['summary'] if (view.conclusion.get('workflow') or {}).get('completed') else
                         '作者仓库代码运行完成（论文指标比较尚未完成）')
@@ -1799,6 +1811,9 @@ class ReportGeneratorAgent(BaseAgent):
                     av = metric_cell(av, metrics_comp.get("actual_units") or {}, ak)
                     lines.append(f"| {name} | {pv} | {av} |")
         lines += _runtime_dataset_lines(validation.get('runtime_dataset_evidence'))
+        if spec.get('adapter_id') == 'conv_arithmetic' and validation.get('matrices'):
+            from src.conv_arithmetic import report_lines
+            lines += report_lines(validation)
         lines += _author_claim_comparison_lines(validation.get('author_claim_comparison'), assessment)
         lines += _outcome_diagnosis_lines(data)
         lines += _outcome_recovery_lines(data)

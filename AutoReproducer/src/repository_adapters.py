@@ -47,6 +47,9 @@ _ADAPTERS = {"dlinear": DLinearAdapter}
 
 def get_adapter(profile) -> ExperimentAdapter:
     name = profile.get("adapter_id", "dlinear")
+    if name == "conv_arithmetic":
+        from src.conv_arithmetic import ConvArithmeticAdapter
+        return ConvArithmeticAdapter()
     if name == "siren":
         from src.method_adapters import SirenAdapter
         return SirenAdapter()

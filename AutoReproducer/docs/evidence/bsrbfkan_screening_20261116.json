@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "screening_date": "2026-11-16",
+  "scope": "static_only_unused_paper_candidate",
+  "recommendation": "BSRBF-KAN on MNIST, unchanged full README command, ordinary author execution with reference_only comparison",
+  "title": "BSRBF-KAN: A combination of B-splines and Radial Basis Functions in Kolmogorov-Arnold Networks",
+  "authors": [
+    "Hoang-Thang Ta"
+  ],
+  "aliases": [
+    "BSRBF-KAN",
+    "BSRBF_KAN"
+  ],
+  "source_id": "arxiv:2406.11173v5",
+  "registry_dedup": {
+    "registry_path": "docs/paper_acceptance_registry.json",
+    "registry_sha256": "bd41292a24a25610e2870e7a58b9fd00c6d407f9398e6c5acdf3bb71e0490a57",
+    "papers_count": 75,
+    "title_alias_source_id_or_repository_match": false
+  },
+  "provenance": {
+    "pdf_url": "https://arxiv.org/pdf/2406.11173",
+    "pdf_version": "2406.11173v5, 30 October 2024",
+    "pdf_path": ".tmp/acceptance_20261115/candidate_BSRBFKAN/paper.pdf",
+    "pdf_sha256": "7d9b94239682a5b46691af2ad9a8c04c9cb07699eca3b63d2a67e86ccb27ffb5",
+    "pdf_bytes": 592594,
+    "official_repository_url": "https://github.com/hoangthangta/BSRBF_KAN",
+    "author_chain": "Original PDF page 1 names Hoang-Thang Ta and explicitly links https://github.com/hoangthangta/BSRBF_KAN; repository README identifies the same title, arXiv and author, and cites the Springer 2024 publication.",
+    "commit": "f25112cb5124f759983b5a216c854646850305d3",
+    "commit_date": "2026-10-10 00:22:07 +0700",
+    "commit_subject": "Update LICENSE",
+    "source_path": ".tmp/acceptance_20261115/candidate_BSRBFKAN/source",
+    "source_files": {
+      "BSRBF-KAN.pdf": {
+        "sha256": "1459fcadf13d98bef43e5cc376a925f26cf6078154014b82bea2696da8e64c43",
+        "bytes": 2044505
+      },
+      "file_io.py": {
+        "sha256": "91844bf0e6e0c0666d15accd2b8477d4e2092c5db80cdcdc31ecc4e4432d2e65",
+        "bytes": 9616
+      },
+      "LICENSE": {
+        "sha256": "bae6a103a13b8e315a8c8f0b2cde1fff9504ee71db58e182a11025e81b2a138f",
+        "bytes": 6259
+      },
+      "models/__init__.py": {
+        "sha256": "6a3c94b1cc79b0d1643e91476b1d8cb476cfd13cd3121b5eb3fa6f14a37e2b8e",
+        "bytes": 380
+      },
+      "models/bsrbf_kan.py": {
+        "sha256": "6ae55768e7e1c6ee86d4621f5944516e3f37b2e56f9eba32cf196d5c2be7b7fa",
+        "bytes": 5379
+      },
+      "models/efficient_kan.py": {
+        "sha256": "0852fa1b174da95791455855eb9fc94e4c01f78f8911749a88f542ceb09ac866",
+        "bytes": 12360
+      },
+      "models/fast_kan.py": {
+        "sha256": "112768707c34b5d8c0e96f5a69cddcecf526af778e06ddc81ca08ad1ba3fb1e4",
+        "bytes": 5831
+      },
+      "models/faster_kan.py": {
+        "sha256": "de31f7a7454ae4940ea627b1df0762b4088dfa5474c609f681fcfad9d56c8a42",
+        "bytes": 18351
+      },
+      "models/gottlieb_kan.py": {
+        "sha256": "69d586872a79a472a41e71f9754ce8738a470a6328ea9dc9b7b12012e112fd72",
+        "bytes": 3663
+      },
+      "models/mlp.py": {
+        "sha256": "822f584da36009813f9a7a33de5b46ff7e0d561361860b6c7b8bacf21dcfaf12",
+        "bytes": 1698
+      },
+      "README.md": {
+        "sha256": "23f82da62a4e21874444f44d95d252c43412d033e6f94e64cf9943d916bad4eb",
+        "bytes": 5434
+      },
+      "requirements.txt": {
+        "sha256": "c5b1252bb38aa74ac809ebba1271cb259adac43da7c0fe462f9dd4649fb47fdd",
+        "bytes": 97
+      },
+      "run.py": {
+        "sha256": "b9aa1efd87563b99185c1ba9da2ed9462561f22c7a56acb89bf61e3fbae96fe0",
+        "bytes": 10563
+      }
+    },
+    "bundled_pdf_sha256": "1459fcadf13d98bef43e5cc376a925f26cf6078154014b82bea2696da8e64c43",
+    "note": "Bundled PDF differs from downloaded arXiv v5; use downloaded v5 for the audited reference table."
+  },
+  "selected_original_command": {
+    "cwd": ".",
+    "argv": [
+      "python",
+      "run.py",
+      "--mode",
+      "train",
+      "--ds_name",
+      "mnist",
+      "--model_name",
+      "bsrbf_kan",
+      "--epochs",
+      "25",
+      "--batch_size",
+      "64",
+      "--n_input",
+      "784",
+      "--n_hidden",
+      "64",
+      "--n_output",
+      "10",
+      "--grid_size",
+      "5",
+      "--spline_order",
+      "3"
+    ],
+    "source": "README.md:61",
+    "quote": "python run.py --mode \"train\" --ds_name \"mnist\" --model_name \"bsrbf_kan\" --epochs 25 --batch_size 64 --n_input 784 --n_hidden 64 --n_output 10 --grid_size 5 --spline_order 3",
+    "epochs": 25,
+    "native_runs": 1,
+    "early_stopping": false,
+    "train_examples": 60000,
+    "evaluation_examples": 10000,
+    "batch_size": 64,
+    "train_batches_per_epoch": 938,
+    "expected_optimizer_updates": 23450,
+    "n_examples_default": -1,
+    "device": "Default cuda with automatic CPU fallback via torch.cuda.is_available(); --device cpu is author-supported. Do not modify experiment parameters.",
+    "model_trainable_parameters_paper": 459040,
+    "optimizer": "AdamW, lr=1e-3, weight_decay=1e-4",
+    "scheduler": "ExponentialLR gamma=0.8 after every epoch",
+    "data_loader_shuffle": false,
+    "random_seed": "No native seed initialization or repeat loop."
+  },
+  "dataset": {
+    "identity": "torchvision.datasets.MNIST; train=True and train=False",
+    "constructors_source": "run.py:57-63",
+    "root": "./data",
+    "download": true,
+    "normalization": "ToTensor; Normalize((0.5,), (0.5,))",
+    "provided_by_original_program": true,
+    "manual_staging_performed": false,
+    "read_only_network_check": {
+      "url": "https://ossci-datasets.s3.amazonaws.com/mnist/train-images-idx3-ubyte.gz",
+      "method": "HEAD",
+      "status": 200,
+      "downloaded_dataset_bytes": false
+    },
+    "expected_disk": "Approximately 12 MB compressed / 55 MB decompressed canonical MNIST; downloaded by original torchvision code only.",
+    "production_author_runtime_support": "Not supported by current PyG/DGL-only runtime dataset class whitelist. Ordinary author_code_execution supports datasets:[] and delegates internal data downloading to unchanged author code. Do not invent an author_runtime declaration; complete data provenance stays unverified by that observer."
+  },
+  "requirements": {
+    "declared_verbatim": [
+      "numpy==1.26.4",
+      "numpyencoder==0.3.0",
+      "torch==2.3.0+cu118",
+      "torchvision==0.18.0+cu118",
+      "tqdm==4.66.4"
+    ],
+    "undeclared_direct_imports": [
+      "sklearn.metrics (scikit-learn)",
+      "prettytable"
+    ],
+    "runtime_risk": "PyTorch/torchvision author cu118 declarations need the existing general native compatibility policy on CPython 3.12. Undeclared sklearn/prettytable can be resolved by existing generic missing-dependency handling. No author imports or installation were attempted.",
+    "source_math": "Standard torch tensors, LayerNorm, SiLU, linear layers, exp and B-spline arithmetic; no custom compiled extensions in the selected model."
+  },
+  "reference": {
+    "pdf_pages": [
+      7,
+      8,
+      9
+    ],
+    "table2": {
+      "caption": "The average metric values in 5 training runs on MNIST and Fashion-MNIST.",
+      "dataset": "MNIST",
+      "model": "BSRBF-KAN",
+      "train_accuracy_percent": 100.0,
+      "train_accuracy_std_percent": 0.0,
+      "validation_accuracy_percent": 97.55,
+      "validation_accuracy_std_percent": 0.03,
+      "f1_percent": 97.51,
+      "f1_std_percent": 0.03,
+      "time_seconds": 231
+    },
+    "table1": {
+      "caption": "The best metric values in 5 training runs on MNIST and Fashion-MNIST.",
+      "dataset": "MNIST",
+      "model": "BSRBF-KAN",
+      "validation_accuracy_percent": 97.63,
+      "f1_percent": 97.6,
+      "time_seconds": 222
+    },
+    "visual_verification": "Rendered and inspected complete page 9 Table 2; page 8 and page 9 PNGs retained.",
+    "protocol_differences": [
+      "Paper section 4 states 15 MNIST epochs; full original README command explicitly uses 25. Preserve README 25 unchanged.",
+      "Paper statistics summarize 5 independent training runs; selected native command performs exactly 1 run.",
+      "Source calls the MNIST official test split validation, uses it every epoch and selects the checkpoint with highest Val Accuracy; this is the original author behavior.",
+      "Source Val Accuracy averages batch means equally, including the final short batch; preserve this behavior."
+    ],
+    "comparison_status_allowed": "reference_only; no independent scientific reproduction or 5-run mean claim"
+  },
+  "output": {
+    "directory": "output/",
+    "author_creation": "run.py:84-90 sets output_path locally and calls Path(output_path).mkdir(parents=True, exist_ok=True) before writes.",
+    "best_model": "output/bsrbf_kan_mnist.pth",
+    "best_model_semantics": "Entire torch model object is saved whenever current Val Accuracy exceeds best_accuracy.",
+    "epoch_history": "output/bsrbf_kan_mnist.json (JSON Lines content despite .json suffix); one row per epoch and a trailing training-time row.",
+    "printed_metric": "Epoch {epoch}, Val Loss: {val_loss:.6f}, Val Accuracy: {val_accuracy:.6f}, F1: {f1:.6f}, Precision: {pre:.6f}, Recall: {recall:.6f}",
+    "printed_metric_unit": "fraction",
+    "last_author_line": "Training time (s): ...",
+    "final_metric_semantics": "Last Val Accuracy/F1 values in stdout are epoch 25, not best across epochs, not mean over runs. best_accuracy is never printed; JSON best_epoch is only an index.",
+    "production_output_prefix_review": "src/author_outputs.py resolves module-global literal assignments, whereas output_path in this author source is local to run(); the inferred output-parent prefix is therefore not established by that detector. Author mkdir creates it itself, so no output-parent repair is needed.",
+    "production_append_capture_review": "AppendOutputCapture supports .txt/.log/.csv/.jsonl, not .json or .pth; these two native files are not guaranteed automatic append-output receipts. Stdout still contains all epoch metrics. Preserve the original source outputs in the author workspace.",
+    "checkpoint_re_evaluation": "Native main handles train only despite mode help mentioning test; no native independent checkpoint evaluation command established."
+  },
+  "resources": {
+    "hardware_source": "README.md:74 reports GeForce RTX 3060 Ti (8 GB).",
+    "paper_time_reference_seconds": 231,
+    "estimate": "Static estimate only: full 25-epoch native command should fit comfortably within 8 GB GPU; approximately 5-15 minutes GPU plus environment/download overhead. CPU is author-supported but may take tens of minutes. No timing or VRAM measurement was run."
+  },
+  "production_read_only_review": {
+    "files": {
+      "src/author_execution_plan.py": "9d737c582c4e292fdf076df8629bb7b804e271e4860086cfd7657e0f48938144",
+      "src/runtime_dataset_evidence.py": "d16815b86b3d5b8adbcac45148b31387e8cd09a12a246360d13dd0f8b5f62d47",
+      "src/experiments/observe_datasets.py": "6ec74c48883a8c0f05f47f56c895a629a93a1079be02acab3aad463994c5f756",
+      "src/author_outputs.py": "7cf9d46007b343a3babeed03034c4f822587289af2e721023d8f45a7cdfef685",
+      "src/experiments/author_output_capture.py": "d2a82398af1917a573579a58ce9f67855c58caf3c4f2f3e600a348a20752d27b",
+      "src/experiments/observe_author.py": "c757077afbf63f238953bf64cf4b078ea03799b6d94d2e6a2aee15a37cee63e2",
+      "src/discovered_repository_plan.py": "85f0665b07a89bb0ae27c275b53e722d05a4a561dd8df8cc38b9fc8ea2ddac86",
+      "src/dataset_registry.py": "7646e6c21b1ed7580d8d7fe355f947d58b1b92c4d517254271454838e4c10fc5"
+    },
+    "findings": [
+      "runtime_dataset_evidence.py:10-15 and 113-115: author_runtime whitelist supports only PyG/DGL, not torchvision MNIST.",
+      "author_execution_plan.py:181-188 accepts empty data declarations; prompt lines 328-330 explicitly allow internal original downloads with unverified provenance.",
+      "author_outputs.py only resolves unique module-global literals; native run() creates its own output parent.",
+      "experiments/author_output_capture.py suffix whitelist omits .json/.pth.",
+      "No production changes or candidate-specific repair were made."
+    ]
+  },
+  "prohibited_actions_audit": {
+    "author_code_executed": false,
+    "author_modules_imported": false,
+    "author_dependencies_installed": false,
+    "training_started": false,
+    "llm_planning_called": false,
+    "manual_dataset_staging": false,
+    "product_or_requirements_modified": false,
+    "registry_modified": false,
+    "secrets_accessed_or_printed": false
+  },
+  "acquisition_actions": [
+    "Read shared registry and product source only.",
+    "git clone --depth 1 official repository; read and hash fixed source files only.",
+    "Download original public arXiv PDF; extract with pypdf; render pages 8 and 9 using pdfplumber.",
+    "HEAD public canonical MNIST mirror only; no dataset bytes fetched."
+  ]
+}

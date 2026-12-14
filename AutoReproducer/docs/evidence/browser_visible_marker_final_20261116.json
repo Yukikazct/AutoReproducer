@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-16T06:28:39.304957+00:00",
+  "source_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+  "product_files": 214,
+  "change": "Filter strict report markers to visible elements before choosing first, so the hidden copy in inactive overview tabs cannot mask the real report. Every original table/numerical/ZIP/manifest/evidence/attachment/reconnect assertion remains enforced.",
+  "pytest": {
+    "passed": 288,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "pytest_elapsed_s": 11.87,
+    "xml_elapsed_s": "10.668",
+    "test_files": [
+      "tests/test_verify_browser_pdf_holdout.py",
+      "tests/test_holdout_registry.py",
+      "tests/test_strict_validation_entrypoint.py"
+    ],
+    "source_and_tests_unchanged": true,
+    "scope": "Three affected files only; not added to overlapping prior/native suites."
+  },
+  "regression_case": "All strict report mode fixtures include an earlier hidden copy. Visible matching markers are required; hidden-only matches for both reference-met and reference-not-met cases still fail.",
+  "files": [
+    {
+      "path": "scripts/verify_browser_pdf_holdout.py",
+      "sha256": "629266da60364d930f3a19be9822c5983e8e030a74ff9150b310a112a3c6af59",
+      "bytes": 68090
+    },
+    {
+      "path": "tests/test_verify_browser_pdf_holdout.py",
+      "sha256": "df31c32a9dc1f5ffb5f2fe9af321a946bc913383b3e3879eab06062734d0198d",
+      "bytes": 64129
+    }
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261116/browser_visible_marker_regression_20261116.py",
+      "sha256": "2a6fa553b35b6f010cf42fb43d1945b7648fb9dd8f4169d4c39ca4ec111f2998",
+      "bytes": 3778
+    },
+    {
+      "path": ".tmp/acceptance_20261116/browser_visible_marker_verified_20261116/regression_receipt.json",
+      "sha256": "0c391ce445de1cff7483b696053c1ee67279e56caa88a5f2a260811144b65b34",
+      "bytes": 47768
+    },
+    {
+      "path": ".tmp/acceptance_20261116/browser_visible_marker_verified_20261116/regression.xml",
+      "sha256": "f36641b394fabe8ba32c9ee624cbf8181746669f27498874d080a084393c04e4",
+      "bytes": 48385
+    },
+    {
+      "path": ".tmp/acceptance_20261116/browser_visible_marker_verified_20261116/regression.log",
+      "sha256": "85a8bfbc92de934acb9691e8bf52e2a2be663ba15fee1cf68fa42ed4b45e1d60",
+      "bytes": 764
+    },
+    {
+      "path": ".tmp/acceptance_20261116/recover_chebnetii_browser_delivery_20261116.py",
+      "sha256": "b278320be8f3888a02b1d7c9715ba6e51384fbef72d2a938de82a0d155e5b8f0",
+      "bytes": 4392
+    },
+    {
+      "path": "docs/evidence/chebnetii_protocol_install_strict_20261116.json",
+      "sha256": "f8b96a549b7e4037614adf1362a706d326731b423935e40abb5ce918d71392b4",
+      "bytes": 82824
+    }
+  ],
+  "runtime_limit": "Cheb scientific/browser delivery completed on source889cbf before this one-line harness correction; in-memory recovery used this same selector and preserved the initial CLI failure. No claim that it was re-trained on this later generation."
+}

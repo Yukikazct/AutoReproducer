@@ -1929,6 +1929,14 @@ def _planning_diagnostics(payload, packet, workspace, primary):
     except (PlanEvidenceError, ValueError, TypeError, KeyError):
         return problems  # No guesses from invalid source references.
     capture = payload.get("capture") or {}
+
+    def check_capture():
+        context = {}
+        if isinstance(capture, dict) and isinstance(capture.get('expected_test_samples'), dict):
+            context = {'selected_steps': _steps(payload.get('steps'), citations, packet, workspace),
+                       'selected_citations': list(citations.values())}
+        return _validate_capture(payload.get("capture"), packet, workspace, **context)
+
     checks = [lambda: _requirements(payload.get("requirements"), citations, packet,
                                    capture.get("device", "cpu") if isinstance(capture, dict) else "cpu",
                                    next((step for step in payload.get('steps', []) if isinstance(step,dict) and step.get('kind') == 'train'), None)
@@ -1936,7 +1944,7 @@ def _planning_diagnostics(payload, packet, workspace, primary):
               lambda: _datasets(payload.get("datasets"), citations, packet, workspace,
                                  selected_steps=_steps(payload.get('steps'), citations, packet, workspace)),
               lambda: _steps(payload.get("steps"), citations, packet, workspace),
-              lambda: _validate_capture(payload.get("capture"), packet, workspace)]
+              check_capture]
     for check in checks:
         try:
             check()

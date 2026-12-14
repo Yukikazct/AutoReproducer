@@ -510,7 +510,7 @@ class RepositoryReproduction:
 
     @release_run_environment
     def run(self, input_data, on_event=None):
-        if get_profile(input_data["experiment_profile"]).get("adapter_id") in {"siren", "neural_ode", "rezero"}:
+        if get_profile(input_data["experiment_profile"]).get("adapter_id") in {"siren", "neural_ode", "rezero", "conv_arithmetic"}:
             from src.method_reproduction import MethodReproduction
             return MethodReproduction(self.root, self.logger, self.runner, self.llm).run(
                 {**input_data, "use_docker": self.use_docker}, on_event)

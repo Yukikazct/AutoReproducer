@@ -5,7 +5,7 @@ import sys
 
 from src.agents.code_executor import _safe_install_diagnostic
 from src.agents.dependency_resolver import find_missing_module
-from src.author_dependencies import declared_requirements, import_distribution
+from src.author_dependencies import declared_requirements, import_distribution, normalize_package
 from src.discovered_repository_plan import GRAPH_WHEEL_LINKS, _RUNTIME_DEPENDENCIES
 from src.dependency_versions import compatibility_pins
 from src.method_adapters import write_json
@@ -43,14 +43,44 @@ def _terminal_repair_state(result, environment):
     return None
 
 
+def _missing_dependency(diagnostic):
+    """Accept terminal import errors and a complete CLI missing-import message."""
+    lines = diagnostic.rstrip().splitlines()
+    final_line = lines[-1] if lines else ''
+    if re.match(r'[^\r\n]+: error:', final_line):
+        # Argument parsers can catch an optional format's ImportError. Require
+        # their matching usage header and a root module, not a quoted/logged
+        # example or an absent symbol/submodule in an installed package.
+        match = re.fullmatch(
+            r"([^\r\n]+): error: Could not import ([A-Za-z_]\w*)\. "
+            r"It can be installed by running (['\"])pip install ([A-Za-z0-9][A-Za-z0-9_.-]*)\3",
+            final_line)
+        if not match:
+            return None
+        program, module = match[1], match[2]
+        if (program != program.strip() or re.search(r"['\"\[\]]", program)
+                or ':' in program and not re.fullmatch(r'[A-Za-z]:[^:]+', program)):
+            return None
+        usage = next((line for line in reversed(lines[:-1]) if line.startswith('usage: ')), '')
+        if not re.match(r'^usage: ' + re.escape(program) + r'(?:[ \t]|$)', usage):
+            return None
+        # Never execute the printed advice: only our existing import mapping
+        # can identify its bare distribution, with normal declaration guards.
+        if import_distribution(module) != normalize_package(match[4]):
+            return None
+        return module, 'actual_cli_missing_module_error'
+    module = find_missing_module(terminal_missing_import(diagnostic))
+    return (module, 'actual_missing_module_error') if module else None
+
+
 def repair_requirement(stderr, plan, packet):
     # Missing symbols in an installed package indicate an API/version problem,
     # not an absent dependency. Do not download a different package blindly.
-    stderr = terminal_missing_import(stderr or '')
-    if not stderr:
+    missing = _missing_dependency(stderr or '')
+    if not missing:
         return None
-    module = find_missing_module(stderr)
-    if not module or module in sys.stdlib_module_names:
+    module, source = missing
+    if module in sys.stdlib_module_names:
         return None
     inventory = packet['file_inventory']
     declarations = declared_requirements(module, plan['requirements'].get('author', []))
@@ -76,7 +106,7 @@ def repair_requirement(stderr, plan, packet):
                else [])
     return {'module': module, 'package': package, 'requirement': requirement,
             'additions': additions, 'requirement_options': options, 'author_declaration': declared,
-            'source': 'actual_missing_module_error'}
+            'source': source}
 
 
 @serialized_recovery

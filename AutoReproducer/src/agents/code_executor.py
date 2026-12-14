@@ -100,6 +100,7 @@ def _safe_install_diagnostic(value) -> str:
 
     URLs may carry secrets in userinfo, query strings, or path segments. Keep
     only their scheme/host (except the fixed public package-index URLs).
+    Quoted credential values keep their delimiters for JSON/source evidence.
     """
     text = str(value or "")
 
@@ -114,10 +115,28 @@ def _safe_install_diagnostic(value) -> str:
         except ValueError:
             return "[URL removed]"
 
-    text = re.sub(r"https?://[^\s<>\"']+", safe_url, text, flags=re.I)
+    # pip also logs VCS/direct references, including git+ssh and file URLs.
+    text = re.sub(r"[a-z][a-z0-9+.-]*://[^\s<>\"']+", safe_url, text, flags=re.I)
+    text = re.sub(r"\b[\w.+-]+@[\w.-]+:[^\s<>\"']+", "[SSH reference removed]", text)
+
+    def redact_value(match):
+        prefix, raw = match.groups()
+        if raw[:1] in {'"', "'"}:
+            quote = raw[0]
+            return prefix + quote + '[REDACTED]' + quote
+        if re.search(r'''["']\s*:\s*$''', prefix):
+            # Valid JSON also permits a number, boolean or null as a secret.
+            return prefix + '"[REDACTED]"'
+        return prefix + '[REDACTED]'
+
     text = re.sub(
-        r"(?i)(\b(?:authorization|(?:access[_-]?)?token|password|api[_-]?key)\s*[:=]\s*)"
-        r"(?:Bearer\s+|Basic\s+)?[^\s,;]+", r"\1[REDACTED]", text)
+        r'''(?i)(\b(?:[A-Za-z0-9]+[_-])*(?:authorization|(?:access[_-]?)?token|password|api[_-]?key)["']?\s*[:=]\s*)'''
+        r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|'''
+        r'''(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?=\s*[,}\]])|'''
+        r'''(?:Bearer|Basic)\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;]+)|[^\s,;]+)''',
+        redact_value, text)
+    text = re.sub(r'''(?i)\b(?:Bearer|Basic)\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;"']+)''', "[REDACTED authorization]", text)
+    text = re.sub(r"\bsk-[A-Za-z0-9_-]{12,}", "[REDACTED]", text)
     return text
 
 
@@ -2045,11 +2064,42 @@ class CodeExecutorAgent(BaseAgent):
                     except (KeyboardInterrupt, SystemExit):
                         status = 'cancelled'
                         raise
+                    except subprocess.TimeoutExpired:
+                        status = 'timeout'
+                        raise
                     finally:
-                        monitor.finish(status)
-                        self._dependency_install_monitor = previous
+                        try:
+                            monitor.finish(status)
+                        finally:
+                            # Retain pip's verbose build context before the
+                            # enclosing scratch owner removes the log.
+                            try:
+                                self._retain_dependency_install_log(work, status)
+                            except BaseException:
+                                # Archival must not replace the install result,
+                                # timeout, cancellation or scratch cleanup.
+                                pass
+                            self._dependency_install_monitor = previous
                 return self._invoke_dependency_command(command, timeout=timeout, env=env)
         return self._invoke_dependency_command(command, timeout=timeout, env=env)
+
+    def _retain_dependency_install_log(self, work, status):
+        from src.dependency_install_evidence import archive_install_log
+        root = getattr(self, '_dependency_install_evidence_root', None)
+        if root is None:
+            # Standalone supplemental installs have no retained preparation
+            # directory. Keep their logs outside the ephemeral heal workdir.
+            root = self._dependency_lock_root() / '.pip-install-evidence'
+        installation_id = work.name.removeprefix('install-')
+        try:
+            receipt = archive_install_log(work, root, installation_id, status,
+                                          redact=_safe_install_diagnostic)
+        except BaseException:
+            receipt = {'status': 'failed', 'installation_id': installation_id,
+                       'installation_status': status, 'reason': 'archive_unavailable',
+                       'complete': False, 'truncated': False}
+        self.env_config = getattr(self, 'env_config', None) or {}
+        self.env_config.setdefault('dependency_install_logs', []).append(receipt)
 
     def _record_pip_cleanup(self, receipt):
         self.env_config = getattr(self, 'env_config', None) or {}
@@ -2373,6 +2423,8 @@ class CodeExecutorAgent(BaseAgent):
         mock_mode=True 时跳过真实安装（mock 演示不触网、不装大包）。
         """
         env_config = getattr(self, "env_config", None) or {}
+        if install_kind == 'reqs':
+            self._dependency_install_evidence_root = Path(workdir) / 'dependency_install_logs'
         reqs = (requirements_override if requirements_override is not None else
                 env_config.get("requirements_txt") or "").strip()
         if not reqs:
@@ -2543,6 +2595,7 @@ class CodeExecutorAgent(BaseAgent):
                     timeout_s = LOCAL_CPU_PIP_TIMEOUT
                 self.log("install_deps", "RUNNING",
                          f"第 {attempt} 轮依赖安装（安装进程总时限 {timeout_s}s）: {_safe_install_diagnostic(index)}")
+                log_start = len(env_config.get('dependency_install_logs', []))
                 try:
                     res = (subprocess.CompletedProcess(cmd, 0, 'All resolved wheels reused', '')
                            if layer and not layer['installed_packages'] else
@@ -2582,6 +2635,9 @@ class CodeExecutorAgent(BaseAgent):
                                  "health_diagnostic": health_error or "",
                                  "failure_kind": health_failure_kind or _install_failure_kind(health_error or detail, timed_out, reqs)
                                      if exit_code != 0 or health_error else None})
+                install_logs = env_config.get('dependency_install_logs', [])
+                if len(install_logs) > log_start:
+                    attempts[-1]['install_log'] = install_logs[log_start]
                 if health_error:
                     if health_failure_kind == 'native_abi_incompatible':
                         break

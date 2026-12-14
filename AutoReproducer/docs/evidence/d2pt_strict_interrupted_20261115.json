@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-15T12:35:00.077217+00:00",
+  "scope": "Interrupted strict-request regression after a valid unused-paper ordinary browser trial.",
+  "strict_validation_passed": false,
+  "full_training_completed": false,
+  "state": "ERROR",
+  "reason": "Strict loader source binding rejected unchanged CRLF entrypoint because read_text converted it to LF; ordinary fallback duplicate was stopped through product controls.",
+  "raw_entry_sha256": "c4e35fd15ff912915a192e9748023bcb85f92252da4a6f5399b039ede699cfa3",
+  "source_packet_sha256": "c4e35fd15ff912915a192e9748023bcb85f92252da4a6f5399b039ede699cfa3",
+  "raw_text_matches_source_packet": true,
+  "normalized_text_matches_source_packet": false,
+  "crlf_count": 182,
+  "cancellation": {
+    "source": "agent",
+    "requested_at": "2026-11-15T12:25:01.835729+00:00"
+  },
+  "cleanup": {
+    "status": "released",
+    "removed": [
+      {
+        "path": "repository",
+        "bytes": 1251045516
+      }
+    ],
+    "freed_bytes": 1261550037,
+    "remaining": [],
+    "errors": [],
+    "training_python": {
+      "status": "released",
+      "removed": [
+        {
+          "path": "D:\\code\\AutoReproducer\\AutoReproducer\\data\\recovery\\d1209f2932774eceb2193b8b325fbcb5\\training_python",
+          "bytes": 10504521
+        }
+      ],
+      "errors": [],
+      "freed_bytes": 10504521
+    },
+    "docker": {
+      "status": "released",
+      "removed": [],
+      "errors": []
+    },
+    "runtime_downloads": {
+      "status": "released",
+      "removed": [],
+      "freed_bytes": 0,
+      "errors": []
+    }
+  },
+  "owner_finished": true,
+  "evidence": [
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/d2pt_strict_web_20261115_full_result.json",
+      "sha256": "41b0aad77d432cbe97b290be428890559f45f39ec1a112d42b80af24c928fd1e"
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runs/repository_15553fb897294b93b1c3e23830be850c/strict_rejection_packet_2.json",
+      "sha256": "5ae45ba92f1d16784714642be4baf2de5044d3d8603dfb13ae7ec1ab88e252c3"
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runs/repository_15553fb897294b93b1c3e23830be850c/environment_cleanup.json",
+      "sha256": "344bba547b8f5d0d66b6a195ad7fbdacde7d98c497085eeef2174111b80ec620"
+    },
+    {
+      "path": "data/recovery/d1209f2932774eceb2193b8b325fbcb5/runtime/progress_1794745172535.control.json",
+      "sha256": "b400a19d3b350c15a122997d625276d7e834345ebd891d41e4218e068af823ab"
+    }
+  ]
+}

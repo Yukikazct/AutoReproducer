@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "source_sha256": "e55fdfba8941baf29f2c243b2d4e4245707c471a1194881b07f708d634bf1272",
+  "changes": [
+    "CLI missing-import repair requires a matching usage/program header and root import, keeping install advice as evidence only.",
+    "Literal str.format output targets contribute only their first known directory prefix; author expressions are never executed."
+  ],
+  "regression": {
+    "passed": 337,
+    "skipped": 13,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_seconds": 31.85,
+    "source_unchanged": true,
+    "tests": [
+      "tests/test_author_runtime_dependencies.py",
+      "tests/test_author_self_repair.py",
+      "tests/test_author_repair_cleanup.py",
+      "tests/test_author_outputs.py",
+      "tests/test_author_output_capture.py",
+      "tests/test_author_execution_plan.py",
+      "tests/test_author_experiment_selection.py"
+    ],
+    "skips": [
+      {
+        "name": "test_native_checkpoint_parents_exist_before_complete_author_series",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[print(\"import only\")\\n-True]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise RuntimeError(\"author failed\")\\n-False]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise SystemExit(0)\\n-True]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise SystemExit(1)\\n-False]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise SystemExit(\"error\")\\n-False]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_full_service_observes_original_training_and_never_claims_paper_reproduction[False-False]",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_full_service_observes_original_training_and_never_claims_paper_reproduction[True-False]",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_full_service_observes_original_training_and_never_claims_paper_reproduction[False-True]",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_repository_root_namespace_executes_unchanged_local_author_modules[from signals.author_model import SignalModel]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_repository_root_namespace_executes_unchanged_local_author_modules[from signals import author_model\\nSignalModel = author_model.SignalModel]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_code_execution_without_full_data_provenance_stays_explicitly_unverified",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_full_service_extracts_original_data_before_actual_training",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      }
+    ]
+  },
+  "scope": "Generic affected regression only; no claim of current full-suite/native cache/scientific acceptance. Prior272/1 and318/13 receipts refer to earlier overlapping generations.",
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/cli_output_integrated_verified_20261116/regression_receipt.json",
+      "sha256": "334132b58366d758dede06d142f6084e2352a490a00b84b1e65b667b16f7d8c7",
+      "bytes": 51798
+    },
+    {
+      "path": ".tmp/acceptance_20261115/cli_output_integrated_verified_20261116/regression.xml",
+      "sha256": "887873479e636f5260e130d933351d24a1ecba0527475cfb0fe204a932ff1cb3",
+      "bytes": 66135
+    },
+    {
+      "path": ".tmp/acceptance_20261115/cli_output_integrated_verified_20261116/regression.log",
+      "sha256": "fb2e877732c722af8ee3c032ac791442e55d4bad0a1cf39373df52b52995a7bd",
+      "bytes": 857
+    },
+    {
+      "path": ".tmp/acceptance_20261115/cli_output_integrated_regression_20261116.py",
+      "sha256": "540a27eea5b120c3e64b10834c46630c6e2832c034ba4cfee54d9f6d0a6c1dba",
+      "bytes": 3969
+    },
+    {
+      "path": ".tmp/literal_format_output_candidate_20261116/receipt.json",
+      "sha256": "4cdcdef83158f522a6e444dd7503ccc70ef36655e62c0b8411ccd0c384e6e7c2",
+      "bytes": 6918
+    },
+    {
+      "path": ".tmp/acceptance_20261115/cli_dependency_candidate_20261116/candidate_receipt.json",
+      "sha256": "025657a253739e09abb802097224b05b702284caa3667a87a74c2a96167fff66",
+      "bytes": 2478
+    },
+    {
+      "path": ".tmp/acceptance_20261115/cli_output_peer_review_20261116.json",
+      "sha256": "dcc74b33ae46aa1980b56c44608a073f0a85ba53fd1c7bf4a5a45f6f52ce919d",
+      "bytes": 3070
+    }
+  ],
+  "independent_readonly_review": "No new blocker; seven boundary probes, affected XML and212 product files rehashed. No author execution or API call."
+}

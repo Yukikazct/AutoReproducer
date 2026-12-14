@@ -14,10 +14,12 @@ import threading
 
 
 from src.repository_routing import REZERO_PROFILE_ID
+from src.conv_arithmetic import PROFILE as CONV_PROFILE_ID
 
 
 PDF_INPUT_API_VERSION = 3
-REPOSITORY_ENTRYPOINT_API_VERSION = 2
+REPOSITORY_ENTRYPOINT_API_VERSION = 4
+_FRESH_PROFILES = frozenset((REZERO_PROFILE_ID, CONV_PROFILE_ID))
 _load_lock = threading.RLock()
 _project_root = Path(__file__).resolve().parents[1]
 
@@ -45,7 +47,7 @@ def _isolated_source(relative, prefix):
 
 def load_repository_profiles():
     current = importlib.import_module("src.repository_profiles")
-    if REZERO_PROFILE_ID in vars(current).get("PROFILE_LABELS", {}):
+    if _FRESH_PROFILES.issubset(vars(current).get("PROFILE_LABELS", {})):
         return current
     return _isolated_source("src/repository_profiles.py", "src._repository_profiles_pdf_v1")
 
@@ -56,7 +58,7 @@ def profile_labels():
 
 def get_profile(profile_id):
     # Preserve existing public injection points for old supported profiles.
-    if profile_id != REZERO_PROFILE_ID:
+    if profile_id not in _FRESH_PROFILES:
         return importlib.import_module("src.repository_profiles").get_profile(profile_id)
     return load_repository_profiles().get_profile(profile_id)
 
@@ -80,7 +82,7 @@ def load_repository_backend():
             bound.apply_defaults()
             request = dict(bound.arguments)
             generic_pdf = bool(request.get("pdf_path") and not request.get("experiment_profile"))
-            if ((request.get("experiment_profile") != REZERO_PROFILE_ID and not generic_pdf)
+            if ((request.get("experiment_profile") not in _FRESH_PROFILES and not generic_pdf)
                     or request.get("mock_mode") or request.get("_managed_runtime")):
                 return original(*args, **kwargs)
             progress_path = request.pop("progress_path")
@@ -108,11 +110,11 @@ def background_entrypoint(previous_background):
                 # The established background rejection path owns invalid inputs.
                 return previous_background(progress_path, **request)
             profile = resolved.get("experiment_profile")
-            if profile == REZERO_PROFILE_ID:
+            if profile in _FRESH_PROFILES:
                 request = {**request, "experiment_profile": profile,
                            "pdf_resolution": resolved["pdf_resolution"]}
         generic_pdf = bool(request.get("pdf_path") and not profile)
-        if (profile == REZERO_PROFILE_ID or generic_pdf) and not request.get("mock_mode"):
+        if (profile in _FRESH_PROFILES or generic_pdf) and not request.get("mock_mode"):
             return load_repository_backend().run_pipeline_background(progress_path, **request)
         return previous_background(progress_path, **request)
     return dispatch

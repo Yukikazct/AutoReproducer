@@ -11,6 +11,10 @@ from src.discovered_repository_plan import (PlanEvidenceError, _canonical, _cita
     _effective_author_parameters)
 
 
+_ALIGNMENT_STATUSES = ('matched', 'conflict', 'insufficient')
+_SCHEMA_FAILURE_LIMIT = 3
+
+
 PROTOCOL_SCHEMA = {
     'version': 1,
     'method': {'name': 'actual method', 'variant': 'exact variant', 'citations': ['evidence IDs']},
@@ -29,7 +33,7 @@ PROTOCOL_SCHEMA = {
                  'table_context': 'method row, dataset column, table/page', 'citations': ['PDF evidence IDs']}],
     'implementation': {'argv': ['python', 'author_entry.py', 'documented author flags'], 'cwd': '.',
                         'device': 'cpu|cuda', 'citations': ['repository evidence IDs']},
-    'alignment': {'status': 'matched|conflict|insufficient', 'reason': 'specific source relationships or missing facts',
+    'alignment': {'status': '|'.join(_ALIGNMENT_STATUSES), 'reason': 'specific source relationships or missing facts',
                   'citations': ['PDF and repository evidence IDs']},
 }
 
@@ -38,7 +42,14 @@ def validate_experiment_protocol(payload, packet, workspace):
     if not isinstance(payload, dict) or payload.get('version') != 1:
         raise PlanEvidenceError('Experiment protocol must use version 1')
     alignment = payload.get('alignment')
-    if isinstance(alignment, dict) and alignment.get('status') in {'conflict', 'insufficient'}:
+    status = alignment.get('status') if isinstance(alignment, dict) else None
+    if not isinstance(status, str) or status not in _ALIGNMENT_STATUSES:
+        observed = ('missing' if isinstance(alignment, dict) and 'status' not in alignment
+                    else repr(status)[:160] if isinstance(alignment, dict) else 'alignment is not an object')
+        raise PlanEvidenceError('Experiment protocol field alignment.status is required and must be one of '
+            + ', '.join(_ALIGNMENT_STATUSES) + '; received ' + observed
+            + '. A positive protocol needs explicit matched; status cannot be inferred from its reason or citations.')
+    if status in {'conflict', 'insufficient'}:
         # A missing protocol cannot truthfully populate the positive schema.
         # Validate the rejection's sources without forcing invented fields.
         reason, ids = alignment.get('reason'), alignment.get('citations')
@@ -161,8 +172,6 @@ def validate_experiment_protocol(payload, packet, workspace):
             raise PlanEvidenceError('Selected experiment parameter conflicts with its actual author command/default: '
                                     + parameter['name'])
     alignment = payload['alignment']
-    if alignment.get('status') not in {'matched','conflict','insufficient'}:
-        raise PlanEvidenceError('Protocol must distinguish match, conflict and missing information')
     accepted = deepcopy(payload)
     from src.experiment_request import bind_experiment_request
     try:
@@ -217,11 +226,12 @@ class ExperimentProtocolAgent(BaseAgent):
         if self.llm is None or getattr(self.llm, 'mock_mode', False):
             raise PlanEvidenceError('Experiment protocol selection requires a real model')
         feedback = ''
+        read_feedback = ''
         failures = []
         requests = 0
         text_requests = dataset_requests = 0
         automatic_source_reads = 0
-        while len(failures) < 2:
+        while len(failures) < _SCHEMA_FAILURE_LIMIT:
             prompt = ('Select one complete experimental protocol before generating any execution steps. '
                 'If experiment_request is present, select its requested method and dataset rather than another '
                 'smaller experiment. Use those names in method.name/dataset.name, retaining the source variant '
@@ -264,6 +274,8 @@ class ExperimentProtocolAgent(BaseAgent):
                 'until the original natural return, even when that function deletes or overwrites its model. '
                 'This scope:{path,function,selection} completes ONE native run per original function invocation; '
                 'trace the actual callers and require every paper repetition. An epoch loop is not a repetition loop. '
+                'Every positive complete protocol must explicitly include alignment.status="matched". '
+                'Never omit alignment.status or infer it from reason/citations. '
                 'When paper and code conflict or required information is absent, use alignment.status=conflict or insufficient '
                 'and keep the reason consistent with that status. To establish a split conflict, cite what '
                 'actually specifies incompatible sample membership or construction; a benchmark setting name '
@@ -310,7 +322,14 @@ class ExperimentProtocolAgent(BaseAgent):
                 'When a function setting shares a name with a CLI field, use function_name.parameter for the function setting. '
                 'Dynamic configuration expressions are unsupported. Copy each evidence ID exactly from the supplied map. '
                 'Do not copy quotations. Schema:\n' + _canonical(PROTOCOL_SCHEMA) + '\n'
-                + ('Prior schema/citation feedback:\n' + feedback + '\n' if feedback else '')
+                + ('Prior schema/citation feedback (all failed responses, not source evidence):\n'
+                   + _canonical(failures) + '\nReturn the complete corrected JSON object, not a patch or '
+                   'only the repaired field. Preserve all other evidence fields, original command, training '
+                   'settings, references and repetitions while correcting the named structural/citation issues. '
+                   'Recheck every required field after a citation repair. Choose alignment.status from the '
+                   'original evidence; never assume matched to make validation pass. Alignment schema: '
+                   + _canonical(PROTOCOL_SCHEMA['alignment']) + '\n' if failures else '')
+                + ('Source-reading progress:\n' + read_feedback + '\n' if read_feedback else '')
                 + 'Current remaining read rounds: text=' + str(2-text_requests)
                 + ', NPZ=' + str(2-dataset_requests) + '. '
                 'When a kind is exhausted, do not request that kind again; return a complete protocol '
@@ -330,7 +349,7 @@ class ExperimentProtocolAgent(BaseAgent):
                     requests += 1
                     text_requests += int(text)
                     dataset_requests += int(dataset)
-                    feedback = _source_request_progress(names, packet, text_requests, dataset_requests)
+                    read_feedback = _source_request_progress(names, packet, text_requests, dataset_requests)
                     continue
                 while True:
                     try:

@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-16T05:43:01.168151+00:00",
+  "kind": "generic_protocol_repair_and_pip_install_evidence",
+  "source_sha256": "889cbf5fc17141b3a4ac49fae8a394c567f36988242824fc87b5b6895ee089f4",
+  "product_files": 214,
+  "changes": {
+    "protocol": "Explicit alignment.status required before source analysis; complete corrected JSON with bounded prior failure feedback; at most3schema failures, independent2text/2NPZread budgets. No inferred matched, citation ID replacement, or weaker numerical/source/training/selection/repetition rules.",
+    "installation": "Owned pip verbose log archived sanitized before scratch cleanup. 8MiB sanitized output cap and32MiB source read cap; truncated source drops incomplete boundary lines and marks incomplete_source/completefalse. Independent attempt directories, atomic save, SHA256/bytes and existing installation-attempt reference. Missing log/unsafe path/archive failure does not replace original success,error,timeout,cancellation or cleanup."
+  },
+  "pytest": {
+    "passed": 358,
+    "skipped": 21,
+    "failures": 0,
+    "errors": 0,
+    "pytest_elapsed_s": 80.4,
+    "xml_elapsed_s": "80.131",
+    "test_files": [
+      "tests/test_experiment_protocol.py",
+      "tests/test_dependency_install_evidence.py",
+      "tests/test_owned_dependency_commands.py",
+      "tests/test_dependency_install_retry.py",
+      "tests/test_code_executor_deps.py",
+      "tests/test_code_executor_retry_feedback.py",
+      "tests/test_dependency_install_monitor.py",
+      "tests/test_discovered_repository_runtime.py",
+      "tests/test_strict_validation.py",
+      "tests/test_strict_validation_service.py",
+      "tests/test_strict_validation_entrypoint.py",
+      "tests/test_frontend_dependency_install_progress.py"
+    ],
+    "product_and_tests_unchanged": true,
+    "skip_reason": "Dedicated native CPU Torch/NumPy cache not configured; skipped tests do not establish native runtime compatibility.",
+    "overlap_policy": "Not added to previous generations or overlapping small suites."
+  },
+  "independent_probes": [
+    {
+      "kind": "protocol_structure_and_read_budget",
+      "passed": 14,
+      "failed": 0,
+      "path": ".tmp/acceptance_20261116/protocol_repair_independent_probe_20261116.json",
+      "sha256": "4df526d3ab6d7dd334192e87a0f73b789408980a437daa8127d34a90c656ff0f",
+      "bytes": 7040
+    },
+    {
+      "kind": "pip_sanitization_bounds_paths_and_outcome_isolation",
+      "passed": 16,
+      "failed": 0,
+      "path": ".tmp/acceptance_20261116/pip_log_archive_independent_probe_20261116.json",
+      "sha256": "51640bc56df11703d625acac429fc30bc77ff666075aa3cc7e78b14d1ad54f20",
+      "bytes": 5999
+    }
+  ],
+  "files": [
+    {
+      "path": "src/agents/experiment_protocol.py",
+      "sha256": "460f5b0cbeb0bd367f3424b2fff1e3d724ea12e99aefd1672f406363d945eaf3",
+      "bytes": 29677
+    },
+    {
+      "path": "src/agents/code_executor.py",
+      "sha256": "3263045122ce9a6224bbded33a86971324261766d3e307ccf4df1accf339faf3",
+      "bytes": 171764
+    },
+    {
+      "path": "src/dependency_install_evidence.py",
+      "sha256": "825620db6177c08b7712d0d3e690e12ddcd590451fa52b90a7ce256815fb5723",
+      "bytes": 6891
+    },
+    {
+      "path": "tests/test_experiment_protocol.py",
+      "sha256": "a480ada565a1401180ca31f24d9a26715e4917defad8903ad2f3fb8a72092435",
+      "bytes": 34022
+    },
+    {
+      "path": "tests/test_dependency_install_evidence.py",
+      "sha256": "9eed442494c5b1f6fbdb4839207556e4a450110b075a3f30d66b1af35063f8e1",
+      "bytes": 7846
+    },
+    {
+      "path": "tests/test_owned_dependency_commands.py",
+      "sha256": "86b25d40e637dea649f103c494cb2b85c1ca75ccfa88cddbad1243e670d33406",
+      "bytes": 14981
+    },
+    {
+      "path": "tests/test_dependency_install_retry.py",
+      "sha256": "02062df0116be4ee8613b9a26824fcedb8701a3a0cf400da503852f25bfc2a83",
+      "bytes": 37998
+    }
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_regression_20261116.py",
+      "sha256": "2710f9e1e541a148b502af772407b07bc62227df15da36aba038cbf4958acc23",
+      "bytes": 4166
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_verified_20261116/regression_receipt.json",
+      "sha256": "11b33fdd432514a37cb4a69ce5cfda5daa25e76340e9a7187409fc90305c69ce",
+      "bytes": 55014
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_verified_20261116/regression.xml",
+      "sha256": "17eecb2452d45846f672c767604b9dc177c222698a72457e30bf564ad7cc646d",
+      "bytes": 68025
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_verified_20261116/regression.log",
+      "sha256": "3a94319b16f6e308f53e9ab83443cc88058dfb51d807b985b6159d74be4d1e89",
+      "bytes": 948
+    },
+    {
+      "path": ".tmp/acceptance_20261116/protocol_install_verified_20261116/command.ps1",
+      "sha256": "43e5db6d0a1cef183204bf90e6c9afc9c5a9b381c07654668158374d6a17c1d7",
+      "bytes": 187
+    }
+  ],
+  "real_failure_preserved": [
+    "docs/evidence/chebnetii_latest_strict_20261116.json",
+    "docs/evidence/cgnn_launcher_regression_20261116.json"
+  ],
+  "scope": "Generic product regression evidence only. No author source/command injection, dependency pin change, metric rewrite, paper acceptance or new independent holdout success is asserted by these tests."
+}

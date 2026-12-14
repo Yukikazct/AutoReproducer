@@ -29,17 +29,12 @@ def app_factory(tmp_path, monkeypatch):
     return make, probe
 
 
-def docker_toggle(app):
-    return next(toggle for toggle in app.sidebar.toggle if "Docker" in toggle.label)
-
-
 @pytest.mark.parametrize("input_mode", ["论文标题", "上传PDF", "官方仓库预设"])
-def test_author_inputs_disable_docker_even_when_engine_is_available(app_factory, input_mode):
+def test_author_inputs_hide_docker_even_when_engine_is_available(app_factory, input_mode):
     make, probe = app_factory
     app = make(input_mode)
     assert not app.exception, app.exception
-    assert docker_toggle(app).disabled is True
-    assert docker_toggle(app).value is False
+    assert not any("Docker" in toggle.label for toggle in app.sidebar.toggle)
     assert app.session_state["use_docker"] is False
     assert "本地受控进程" in " ".join(item.value for item in app.sidebar.caption)
     probe.assert_not_called()
@@ -49,7 +44,7 @@ def test_mock_mode_clears_stale_docker_selection_without_probe(app_factory):
     make, probe = app_factory
     app = make(mock_mode=True)
     assert not app.exception, app.exception
-    assert docker_toggle(app).disabled is True
+    assert not any("Docker" in toggle.label for toggle in app.sidebar.toggle)
     assert app.session_state["use_docker"] is False
     assert any("Mock 模式不执行真实代码" in item.value for item in app.sidebar.caption)
     probe.assert_not_called()

@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "recorded_utc": "2026-11-15T13:10:41.139756+00:00",
+  "scope": "Failed same-frozen-product unused-paper campaign. No original optimizer training or scientific acceptance.",
+  "source_sha256": "4177c8495ae190d56ceb15b491f0229517d4a7c1596606fc89a96067b0b914e7",
+  "source_unchanged_since_freeze": true,
+  "acceptance_passed": false,
+  "trials": [
+    {
+      "tag": "nagphormer_final_web_20261115",
+      "state": "ERROR",
+      "reason": "No compatible dgl==0.9 wheel in the Windows/Python/CUDA plan; author command never started.",
+      "repository": {
+        "url": "https://github.com/JHL-HUST/NAGphormer",
+        "revision": "dd709f935d42796adfec74a40443e316626f5433",
+        "source_files_rehashed": 11,
+        "source_unchanged": true
+      },
+      "source_repair_status": "pending",
+      "source_repair_reason": null,
+      "data_repair_attempts": 0,
+      "optimizer_updates": 0,
+      "paper_comparison_completed": false,
+      "cleanup_checks": {
+        "cleanup_released": true,
+        "cleanup_has_no_errors": true,
+        "cleanup_has_no_remaining": true,
+        "training_python_released": true,
+        "docker_released": true,
+        "runtime_downloads_released": true,
+        "dependency_files_removed": true,
+        "training_environments_removed": true,
+        "final_report_retained": true,
+        "report_result_archive_retained": true,
+        "run_report_retained": true,
+        "run_result_retained": true,
+        "cleanup_receipt_retained": true,
+        "source_workspace_retained": true,
+        "application_python_retained": true,
+        "cleanup_receipt_matches": true,
+        "run_result_cleanup_matches": true,
+        "report_result_archive_cleanup_matches": true
+      },
+      "evidence": [
+        {
+          "path": "data/recovery/ff68bac106df4357954cdd2dc5f97c0a/runtime/nagphormer_final_web_20261115_full_result.json",
+          "sha256": "04c99a283927f6976d3162c49e69d1ce302a4dda2669f0d19ad3d8dd229a2f6c"
+        },
+        {
+          "path": "data/recovery/ff68bac106df4357954cdd2dc5f97c0a/runtime/nagphormer_final_web_20261115_cleanup.json",
+          "sha256": "184710237d666e859fe7dadc8af4e358d0b3fb4afc29eed1c94611b225035ae4"
+        },
+        {
+          "path": "data/recovery/ff68bac106df4357954cdd2dc5f97c0a/runs/repository_d1f308d0c04a451b9286ff998327cfec/dataset.json",
+          "sha256": "27a91e85033fcccd8c727e45b4ed1e01bf66baeb4554f0b0fc5cecdc6c65b151"
+        },
+        {
+          "path": "data/recovery/ff68bac106df4357954cdd2dc5f97c0a/runs/repository_d1f308d0c04a451b9286ff998327cfec/experiment_spec.json",
+          "sha256": "56b9575e49ae9be9b4e4074ce1f949a80352e7f6a4399643ad9e3b2125f0c05d"
+        }
+      ]
+    },
+    {
+      "tag": "nagphormer_cpu_plain_web_20261115",
+      "state": "ERROR",
+      "reason": "CPU DGL1.1.2/Python3.11 installation succeeded; unchanged author command failed before training on missing datasetcora.pt although dataset/cora.pt was extracted.",
+      "repository": {
+        "url": "https://github.com/JHL-HUST/NAGphormer",
+        "revision": "dd709f935d42796adfec74a40443e316626f5433",
+        "source_files_rehashed": 11,
+        "source_unchanged": true
+      },
+      "source_repair_status": "not_applicable",
+      "source_repair_reason": "最终报错不是可自动修复的非协议敏感属性、关键字或已知标准库导入迁移错误。",
+      "data_repair_attempts": 0,
+      "optimizer_updates": 0,
+      "paper_comparison_completed": false,
+      "cleanup_checks": {
+        "cleanup_released": true,
+        "cleanup_has_no_errors": true,
+        "cleanup_has_no_remaining": true,
+        "training_python_released": true,
+        "docker_released": true,
+        "runtime_downloads_released": true,
+        "dependency_files_removed": true,
+        "training_environments_removed": true,
+        "final_report_retained": true,
+        "report_result_archive_retained": true,
+        "run_report_retained": true,
+        "run_result_retained": true,
+        "cleanup_receipt_retained": true,
+        "source_workspace_retained": true,
+        "application_python_retained": true,
+        "cleanup_receipt_matches": true,
+        "run_result_cleanup_matches": true,
+        "report_result_archive_cleanup_matches": true
+      },
+      "evidence": [
+        {
+          "path": "data/recovery/b34f2726d9b54d29b5ae0d0004a58b54/runtime/nagphormer_cpu_plain_web_20261115_full_result.json",
+          "sha256": "ddce77de3cafb74d3f70d46c8353b4f49d314beae39f44a7fc3614eb8e943e80"
+        },
+        {
+          "path": "data/recovery/b34f2726d9b54d29b5ae0d0004a58b54/runtime/nagphormer_cpu_plain_web_20261115_cleanup.json",
+          "sha256": "11255cdccc07a1cfe016538258614a8c1affe962017a726a467b4554c3db553e"
+        },
+        {
+          "path": "data/recovery/b34f2726d9b54d29b5ae0d0004a58b54/runs/repository_f1aa3e4d8b9f4cd7835588604b92d97f/dataset.json",
+          "sha256": "27a91e85033fcccd8c727e45b4ed1e01bf66baeb4554f0b0fc5cecdc6c65b151"
+        },
+        {
+          "path": "data/recovery/b34f2726d9b54d29b5ae0d0004a58b54/runs/repository_f1aa3e4d8b9f4cd7835588604b92d97f/experiment_spec.json",
+          "sha256": "8edca4314e6e6d724ef2e6afefe385dcb8aeb2edf4c2718e46407aff3b0868bb"
+        }
+      ]
+    }
+  ],
+  "browser_configuration_only_failure": {
+    "tag": "nagphormer_cpu_web_20261115",
+    "task_submitted": false,
+    "reason": "Existing browser harness collaboration-option selector timed out before task submission."
+  },
+  "remaining_support_limit": "Automatic source compatibility edits preserve AST literal/path expressions; author-data recovery does not currently accept .pt. No product code, frozen plan or source data was changed to force this paper through."
+}

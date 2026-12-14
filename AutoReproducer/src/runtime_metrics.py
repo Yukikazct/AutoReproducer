@@ -19,6 +19,11 @@ _METRIC_RE = re.compile(
     r"\.?\s*(?P<sep>[:：=])\s*(?P<value>" + NUMBER_PATTERN + r")(?![\w.])\s*(?P<percent>%)?",
     re.IGNORECASE,
 )
+_FINAL_PROSE_RE = re.compile(
+    r'^\s*(?:the\s+)?final\s+'
+    r'(?:(?P<split>test|eval|evaluation|validation|valid|val|train|training)\s+)?'
+    r'(?P<name>' + _METRIC_LABEL + r')\.?\s+is\s+'
+    r'(?P<value>' + NUMBER_PATTERN + r')\s*(?P<percent>%)?\s*\.?\s*$', re.I)
 _SUMMARY_RE = re.compile(
     r"(?<![\w.])(?P<name>" + _METRIC_LABEL + r")\.?"
     r"(?:\s+(?:of|over|across|from)\s+(?P<runs>\d+)\s+(?:runs|trials|seeds|repeats))?"
@@ -388,23 +393,28 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
         summaries = [*named_summaries, *(match for match in _SUMMARY_RE.finditer(line)
             if not any(named.start() <= match.start() < named.end() for named in named_summaries))]
         matches = [(match, True) for match in summaries]
+        prose = _FINAL_PROSE_RE.fullmatch(line)
+        if prose is not None:
+            matches.append((prose, False))
         matches += [(match, False) for match in _METRIC_RE.finditer(line)
                     if not any(summary.start() <= match.start() < summary.end() for summary in summaries)]
         matches.sort(key=lambda item: item[0].start())
         for index, (match, summary) in enumerate(matches):
             named_summary = match.re is _NAMED_SUMMARY_RE
+            final_prose = match.re is _FINAL_PROSE_RE
             # 脚本自印的论文参考值不能覆盖真实测量。
             prefix = re.split(r"[,;，；|]", line[previous_end:match.start()])[-1]
             previous_end = match.end()
             reference_prefix = re.split(r"[,;，；|]", line[:match.start()])[-1]
             if (_REFERENCE_RE.search(reference_prefix)
-                    or named_summary and (_REFERENCE_RE.search(line) or _NONOBSERVATION_RE.search(line))):
+                    or (named_summary or final_prose) and (
+                        _REFERENCE_RE.search(line) or _NONOBSERVATION_RE.search(line))):
                 continue
             # Several metrics can share one explicit split label, e.g.
             # "train loss:... acc:... | val loss:... acc:...". Inherit it
             # only within this delimited clause, using the nearest label.
             split_prefix = reference_prefix
-            if named_summary and match['split']:
+            if (named_summary or final_prose) and match['split']:
                 split_prefix += ' ' + match['split']
             name = norm_metric_key(match["name"])
             qualified = re.fullmatch(r"(test|eval|evaluation|validation|valid|val|train|training)_(.+)", name)
@@ -416,7 +426,7 @@ def parse_runtime_metrics(text, structured=None, expected_names=(), *, preserve_
                 continue
             if name not in known_names:
                 continue
-            stage = "final" if re.search(r"\bfinal\b|最终", prefix, re.I) else ""
+            stage = "final" if final_prose or re.search(r"\bfinal\b|最终", prefix, re.I) else ""
             split = ""
             splits = list(re.finditer(r"\b(?:test|eval|evaluation|validation|valid|val|train|training)\b|测试|评估|验证|训练",
                                       split_prefix, re.I))

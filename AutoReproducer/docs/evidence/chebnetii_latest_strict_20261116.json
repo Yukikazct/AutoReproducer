@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T05:26:22.666531+00:00",
+  "trial_kind": "cancelled_latest_source_strict_browser_regression",
+  "trial": "chebnetii_latest_strict_web_20261116",
+  "port": 8528,
+  "data_root": "data/recovery/d33d4a920491450dbd2d0f83c275124f",
+  "run_id": "repository_abdb01003f1e47f6a576851e7ea106b7",
+  "paper": "Convolutional Neural Networks on Graphs with Chebyshev Approximation, Revisited",
+  "repository": "https://github.com/ivam-he/ChebNetII",
+  "revision": "ded6c18cbe9673234071031767d17826ad632aca",
+  "pdf_sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+  "source_sha256": "fbf9de06a97c57bbe274a616c7785cdd815dbaddc4e5f776254efc7adce734de",
+  "product_files": 213,
+  "registry_entries": 78,
+  "independent_holdout": false,
+  "registry_status": "regression",
+  "terminal_state": "ERROR",
+  "execution_status": "interrupted",
+  "strict_requested": true,
+  "source_repair_requested": false,
+  "strict_status": "unavailable",
+  "strict_failure_kind": "model_structure_error",
+  "strict_reason": "No evidence-bound experiment protocol: Protocol must distinguish match, conflict and missing information",
+  "schema_failures_in_order": [
+    "Citation refers to an unknown source excerpt ID: repo_25904de21a7_0; existing similar IDs: repo_259004de21a7_0, repo_259004de21a7_4911, inventory_259004de21a7",
+    "Protocol must distinguish match, conflict and missing information"
+  ],
+  "failure_interpretation": [
+    "The first protocol response cited repo_25904de21a7_0 rather than the existing repo_259004de21a7_0 excerpt and was rejected.",
+    "The retry supplied an alignment object with citations and reason but omitted alignment.status. The evidence-bound protocol remained unavailable.",
+    "The backend continued through ordinary author_code_execution/author_process despite strict_validation=true. This is not strict validation and cannot reuse an earlier successful ChebNetII strict result.",
+    "The coordinating agent requested cancellation through product task control after observing the strict failure. The original interrupted result and partial output are retained."
+  ],
+  "last_alignment_keys": [
+    "citations",
+    "reason"
+  ],
+  "observed_capture_kind": "author_process",
+  "observed_plan_scope": "author_code_execution",
+  "actual_author_commands": [
+    {
+      "argv": [
+        "python",
+        "training.py",
+        "--net",
+        "ChebNetII",
+        "--dataset",
+        "Cora",
+        "--K",
+        "10",
+        "--prop_lr",
+        "0.001",
+        "--prop_wd",
+        "0.05",
+        "--dprate",
+        "0.8",
+        "--semi_rnd",
+        "True"
+      ],
+      "cwd": "main"
+    }
+  ],
+  "execution_attempts": [
+    {
+      "id": "train_chebnetii_cora_semi_rnd",
+      "success": false,
+      "exit_code": 130,
+      "executed": true,
+      "cancelled": true,
+      "timed_out": false,
+      "elapsed_s": 459.25
+    }
+  ],
+  "partial_original_run_outputs_count": 8,
+  "partial_original_run_outputs": [
+    {
+      "native_run_ordinal": 1,
+      "test_accuracy": 0.824
+    },
+    {
+      "native_run_ordinal": 2,
+      "test_accuracy": 0.825
+    },
+    {
+      "native_run_ordinal": 3,
+      "test_accuracy": 0.843
+    },
+    {
+      "native_run_ordinal": 4,
+      "test_accuracy": 0.804
+    },
+    {
+      "native_run_ordinal": 5,
+      "test_accuracy": 0.795
+    },
+    {
+      "native_run_ordinal": 6,
+      "test_accuracy": 0.809
+    },
+    {
+      "native_run_ordinal": 7,
+      "test_accuracy": 0.857
+    },
+    {
+      "native_run_ordinal": 8,
+      "test_accuracy": 0.816
+    }
+  ],
+  "partial_values_are_final_metrics": false,
+  "full_ten_native_runs_verified": false,
+  "optimizer_updates_measured": null,
+  "old_update_count_or_metrics_substituted": false,
+  "strict_capture_present": false,
+  "independent_model_reload_or_predictions_verified": false,
+  "final_paper_comparison_verified": false,
+  "paper_reference_for_context_percent": 82.42,
+  "production_final_difference_percentage_points": null,
+  "paper_metrics_verified": false,
+  "is_reproduced": null,
+  "strict_browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "integrity": {
+    "frozen_product_files_rehashed": 213,
+    "original_author_files_rehashed": 122,
+    "capture_source_hashes_rechecked": 122,
+    "raw_cora": {
+      "original_files_rehashed": 8,
+      "files_sha256": {
+        "main/data/cora/cora/raw/ind.cora.allx": "9419ba2f26f5c35243db64aba110e0f35a04851609e0dc5433450676ca6b8543",
+        "main/data/cora/cora/raw/ind.cora.ally": "2b998f5cc7fedc86e7f97ca2498f47a1ffc1462c29e2d578b23bf3f62b6e7d71",
+        "main/data/cora/cora/raw/ind.cora.graph": "58f13302f39dde8852dad6fe6d15b89b077b6d7f837626bce671ef80344b383d",
+        "main/data/cora/cora/raw/ind.cora.test.index": "297ce89af2b51a6a194181c7dbe1796c6a1cf9cd9349a88383b1b1e227867875",
+        "main/data/cora/cora/raw/ind.cora.tx": "b9afbaa4a400df991f6f02ef677e1e44da55ffc04801fd02f9e673987829226a",
+        "main/data/cora/cora/raw/ind.cora.ty": "41f5ac76596a1699cc33f53084a2419e92961c42bb75f36fc38e616d348532ad",
+        "main/data/cora/cora/raw/ind.cora.x": "23cfa55d91c6f624233f5eb7b6e3f141f1bd2b2ae39608a63cf5d084bb27baab",
+        "main/data/cora/cora/raw/ind.cora.y": "94465c14eb53e04ca262198dcbb2521ee8af60fb3f3d546cd6ca24a511b0e7d1"
+      },
+      "formal_dataset_provenance_verified": null
+    },
+    "formal_dataset_provenance_verified": false,
+    "source_registry_and_original_results_unchanged": true
+  },
+  "delivery": {
+    "final_report_present": false,
+    "browser_md_zip_downloads_verified": false,
+    "browser_reconnect_verified": false,
+    "scope": "Cancelled execution did not produce final report delivery evidence."
+  },
+  "cleanup": {
+    "progress_done": true,
+    "state": "ERROR",
+    "active_counts": {
+      "active_runs": 0,
+      "active_workers": 0,
+      "active_executions": 0
+    },
+    "control_state": "finished",
+    "cancellation_source": "agent",
+    "environment_status": "released",
+    "errors": [],
+    "remaining": [],
+    "standard_cleanup_passed": false,
+    "standard_cleanup_checks_passed": 14,
+    "standard_cleanup_checks_total": 18,
+    "standard_cleanup_failed_checks": [
+      "final_report_retained",
+      "report_result_archive_retained",
+      "run_report_retained",
+      "report_result_archive_cleanup_matches"
+    ],
+    "scope": "Confirms task/resource release independently of report-retention checks, which may fail after cancellation. The idle Streamlit server is separately owned and is not stopped by this audit."
+  },
+  "service_stop": {
+    "record": {
+      "path": ".tmp/acceptance_20261116/chebnetii_latest_strict_service_stop_20261116.json",
+      "sha256": "a73fc1357e5885579965ac4f4874218604737858f731af7588448cbd2ebbbd22",
+      "bytes": 1310
+    },
+    "stopped_by": "coordinating_agent",
+    "identity_checked_pids": [
+      29204,
+      29296,
+      29784
+    ],
+    "all_stopped": true,
+    "remaining": []
+  },
+  "audit": {
+    "final_v2": {
+      "path": ".tmp/acceptance_20261116/chebnetii_latest_strict_audit_20261116_v2.json",
+      "sha256": "cfd0cd4a3236dd530a4c0d14c3f1b5e92f844a74e87403b043fbdf4de294dcdb",
+      "bytes": 76842
+    },
+    "all_required_acceptance_evidence_verified": false,
+    "original_v1": {
+      "path": ".tmp/acceptance_20261116/chebnetii_latest_strict_audit_20261116.json",
+      "sha256": "f042c923384cbe1d620a862303192855e48ce48d08668df2c8efd3043738b58d",
+      "bytes": 76588
+    },
+    "v1_script_snapshot": {
+      "path": ".tmp/acceptance_20261116/audit_chebnetii_latest_strict_20261116_v1_snapshot.py",
+      "sha256": "3323a84193c4704dc4b945bdc893ea626524161d9b413581353e3651e7088c3b",
+      "bytes": 32498
+    },
+    "v1_correction": "Initial audit mechanically required repository_url on a historical regression entry. V2 selects the unique original PDF identity and separately checks observed official revision. Original audit preserved; scientific failure is unchanged."
+  },
+  "scope": "This latest213-file strict browser attempt was unavailable and cancelled after partial ordinary author execution. Eight printed native run values are partial evidence, not final ten-run metrics. Resource release and service stop passed; standard cleanup retains14/18 because no final report/archive exists. No fresh-paper, strict or scientific success is claimed.",
+  "references": [
+    {
+      "path": ".tmp/acceptance_20261116/audit_chebnetii_latest_strict_20261116.py",
+      "sha256": "be6cc24b7b40eddd9b08ba9dc09f55f1fcfd95b4c714acdc42d65858723ec695",
+      "bytes": 32822
+    },
+    {
+      "path": ".tmp/acceptance_20261116/audit_chebnetii_latest_strict_20261116_v1_snapshot.py",
+      "sha256": "3323a84193c4704dc4b945bdc893ea626524161d9b413581353e3651e7088c3b",
+      "bytes": 32498
+    },
+    {
+      "path": ".tmp/acceptance_20261116/chebnetii_latest_strict_audit_20261116.json",
+      "sha256": "f042c923384cbe1d620a862303192855e48ce48d08668df2c8efd3043738b58d",
+      "bytes": 76588
+    },
+    {
+      "path": ".tmp/acceptance_20261116/chebnetii_latest_strict_audit_20261116_v2.json",
+      "sha256": "cfd0cd4a3236dd530a4c0d14c3f1b5e92f844a74e87403b043fbdf4de294dcdb",
+      "bytes": 76842
+    },
+    {
+      "path": ".tmp/acceptance_20261116/chebnetii_latest_strict_service_stop_20261116.json",
+      "sha256": "a73fc1357e5885579965ac4f4874218604737858f731af7588448cbd2ebbbd22",
+      "bytes": 1310
+    },
+    {
+      "path": ".tmp/acceptance_20261116/write_chebnetii_latest_strict_evidence_20261116.py",
+      "sha256": "9908dad5b426025676315bfc636417b67310e8b228eec5be8aa1fae85adcc198",
+      "bytes": 10707
+    },
+    {
+      "path": ".tmp/chebnetii_latest_strict_service_20261116_service.json",
+      "sha256": "7cb1ebae7dc23541b04fe06e97252a532fc412069cdb959863355a3ee75b253f",
+      "bytes": 653
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/environment_cleanup.json",
+      "sha256": "0a36ba0e477f82a4d23457dadb2de1320e62e44db8a7048bd2d2b5b12938aebf",
+      "bytes": 697
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/experiment_spec.json",
+      "sha256": "b52241c4b65b5e5d4f6b16487a84047ddc7975cd9d7c3f9712f558ebb540c087",
+      "bytes": 93074
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/repo/_autorepro_capture/config.json",
+      "sha256": "4f1fd7e606159587a4184dde68e17d8dfd200fdee43798ea6a3a02c72f5db046",
+      "bytes": 15053
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/result.json",
+      "sha256": "fa9d20dc073601a6734c61db705b1be45c71a76d7f1cee612249f1303a488d19",
+      "bytes": 690091
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/source_packet.json",
+      "sha256": "e75ca9e2964f131e7c701b6a8a1b45732158e07ab6370685327a2ce9f948cb49",
+      "bytes": 323358
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/strict_rejection_packet.json",
+      "sha256": "1096e02149d2dbe15563677de9c0f9f24cda1676cf7429d756e6295cb63dd9c4",
+      "bytes": 242633
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runs/repository_abdb01003f1e47f6a576851e7ea106b7/strict_validation.json",
+      "sha256": "985dcc55269ae40094648b0ab393a29e4665784f306215b16f6e33bb3fd6ebf1",
+      "bytes": 5289
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runtime/chebnetii_latest_strict_web_20261116_cleanup.json",
+      "sha256": "092f0325c6c64702afb7d8e1bba396998ac2a29f3c778d22354826d51112deb5",
+      "bytes": 3042
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runtime/chebnetii_latest_strict_web_20261116_full_result.json",
+      "sha256": "8b8b31a1694c312ece74caf52cfa818f4afcf149716b36447e82e9e1bf352480",
+      "bytes": 690091
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runtime/chebnetii_latest_strict_web_20261116_request.json",
+      "sha256": "a67efb52c910e3e23f733f044e44ea7834313d766b01ffc4b74760f177b2247d",
+      "bytes": 35162
+    },
+    {
+      "path": "data/recovery/d33d4a920491450dbd2d0f83c275124f/runtime/progress_1794805746434.control.json",
+      "sha256": "6bed2342f2d0dc2d3c16dfab6f2b9250ef35719b39baf877887fa6e050fd5472",
+      "bytes": 464
+    },
+    {
+      "path": "data/runtime/chebnetii_latest_strict_20261116_source_freeze.json",
+      "sha256": "982d825ee693ffd6fc572afd613f40fcc81ab7d2081d2a1c67ee446b203a2e61",
+      "bytes": 32990
+    },
+    {
+      "path": "docs/paper_acceptance_registry.json",
+      "sha256": "e5247e3dd037dd04c8ab6da817797acdad423ad4351a823cdd7213f3d3a0cd06",
+      "bytes": 105688
+    },
+    {
+      "path": "examples/papers/pdf/chebnetii_independent_20261011_function.pdf",
+      "sha256": "c32e1ebcd886611ff66293f211e7f1b9e1ffebc6668a4b853de3bc0d2f357e37",
+      "bytes": 713026
+    }
+  ]
+}
