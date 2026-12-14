@@ -170,54 +170,6 @@ def test_repository_mode_never_downgrades_to_single_file_generation():
         raise RepositoryModeFallbackRejected("guard exists to be caught, not ignored")
 
 
-@pytest.mark.parametrize("profile_id", ["dlinear_etth1_smoke", "dlinear_etth1_reference"])
-def test_reviewed_repository_profile_builds_a_valid_plan(profile_id):
-    from src.repository_profiles import get_profile
-    profile = get_profile(profile_id)
-    plan = build(profile=profile["id"], steps=profile["steps"],
-                 repository=profile["repository"], dataset=profile["dataset"],
-                 limits=profile.get("budget"))
-    check, train = plan["steps"]
-    assert check["kind"] == "check" and check["depends_on"] == []
-    # The authors' entry point is mounted verbatim, not rewritten into one file.
-    assert train["argv"] == profile["steps"][1]["argv"]
-    assert train["depends_on"] == ["import_check"]
-    assert [a["path"] for a in train["artifacts"]] == ["results/*/checkpoint.pth",
-                                                       "results/*/pred.npy"]
-
-
-@pytest.mark.parametrize("adapter_id,profile_id", [("siren", "siren_camera_quick"),
-                                                   ("neural_ode", "neural_ode_spiral")])
-def test_method_profiles_split_train_and_eval_into_separate_steps(adapter_id, profile_id):
-    from src.method_profiles import method_profile
-    from src.repository_adapters import get_adapter
-    profile = method_profile(profile_id)
-    assert profile["adapter_id"] == adapter_id
-    plan = build(profile=profile["id"], steps=get_adapter(profile).steps(profile))
-    assert plan_step_ids(plan["steps"]) == ["import_check", "train", "evaluate"]
-    train, evaluation = plan["steps"][1:]
-    assert train["kind"] == "train" and train["depends_on"] == ["import_check"]
-    assert evaluation["kind"] == "eval" and evaluation["depends_on"] == ["train"]
-    # The evaluator is gated on the checkpoint the trainer declares, so a train step
-    # that produced nothing cannot surface as a confusing failure inside evaluate.py.
-    assert [r["path"] for r in evaluation["requires"]] == ["artifacts/checkpoint.pt",
-                                                           "artifacts/prediction.npy"]
-    assert [a["path"] for a in train["artifacts"]] == ["artifacts/checkpoint.pt",
-                                                       "artifacts/prediction.npy",
-                                                       "artifacts/training.json"]
-
-
-def test_a_standalone_evaluator_has_no_dangling_dependency():
-    from src.method_profiles import method_profile
-    from src.repository_adapters import get_adapter
-    profile = method_profile("siren_camera_quick")
-    # Holdout confirmation runs the evaluator by itself; dependencies are stamped in
-    # steps(), so the lone step must still form a valid plan.
-    standalone = get_adapter(profile).evaluation_step(profile, "holdout")
-    plan = build(profile=profile["id"], steps=[standalone])
-    assert plan["steps"][0]["depends_on"] == []
-
-
 def test_the_documented_plan_example_is_buildable_by_the_real_validator():
     # The design document is the contract reviewers read. A field rename in code and
     # the prose would then silently disagree, so the example is compiled here.

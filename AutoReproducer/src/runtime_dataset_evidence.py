@@ -1,7 +1,7 @@
 """Bind author-native dataset construction to observed complete framework files."""
 import ast
 
-from src.method_adapters import digest
+from src.artifact_io import digest
 from src.experiments.observe_datasets import real_dataset_path
 from src.safety.paths import workspace_path
 

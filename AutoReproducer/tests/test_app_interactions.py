@@ -51,6 +51,22 @@ def history_scan_app(tmp_path, monkeypatch):
     return at.run(), snapshot
 
 
+
+def _install_pdf_upload(monkeypatch, tmp_path):
+    from streamlit.runtime.uploaded_file_manager import UploadedFile, UploadedFileRec
+    from streamlit.proto.Common_pb2 import FileURLs
+    from test_pdf_input_routing import write_pdf
+    source = write_pdf(tmp_path / "fixture.pdf", ["Paper Title", "Abstract"])
+    payload = source.read_bytes()
+    upload = UploadedFile(UploadedFileRec("fixture", "fixture.pdf", "application/pdf", payload), FileURLs())
+
+    def uploaded(*args, **kwargs):
+        import streamlit as st
+        st.session_state[kwargs["key"]] = upload
+        return upload
+    return uploaded, payload
+
+
 def _open_history(at):
     load = next((button for button in at.button if button.key == "history_load"), None)
     if load is not None:
@@ -66,16 +82,12 @@ def _open_history(at):
 def test_hidden_history_does_not_scan_on_initial_render_or_input_switches(history_scan_app):
     at, snapshot = history_scan_app
     assert not at.exception
-    snapshot.assert_not_called()
-    snapshot.list_sessions.assert_not_called()
-    at.sidebar.radio(key="input_mode").set_value("上传PDF").run()
-    assert not at.exception
     assert len(at.sidebar.get("file_uploader")) == 1
+    assert not any(radio.key == "input_mode" for radio in at.sidebar.radio)
     snapshot.assert_not_called()
     snapshot.list_sessions.assert_not_called()
-    at.sidebar.radio(key="input_mode").set_value("官方仓库预设").run()
+    at.sidebar.toggle[0].set_value(True).run()
     assert not at.exception
-    assert at.sidebar.selectbox(key="experiment_profile").value == "dlinear_etth1_reference"
     snapshot.assert_not_called()
     snapshot.list_sessions.assert_not_called()
 
@@ -109,10 +121,12 @@ def test_existing_browser_tab_selection_survives_label_normalization(history_sca
     snapshot.assert_called_once()
 
 
-def test_start_is_accepted_before_uncached_history_work(history_scan_app, monkeypatch):
+def test_start_is_accepted_before_uncached_history_work(history_scan_app, monkeypatch, tmp_path):
     at, snapshot = history_scan_app
+    uploaded, _ = _install_pdf_upload(monkeypatch, tmp_path)
+    monkeypatch.setattr("streamlit.file_uploader", uploaded)
     at.sidebar.toggle[0].set_value(True).run()
-    at.sidebar.text_input(key="paper_title_input").set_value("Start promptly").run()
+    at.run()
     _open_history(at)
     del at.session_state["_history_storage"]
     order = []
@@ -166,43 +180,21 @@ def test_connection_button_shows_result_in_sidebar(app, monkeypatch, ok, message
     assert not app.exception
     probe.assert_called_once_with("http://localhost:1234", "test-key", "test-model")
     feedback = app.sidebar.success if ok else app.sidebar.error
-    assert any(message in item.value for item in feedback)
+    if "HTTP 401" in message:
+        assert any("HTTP 401" in item.value and "重新填写" in item.value for item in feedback)
+        assert all("invalid key" not in item.value for item in feedback)
+    else:
+        assert any(message in item.value for item in feedback)
     # 输入改动后，旧连接结果应失效。
     app.sidebar.text_input(key="llm_model").set_value("another-model").run()
     assert not app.sidebar.success
     assert not app.sidebar.error
 
 
-def test_pdf_mode_renders_uploader_and_switches_back(app):
-    app.sidebar.text_input(key="paper_title_input").set_value("My paper").run()
-    app.sidebar.radio(key="input_mode").set_value("上传PDF").run()
-    assert not app.exception
-    uploader = app.sidebar.get("file_uploader")
-    assert len(uploader) == 1
-    assert uploader[0].key == "pdf_uploader"
-    assert "paper_title_input" not in [item.key for item in app.sidebar.text_input]
-    app.sidebar.radio(key="input_mode").set_value("论文标题").run()
-    assert not app.exception
-    assert app.sidebar.text_input(key="paper_title_input").value == "My paper"
-    assert not app.sidebar.get("file_uploader")
-
-
-def test_pdf_mode_requires_file_even_if_title_was_entered(app, monkeypatch):
-    start = Mock()
-    monkeypatch.setattr(pipeline, "run_pipeline_background", start)
-    app.sidebar.text_input(key="paper_title_input").set_value("Previous title").run()
-    app.sidebar.radio(key="input_mode").set_value("上传PDF").run()
-    next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
-    assert not app.exception
-    start.assert_not_called()
-    assert any("请先上传PDF文件" in error.value for error in app.sidebar.error)
-
-
 def test_reconnected_deleted_upload_prompts_reupload_without_starting_worker(app, monkeypatch):
     from streamlit.runtime.uploaded_file_manager import DeletedFile
     start = Mock()
     monkeypatch.setattr(pipeline, "run_pipeline_background", start)
-    app.sidebar.radio(key="input_mode").set_value("上传PDF").run()
     # AppTest normally normalizes missing upload records before the full page
     # runs. Mirror the reconnect race: renderer returns None, stale state remains.
     def expired_uploader(*args, **kwargs):
@@ -217,85 +209,6 @@ def test_reconnected_deleted_upload_prompts_reupload_without_starting_worker(app
     assert not app.exception
     start.assert_not_called()
     assert any('请先上传PDF文件' in error.value for error in app.sidebar.error)
-
-
-def test_repository_preset_requires_real_mode(app, monkeypatch):
-    start = Mock()
-    monkeypatch.setattr(pipeline, "run_pipeline_background", start)
-    app.sidebar.toggle[0].set_value(True).run()
-    app.sidebar.radio(key="input_mode").set_value("官方仓库预设").run()
-    next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
-    assert not app.exception
-    start.assert_not_called()
-    assert any("关闭 Mock" in error.value for error in app.sidebar.error)
-
-
-def test_repository_preset_starts_without_llm_configuration(app, monkeypatch):
-    start = Mock()
-    monkeypatch.setattr(pipeline, "run_pipeline_background", start)
-    app.sidebar.toggle[0].set_value(False).run()
-    app.sidebar.radio(key="input_mode").set_value("官方仓库预设").run()
-    app.sidebar.text_input(key="llm_base_url").set_value("").run()
-    app.sidebar.text_input(key="llm_model").set_value("").run()
-    app.sidebar.checkbox(key="repository_prepare_only").set_value(True).run()
-    next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
-    assert not app.exception
-    start.assert_called_once()
-    kwargs = start.call_args.kwargs
-    assert kwargs["experiment_profile"] == "dlinear_etth1_reference"
-    assert kwargs["prepare_only"] is True
-    assert kwargs["mock_mode"] is False
-    assert kwargs["use_docker"] is False
-    assert not app.error
-
-
-def test_method_environment_preparation_does_not_require_api(app, monkeypatch):
-    start = Mock()
-    monkeypatch.setattr(pipeline, "run_pipeline_background", start)
-    app.sidebar.toggle[0].set_value(False).run()
-    app.sidebar.radio(key="input_mode").set_value("官方仓库预设").run()
-    app.sidebar.selectbox(key="experiment_profile").set_value("siren_camera_quick").run()
-    app.sidebar.selectbox(key="method_action").set_value("准备实验环境").run()
-    app.sidebar.text_input(key="llm_base_url").set_value("").run()
-    app.sidebar.text_input(key="llm_model").set_value("").run()
-    next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
-    assert not app.exception
-    start.assert_called_once()
-    kwargs = start.call_args.kwargs
-    assert kwargs["experiment_profile"] == "siren_camera_quick"
-    assert kwargs["prepare_environment"] is True
-    assert kwargs["prepare_only"] is False
-    assert kwargs["use_llm_review"] is False
-
-
-def test_method_success_is_not_paper_table_reproduction(app):
-    app.session_state["result"] = {"state": "COMPLETED", "data": {"validation": {
-        "status": "method_experiment_completed", "is_reproduced": None, "metric_records": [
-            {"name": "psnr", "value": 37.36, "unit": "dB", "split": "fit"}]}}}
-    app.run()
-    assert not app.exception
-    assert any("官方方法实验已完成" in item.value for item in app.success)
-    assert not any("论文数值验收通过" in item.value for item in app.success)
-
-
-def test_repository_preset_clears_stale_docker_and_starts_locally(app, monkeypatch):
-    start = Mock()
-    monkeypatch.setattr(pipeline, "run_pipeline_background", start)
-    app.sidebar.toggle[0].set_value(False).run()
-    app.sidebar.radio(key="input_mode").set_value("官方仓库预设").run()
-    docker = next(toggle for toggle in app.sidebar.toggle if "Docker" in toggle.label)
-    assert docker.disabled is True and docker.value is False
-    app.session_state["use_docker"] = True
-    app.run()
-    assert app.session_state["use_docker"] is False
-    docker = next(toggle for toggle in app.sidebar.toggle if "Docker" in toggle.label)
-    assert docker.disabled is True and docker.value is False
-    next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
-    assert not app.exception
-    start.assert_called_once()
-    assert start.call_args.kwargs["experiment_profile"] == "dlinear_etth1_reference"
-    assert start.call_args.kwargs["use_docker"] is False
-    assert not app.sidebar.error
 
 
 @pytest.mark.parametrize("terminal", ["COMPLETED", "ERROR"])
@@ -321,16 +234,18 @@ def test_terminal_progress_updates_controls_in_same_render(app, tmp_path, termin
 def test_numerical_mismatch_is_not_presented_as_reproduction_success(app, tmp_path):
     progress = tmp_path / "progress.jsonl"
     pipeline.ProgressStore(str(progress)).emit({"type": "done", "result": {
-        "state": "COMPLETED", "data": {"validation": {
-            "status": "not_reproduced", "result_level": "experiment_completed",
-            "reason": "MSE超出固定容差", "is_reproduced": False,
-        }},
+        "state": "COMPLETED", "data": {
+            "execution": {"executed": True, "success": True, "final": {"exit_code": 0, "success": True}},
+            "validation": {
+                "status": "not_reproduced", "result_level": "experiment_completed",
+                "reason": "MSE超出固定容差", "is_reproduced": False,
+            }},
     }})
     app.session_state["running"] = True
     app.session_state["progress_file"] = str(progress)
     app.run()
     assert not app.exception
-    assert any("论文数值验收未通过" in notice.value for notice in app.warning)
+    assert any("实测指标未达到论文参考值" in notice.value for notice in app.warning)
     assert not any("复现流程成功完成" in notice.value for notice in app.success)
 
 
@@ -455,8 +370,10 @@ def test_start_rejected_by_cleanup_gate_restores_monitor_state(app, tmp_path, mo
     monkeypatch.setattr(task_control, "_blocked_roots", {})
     blocked = task_control.register_task(tmp_path / "blocked.jsonl")
     blocked.finish(cleanup_failed=True)
+    uploaded, _ = _install_pdf_upload(monkeypatch, tmp_path)
+    monkeypatch.setattr("streamlit.file_uploader", uploaded)
     app.sidebar.toggle[0].set_value(True).run()
-    app.sidebar.text_input(key="paper_title_input").set_value("gate fixture").run()
+    app.run()
     if existing_monitor:
         previous = tmp_path / "previous.jsonl"
         pipeline.ProgressStore(str(previous)).emit({"type": "done", "result": {
@@ -482,7 +399,7 @@ def test_background_start_failure_cleans_new_uploaded_pdf(app, monkeypatch):
         st.session_state[kwargs["key"]] = upload
         return upload
     monkeypatch.setattr(st, "file_uploader", uploaded)
-    app.sidebar.radio(key="input_mode").set_value("上传PDF").run()
+    app.run()
 
     def fail(path, **request):
         saved.append(Path(request["pdf_path"]))
@@ -514,8 +431,10 @@ def test_terminal_task_can_reset_and_start_again(app, tmp_path, monkeypatch, ter
     assert app.session_state["progress_file"] is None
     assert app.session_state["result"] is None
     assert app.session_state["current_state"] == "INIT"
+    uploaded, _ = _install_pdf_upload(monkeypatch, tmp_path)
+    monkeypatch.setattr("streamlit.file_uploader", uploaded)
     app.sidebar.toggle[0].set_value(True).run()
-    app.sidebar.text_input(key="paper_title_input").set_value("Restart test").run()
+    app.run()
     next(b for b in app.sidebar.button if "开始复现" in b.label).click().run()
     assert not app.exception
     start.assert_called_once()
@@ -567,9 +486,11 @@ def test_corrupt_owner_can_reset_into_fresh_environment_and_start_locally(app, t
     with pytest.raises(RuntimeError, match="清理|恢复"):
         task_control.register_task(tmp_path / "same-old-root" / "blocked.jsonl")
 
+    uploaded, _ = _install_pdf_upload(monkeypatch, tmp_path)
+    monkeypatch.setattr("streamlit.file_uploader", uploaded)
     app.sidebar.toggle[0].set_value(False).run()
     app.sidebar.text_input(key="llm_model").set_value("fixture-model").run()
-    app.sidebar.text_input(key="paper_title_input").set_value("Isolated local restart").run()
+    app.run()
     next(b for b in app.sidebar.button if b.label == "开始复现").click().run()
 
     assert not app.exception

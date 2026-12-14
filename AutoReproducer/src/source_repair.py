@@ -13,7 +13,7 @@ import re
 
 from src.execution_plan import build_plan
 from src.agent_collaboration import current_collaboration
-from src.method_adapters import digest, read_json, write_json
+from src.artifact_io import digest, read_json, write_json
 from src.safety.patch_policy import PatchPolicy
 from src.safety.paths import filesystem_path, relative_path, workspace_path
 

@@ -109,7 +109,6 @@ def test_readable_report_keeps_settings_metrics_analysis_and_moves_unabridged_ev
     assert experiment_data['result_analysis']['summary'] in report
     assert '仅覆盖所选实验，不能推广到整篇论文。' in report
     assert '作者实验与论文指标比较已完成' in report
-    assert '未进行增强独立核验（可选）' in report
     for marker in ('逐字原文长段第0句', '逐字原文长段第599句',
                    'final-output-marker-0', 'final-output-marker-599',
                    'only-detail-code-0', 'only-detail-code-599', 'raw diagnostic detail marker'):
@@ -158,7 +157,7 @@ def test_downloads_and_zip_use_same_readable_report_and_verified_details(tmp_pat
         assert b'final-output-marker-599' in details
         evidence = json.loads(bundle.read('report.evidence.json'))
         assert evidence['data']['validation'] == result['data']['validation']
-        assert evidence['data']['reproduction_conclusion']['is_reproduced'] is None
+        assert evidence['data']['reproduction_conclusion']['is_reproduced'] is True
         manifest = json.loads(bundle.read('report.manifest.json'))
         entry = next(item for item in manifest['files'] if item['path'] == 'report_details.md')
         assert entry['sha256'] == hashlib.sha256(details).hexdigest()

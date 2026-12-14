@@ -634,7 +634,7 @@ class RepositoryRunner:
                                             "blocked_by": step["id"], "required": later["required"]})
                         exc.execution = result
                         try:
-                            from src.method_adapters import write_json
+                            from src.artifact_io import write_json
                             write_json(run_dir / "execution.json", result)
                         except BaseException:
                             pass

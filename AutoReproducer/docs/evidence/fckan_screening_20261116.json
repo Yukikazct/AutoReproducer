@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "screening_date": "2026-11-16",
+  "scope": "static_only_no_author_import_install_training_model_planning_or_product_changes",
+  "title": "FC-KAN: Function Combinations in Kolmogorov-Arnold Networks",
+  "aliases": [
+    "FC-KAN",
+    "FC_KAN"
+  ],
+  "source_id": "arxiv:2409.01763v5",
+  "recommendation": "Fresh ordinary author execution candidate on full MNIST; production planning must select an evidenced original complete command. No strict acceptance claimed.",
+  "provenance": {
+    "pdf_url": "https://arxiv.org/pdf/2409.01763",
+    "pdf_version": "2409.01763v5, first page dated March17,2026",
+    "pdf_path": "test_papers/fckan_unused_20261116.pdf",
+    "pdf_sha256": "32aa079d54b5ce306f7c70345631e51a6d69a3cfc052747ad4f7fd195a75445e",
+    "pdf_bytes": 560540,
+    "pdf_pages": 17,
+    "repository_url": "https://github.com/hoangthangta/FC_KAN",
+    "revision": "53e00fed04112a14342f766e332ceb5310c06098",
+    "binding": "PDF page1 explicitly links this official repository and README explicitly names the same paper/arXiv ID. BSRBF-KAN is a separately named baseline and reference, not this paper.",
+    "source_path": ".tmp/acceptance_20261116/fckan_readonly_20261116/source",
+    "source_files": {
+      "analyze_data.py": {
+        "sha256": "20e4903210116202d9833106fc35aaf6d17ced04c0928b881304f8571b257518",
+        "bytes": 42268
+      },
+      "file_io.py": {
+        "sha256": "84320da7f5f7015656fce02aadef1d739cbea6c05e053dacc6362db7f947afce",
+        "bytes": 9824
+      },
+      "models/__init__.py": {
+        "sha256": "326cb8a1d0e801f1410cdc762c3603d17c272c9591eff17d8ad323cabadebe78",
+        "bytes": 757
+      },
+      "models/bsrbf_kan.py": {
+        "sha256": "22796010f8d7218be21da832aa67c5da14ab8110384af9617db8ec9e4b33018d",
+        "bytes": 5583
+      },
+      "models/cnn.py": {
+        "sha256": "a87a0aefffd05caf4c7f5f04baa99bd1cc5340a0ab3684bc402b20414ed37430",
+        "bytes": 1064
+      },
+      "models/efficient_kan.py": {
+        "sha256": "3d7fe434ae75084b42c1f10606485c937fcfd0e8d41aed546a1eca9ea5a02cfc",
+        "bytes": 12017
+      },
+      "models/fast_kan.py": {
+        "sha256": "112768707c34b5d8c0e96f5a69cddcecf526af778e06ddc81ca08ad1ba3fb1e4",
+        "bytes": 5831
+      },
+      "models/faster_kan.py": {
+        "sha256": "27c821e2e3a01d4f40e3aa4b07c5fcb321ae6a8085e06d6842685b63a6aed6b3",
+        "bytes": 20554
+      },
+      "models/fc_kan.py": {
+        "sha256": "3f13e615d3fbb1cd16ec08b3f41c0e2f7422a03ce18885ceafe97a104a23fac1",
+        "bytes": 17249
+      },
+      "models/functions.py": {
+        "sha256": "97f976ea0227afcc57fc251c24488a247c5e02eef818265b605a706e55c23b24",
+        "bytes": 2710
+      },
+      "models/gottlieb_kan.py": {
+        "sha256": "ea66d7ab591275f53cbdd6953feb24aa03ac60e12ca9423b4b525dff6c5f2088",
+        "bytes": 3661
+      },
+      "models/mlp.py": {
+        "sha256": "5cc833a33a92a91967d823833edf13e107f4a07b66738b55d442ded364ae2c5a",
+        "bytes": 1762
+      },
+      "models/skan.py": {
+        "sha256": "24e698494011e2c524fa4762ca2706ed44d3b3686a432ece92f12bbc7ad0a371",
+        "bytes": 2776
+      },
+      "README.md": {
+        "sha256": "255dccc67c2b892ab2dc53b1247cbcdb928c3d015aa42eb4b3be489814a62ec1",
+        "bytes": 9605
+      },
+      "requirements.txt": {
+        "sha256": "c5b1252bb38aa74ac809ebba1271cb259adac43da7c0fe462f9dd4649fb47fdd",
+        "bytes": 97
+      },
+      "run.py": {
+        "sha256": "64d8fcc6fdde198866367f2c96e01bd42cfe13720fc20f90d9ff75c9b488e674",
+        "bytes": 23319
+      },
+      "run_fc.sh": {
+        "sha256": "56bc45e381d328e69278b888ed16f0fe01f81a6bacf4fc82ff2573575e49c433",
+        "bytes": 13237
+      }
+    }
+  },
+  "registry_dedup": {
+    "papers_count_before": 78,
+    "registry_raw_sha256_before": "1c60a8776e29e17fc42d30fba4f28e5c9d3f3f77fc4c06587c60185a7610b899",
+    "registry_canonical_sha256_before": "5594940f65be856f3e9b88fa2878f87024392771a18dfa44e38d3c2185ba3c90",
+    "known_identity_or_execution_match": false,
+    "independent_history_audit": {
+      "path": ".tmp/acceptance_20261116/fckan_readonly_20261116/identity_history_readonly_receipt.json",
+      "sha256": "efee776ddf09a1332cc5e62c1d46355dac3c84b3be8502606f87ac06b721a248"
+    },
+    "qualification": "No FC identity in the available registry, prior execution/development evidence roots or commit messages. Absence of available records cannot prove absence of every unrecorded historical execution."
+  },
+  "selected_original_command": {
+    "source": "README.md Commands, complete quadratic example; also present in run_fc.sh",
+    "cwd": ".",
+    "argv": [
+      "python",
+      "run.py",
+      "--mode",
+      "train",
+      "--model_name",
+      "fc_kan",
+      "--epochs",
+      "25",
+      "--batch_size",
+      "64",
+      "--n_input",
+      "784",
+      "--n_hidden",
+      "64",
+      "--n_output",
+      "10",
+      "--ds_name",
+      "mnist",
+      "--note",
+      "full_0",
+      "--n_part",
+      "0",
+      "--func_list",
+      "dog,bs",
+      "--combined_type",
+      "quadratic"
+    ],
+    "not_injected": true,
+    "production_selection_pending": true
+  },
+  "native_protocol": {
+    "epochs": 25,
+    "single_command_runs": 1,
+    "batch_size": 64,
+    "n_input": 784,
+    "n_hidden": 64,
+    "n_output": 10,
+    "n_examples": 0,
+    "n_part": 0,
+    "func_list": [
+      "dog",
+      "bs"
+    ],
+    "combined_type": "quadratic",
+    "grid_size": 5,
+    "spline_order": 3,
+    "optimizer": "AdamW",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "scheduler": "ExponentialLR",
+    "gamma": 0.8,
+    "seed": "Not explicitly fixed by the original command; no seed injected.",
+    "device": "Original default cuda falls back to CPU only when torch.cuda.is_available() is false; not empirically probed."
+  },
+  "data": {
+    "loader": "Native torchvision.datasets.MNIST root=./data,train=True/False,download=True",
+    "train_examples": 60000,
+    "evaluation_examples": 10000,
+    "transforms": "ToTensor then Normalize((0.5,),(0.5,))",
+    "shuffle": false,
+    "manual_staging": false,
+    "formal_provenance": "Not established. Current generic native provenance observer does not prove torchvision data; future original downloads require separate file audit without promoting formal evidence."
+  },
+  "outputs": {
+    "directory": "Original run.py creates output/<ds_name>/<model_name>/ via Path(...).mkdir(parents=True,exist_ok=True).",
+    "metrics": "Original each-epoch stdout prints Train Accuracy,Val Accuracy,F1,Precision,Recall to6decimals. Final retained observations must remain original stdout, not substituted JSONL precision.",
+    "history": "JSONL written to .json suffix; existing capture may not include it, preserve original author workspace.",
+    "checkpoint": "Best validation checkpoint is saved during training, then final model is saved over the same path after training. Do not call the terminal artifact an independently reloaded best model."
+  },
+  "paper_reference": {
+    "page": 11,
+    "table": "Table2",
+    "dataset": "MNIST",
+    "method": "FC-KAN (DoG+BS)",
+    "train_accuracy_percent": 100.0,
+    "train_accuracy_std": 0.0,
+    "validation_accuracy_percent": 97.91,
+    "validation_accuracy_std": 0.05,
+    "macro_f1_percent": 97.88,
+    "macro_f1_std": 0.05,
+    "paper_runs": 5,
+    "paper_epochs": 25,
+    "protocol_page": 10,
+    "comparison_scope": "Original example one run vs paper5run means: ordinary reference_only at most; no scientific selected-experiment acceptance claimed."
+  },
+  "known_risks": [
+    "Full import closure includes an unused from transformers import AutoModel in models/faster_kan.py, plus prettytable,scikit-learn,matplotlib,requests,numpyencoder. Several are absent from original requirements; only existing production missing-package recovery may install them; none were installed during screening.",
+    "Declared torch2.3.0+cu118/torchvision0.18.0+cu118 need the existing general native compatibility policy; no import/runtime/GPU compatibility is claimed by static review.",
+    "PaperTable2 MNIST FC-KAN(DoG+BS) is sixth result row in the group. Current grouped-table evidence only verifies a dataset adjacent to the first result row; row group/column proof may remain unknown and comparison may fail. No product repair or bypass made for this candidate.",
+    "Preserve DoG+BS variant and quadratic combination. Generic FC-KAN title alone cannot justify pairing a different selected function/combination with the same numeric row.",
+    "Accuracy is the mean of per-batch means, not independent full-sample recomputation. Native evaluation split is torchvision train=False though author/paper call it validation. Use the original reporting scope.",
+    "No dependency installation,author import,training,unpickling,model API planning or browser task was performed during this screening."
+  ],
+  "product_source_at_screening": {
+    "source_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+    "file_count": 214,
+    "unchanged": true
+  }
+}

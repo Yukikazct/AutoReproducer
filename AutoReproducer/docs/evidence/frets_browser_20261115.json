@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-15T13:43:48.660803+00:00",
+  "paper": "Frequency-domain MLPs are More Effective Learners in Time Series Forecasting",
+  "dataset": "ECG",
+  "method_request": "FreTS",
+  "author_model_key": "FreLinear",
+  "frozen_source_sha256": "4177c8495ae190d56ceb15b491f0229517d4a7c1596606fc89a96067b0b914e7",
+  "official_repository": "https://github.com/aikunyi/FreTS",
+  "revision": "6de28ab19f83955087e2690cdfbb29b065ab0b9c",
+  "fresh_browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "first_trial": {
+    "tag": "frets_ecg_final_web_20261115",
+    "model": "deepseek-chat",
+    "state": "COMPLETED",
+    "training_completed": true,
+    "native_runs": 1,
+    "epochs": 10,
+    "optimizer_updates": 1080,
+    "batch_size": 32,
+    "seq_len": 12,
+    "label_len": 6,
+    "pred_len": 12,
+    "patience": 3,
+    "bundled_data_sha256": "1f6e2ca9e12ef88c7dea3d484b64e3b78d609417cc46f7f34dcfea7d276bd43f",
+    "source_files_unchanged": 25,
+    "observed_final_metrics": {
+      "mse": 0.0066778953187167645,
+      "mae": 0.05473921447992325,
+      "rmse": 0.08171839267015457
+    },
+    "comparison_status": "unavailable",
+    "validation_errors": [
+      {
+        "index": 0,
+        "actual_id": "train_frets_ecg:file:1",
+        "field": "citations.repo_model.evidence_id",
+        "citation_id": "repo_model",
+        "rejected_evidence_id": "repo_333948b6fe_0",
+        "error": "Citation refers to an unknown source excerpt ID: repo_333948b6fe_0"
+      },
+      {
+        "index": 1,
+        "actual_id": "train_frets_ecg:file:2",
+        "field": "citations.repo_model.evidence_id",
+        "citation_id": "repo_model",
+        "rejected_evidence_id": "repo_333948b6fe_0",
+        "error": "Citation refers to an unknown source excerpt ID: repo_333948b6fe_0"
+      }
+    ],
+    "correct_model_source_id": "repo_33394809b6fe_0",
+    "reason": "Both bounded model proposals omitted 09 from an existing source ID. Exact ID and full model source were available in both requests. Production rejected them; original result is preserved.",
+    "paper_metrics_verified": false,
+    "is_reproduced": null,
+    "cleanup_checks_passed": 18,
+    "browser_download_and_reconnect_audit_completed": false,
+    "original_parameters_independently_replayed": true,
+    "audit_tool_correction": "The initial audit omitted implicit store_true defaults and falsely rejected do_predict. Corrected standalone audit verifies the unchanged original parameters. Neither audit changes the failed production comparison."
+  },
+  "second_trial": {
+    "tag": "frets_ecg_reasoner_web_20261115",
+    "model": "deepseek-reasoner",
+    "state": "ERROR",
+    "agent_cancelled": true,
+    "reason": "Two invalid JSON plans led to literal fallback python run_longExp.py with default ETTm1, despite explicit ECG selection. Cancelled during environment preparation before author training.",
+    "training_completed": false,
+    "optimizer_updates": 0,
+    "environment_released": true,
+    "cleanup_errors": [],
+    "cleanup_verifier_passed": false,
+    "cleanup_verifier_missing": [
+      "final_report_retained",
+      "report_result_archive_retained",
+      "run_report_retained",
+      "report_result_archive_cleanup_matches"
+    ],
+    "note": "Interrupted task has no final report; this is separate from successful environment release."
+  },
+  "limits": [
+    "Original int/string channel guard runs the temporal branch only. No complete paper-method reproduction is claimed.",
+    "Dependency import checks passed, but native_preflight checks were disabled and native_probe_pass is null.",
+    "Paper train/validation/test 7:2:1 agrees with original source 0.7/0.2/0.1; do not retain the failed model proposal claiming otherwise.",
+    "No manual dataset staging, source patch, metric insertion, model reload or independent prediction was performed.",
+    "FreTS becomes a regression sample for the requested-dataset fallback repair; later replay is not fresh independent acceptance."
+  ],
+  "evidence": [
+    {
+      "path": "data/runtime/frets_final_20261115_source_freeze.json",
+      "sha256": "64e6b69ede3a58a9e2d75208040fecb83bffdcccacf3fa2b46b4feceb2322196",
+      "bytes": 33974
+    },
+    {
+      "path": ".tmp/acceptance_20261115/frets_first_audit.json",
+      "sha256": "f57e1e8068e1018795d07f5e74c71ce57f4363ebd6d65dbc3481e081d3031dc6",
+      "bytes": 10897
+    },
+    {
+      "path": "docs/evidence/frets_ecg_screening_20261115.json",
+      "sha256": "f52a73bb201b5061f68841117818ad93877e20fc7db252df7465d2fb9cee673c",
+      "bytes": 35575
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_final_web_20261115_full_result.json",
+      "sha256": "761fced18820446efc7d1985405b0dadaecb7e8661f3281f460cfa793d021083",
+      "bytes": 3565018
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_final_web_20261115_failure.json",
+      "sha256": "172506c09fcbde38a6dca7f5c4959ed527fed6bbf6766c0d4d7d17e99030d227",
+      "bytes": 135
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_final_web_20261115_cleanup.json",
+      "sha256": "4d6a7537a60d3aa99194e886f8dc008b3d4c6e66afe4cb04459519751bbe77fc",
+      "bytes": 4966
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_final_web_20261115_terminal_observation.json",
+      "sha256": "1b9252af0bd4c97e30abb038ba0f17f37ab5dbfd19db29e9c2250c317218232d",
+      "bytes": 154
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_reasoner_web_20261115_full_result.json",
+      "sha256": "c3f1b632941cd573bb81453836cf6fe1e8e1128ef0bfac2bb9d1bf4ca144da44",
+      "bytes": 734536
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_reasoner_web_20261115_failure.json",
+      "sha256": "0e32851abb9b083f2171839a7f4c0c253123998686517fdb74f9944af08c5f63",
+      "bytes": 85
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_reasoner_web_20261115_cleanup.json",
+      "sha256": "ffeca55c951c689f089ef87ec693370078c6a6b3bb35928cbf4ac723432c83ca",
+      "bytes": 4964
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runtime/frets_ecg_reasoner_web_20261115_terminal_observation.json",
+      "sha256": "c5709b01eec9d20c083ec394a2a03e8c579205a8018aee28410e4da948c9b0c4",
+      "bytes": 152
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_6d8e127c3eab48a4a005257ba5aaf49b/experiment_spec.json",
+      "sha256": "e8ee63d6ec4845aa06f093dcaa5cc0fe68c89ad331488ed5dd182bae209b7971",
+      "bytes": 69931
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_6d8e127c3eab48a4a005257ba5aaf49b/source_packet.json",
+      "sha256": "37e5e80d75576c79a1930815072640205bbae0ee6f62107505230f0413b1ecee",
+      "bytes": 287584
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_6d8e127c3eab48a4a005257ba5aaf49b/result.json",
+      "sha256": "761fced18820446efc7d1985405b0dadaecb7e8661f3281f460cfa793d021083",
+      "bytes": 3565018
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_6d8e127c3eab48a4a005257ba5aaf49b/environment_cleanup.json",
+      "sha256": "94d5ae1a2fb6eb7b82e688ef0b0aba1e507d25f864928be93f098956a53730d1",
+      "bytes": 2456
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_7c59cdc624a34b7893d0a2575edf95eb/experiment_spec.json",
+      "sha256": "ca6645d1b443dcee0ad2c9c1af797aa12f2ed9784f669bac38e17d8d1ce4a8af",
+      "bytes": 16541
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_7c59cdc624a34b7893d0a2575edf95eb/source_packet.json",
+      "sha256": "37e5e80d75576c79a1930815072640205bbae0ee6f62107505230f0413b1ecee",
+      "bytes": 287584
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_7c59cdc624a34b7893d0a2575edf95eb/result.json",
+      "sha256": "c3f1b632941cd573bb81453836cf6fe1e8e1128ef0bfac2bb9d1bf4ca144da44",
+      "bytes": 734536
+    },
+    {
+      "path": "data/recovery/f215069c822e4e5fa4b2e0c57f9e1f2f/runs/repository_7c59cdc624a34b7893d0a2575edf95eb/environment_cleanup.json",
+      "sha256": "cd8fde37fd4fd575ff7d581629151d5e2e72a000cf28a1f5facbf3f0846b0c50",
+      "bytes": 2445
+    },
+    {
+      "path": ".tmp/acceptance_20261115/frets_first_audit_corrected.json",
+      "sha256": "e73d226c6f85c2d3ecc55900a2385e9b17d5835f9ad5f90721e2e43290390ace",
+      "bytes": 13686
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import pytest
 
 from src.discovered_repository_plan import build_evidence_packet, propose_plan
 from src.discovered_repository_runtime import materialize_capture, verify_capture
-from src.method_adapters import read_json, write_json
+from src.artifact_io import read_json, write_json
 from src.native_loop import resolve_module_loop
 from discovered_fixtures import PlannedLLM
 from test_discovered_repository_series import run_series, series_fixture

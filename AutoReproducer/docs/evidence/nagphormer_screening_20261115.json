@@ -1,0 +1,160 @@
+{
+  "screened_utc": "2026-11-15T11:46:41.517716+00:00",
+  "scope": "Static original PDF and source only; no author imports, unpickling, installs, training, API planning, or product/registry edits.",
+  "title": "NAGphormer: A Tokenized Graph Transformer for Node Classification in Large Graphs",
+  "aliases": [
+    "NAGphormer"
+  ],
+  "source_id": "arxiv:2206.04910",
+  "source_url": "https://arxiv.org/pdf/2206.04910",
+  "pdf": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\candidate_NAGphormer_pdf\\paper_2206.04910.pdf",
+  "pdf_sha256": "6755a740a79a628c24cda98fcad48c9f4a7841f42e493f5fc7b8d83a4ac98b6f",
+  "pdf_pages": 18,
+  "repository_url": "https://github.com/JHL-HUST/NAGphormer",
+  "revision": "dd709f935d42796adfec74a40443e316626f5433",
+  "pdf_repository_evidence": {
+    "page": 1,
+    "extracted_line": "GNNs. Code is available at https://github.com/JHL-HUST/NAGphormer."
+  },
+  "readme_evidence": "You can run each command in \"commands.txt\".",
+  "documented_command": "python train.py --dataset cora --batch_size 2000 --dropout 0.1 --hidden_dim 512 --hops 3 --n_heads 8 --n_layers 1 --pe_dim 3 --peak_lr 0.01 --weight_decay=1e-05",
+  "native_cora_selection": {
+    "cwd": ".",
+    "argv": [
+      "python",
+      "train.py",
+      "--dataset",
+      "cora",
+      "--batch_size",
+      "2000",
+      "--dropout",
+      "0.1",
+      "--hidden_dim",
+      "512",
+      "--hops",
+      "3",
+      "--n_heads",
+      "8",
+      "--n_layers",
+      "1",
+      "--pe_dim",
+      "3",
+      "--peak_lr",
+      "0.01",
+      "--weight_decay=1e-05"
+    ],
+    "origin": "Complete first command of commands.txt, with shell line continuation removed. No command executed or injected."
+  },
+  "native_defaults": {
+    "epochs": 2000,
+    "patience": 50,
+    "seed": 3407,
+    "runs": 1,
+    "device": 1,
+    "tot_updates": 1000,
+    "warmup_updates": 400,
+    "end_lr": 0.0001,
+    "ffn_dim": 64,
+    "attention_dropout": 0.1,
+    "optimizer": "torch.optim.AdamW"
+  },
+  "native_early_stopping": "EarlyStopping evaluates validation accuracy and loss each epoch; train loop may break before the unchanged 2000 epoch ceiling; restores early_stopping.best_state before final test.",
+  "dataset": {
+    "archive": "dataset/dataset.zip",
+    "members": [
+      {
+        "name": "dataset/",
+        "uncompressed_bytes": 0
+      },
+      {
+        "name": "dataset/citeseer.pt",
+        "uncompressed_bytes": 49501855
+      },
+      {
+        "name": "dataset/computer.pt",
+        "uncompressed_bytes": 52178143
+      },
+      {
+        "name": "dataset/cora.pt",
+        "uncompressed_bytes": 15764383
+      },
+      {
+        "name": "dataset/photo.pt",
+        "uncompressed_bytes": 27645727
+      },
+      {
+        "name": "dataset/pubmed.pt",
+        "uncompressed_bytes": 41425183
+      }
+    ],
+    "cora_bundled_bytes": 15764383,
+    "note": "Archive metadata only inspected. No archive extracted or torch.load performed. get_dataset loads serialized adj/features/labels/train/val/test indices and downloads a DGL Cora graph to compute positional encoding."
+  },
+  "metric_output": "Test set results: loss= {:.4f} accuracy= {:.4f}",
+  "metric_unit_evidence": "utils.accuracy_batch returns number of correct predictions; train.py test() sums this value and divides by len(idx_test); final accuracy is a fraction.",
+  "paper_metric": {
+    "page": 17,
+    "table": 5,
+    "caption": "Further comparison of NAGphormer and Gophormer. The best results appear in bold.",
+    "header": "Cora Citeseer Pumbed Blogcatalog DBLP Flickr",
+    "own_row": "NAGphormer 88.15 80.12 89.70 96.73 85.95 91.80",
+    "row": "NAGphormer",
+    "column": "Cora",
+    "mean_percent": 88.15,
+    "std_percent": null,
+    "boundary_control_glyphs": false,
+    "protocol_note": "Appendix E uses the datasets and train/validation/test node ratios from the original Gophormer paper; static screening does not verify bundled indices against those ratios."
+  },
+  "other_pdf_metric_evidence": {
+    "page": 7,
+    "table": 1,
+    "header": "Method Pubmed CoraFull Computer Photo CS Physics",
+    "own_row": "NAGphormer 89.70\u00060.19 71.51 \u00060.13 91.22 \u00060.14 95.49 \u00060.11 95.75 \u00060.09 97.34 \u00060.03",
+    "note": "Table1 own method/value boundary uses a normal space; extracted plus/minus glyph is U+0006. Cora is absent from Table1; do not pair the Cora run with Pubmed89.70."
+  },
+  "known_runtime_blockers": [
+    {
+      "file": "data.py",
+      "evidence": "file_dir = 'dataset'; file_path = file_dir + dataset + '.pt'",
+      "impact": "Cora path resolves to datasetcora.pt, while archive member is dataset/cora.pt. Requires generic path compatibility repair or equivalent author-grounded data placement."
+    },
+    {
+      "file": "utils.py",
+      "evidence": "g.adjacency_matrix_scipy(return_edge_ids=False).astype(float)",
+      "impact": "Removed from newer DGL versions; compatibility repair may be needed."
+    },
+    {
+      "file": "train.py",
+      "evidence": "--device integer default1; labels/model .to(device)",
+      "impact": "Default selects CUDA device1. Host is known to have only GPU0. Hardware selection must be adapted; CPU cannot be passed as a string through the original int parser."
+    },
+    {
+      "file": "README.md",
+      "evidence": "Python3.8, PyTorch1.11, DGL0.9, CUDA10.2",
+      "impact": "Old dependency stack needs reviewed Windows/Python compatibility. Unconditional ogb and dgl imports add requirements."
+    },
+    {
+      "file": "dataset/dataset.zip",
+      "evidence": "Only archive is bundled; README does not show an extraction command.",
+      "impact": "Generic data preparation must extract it with the expected location."
+    }
+  ],
+  "limits": [
+    "Static candidate only, not claimed to run successfully. Source repair budget may be exhausted by the separate data-path, DGL-API and device problems.",
+    "Preserve all author protocol settings: maximum2000epochs, patience50, unchanged command hyperparameters; do not reduce runs or epochs.",
+    "Native script runs a single seed; paper summary statistics and AppendixE split protocol require disclosed ordinary comparison, not a strict replication claim.",
+    "Paper metric should bind Table5/Cora88.15, not Table1/Pubmed89.70.",
+    "Real environment install, original-source repair provenance, full native training, final metric verification, browser acceptance and cleanup remain untested."
+  ],
+  "source_and_data_sha256": {
+    "README.md": "fab8655b2cb176f9ce6b3c4424396e043f13020d5d3af57994be00be251bf33d",
+    "commands.txt": "b9cb5f9f7f97a1c140487560a1dab77f1900506f676cf68bf556f84d1ea4050a",
+    "train.py": "85eb997c069bd0fb027885a698025b72d21a46929c8fbcab4047cead5dbeb457",
+    "data.py": "7e50f2e67e97f6fecc46b7afc85e5f7fe4cccba54852517dae1ce946fc7ad448",
+    "utils.py": "ad91e9b0dcd953141c473502cb0a1a2fb4ebb77784e2fd2b1f594f8f3ece24e6",
+    "early_stop.py": "4c9d73200b160948a8e4aa89cf276c1a5910f2db4e41c0cd98a519d94d583f36",
+    "lr.py": "7de08e14e06c6a163491b2693fbdadca894649254c4e81ad2b5be8b0b22fb7b4",
+    "model.py": "35fe181fdaf8e864253dd3fc7f7ab3df78f449348df563004e6a9ff60bedd38f",
+    "dataset/dataset.zip": "8308d1b9de1ea9e8cf333e562873da3737e360f3e6581363ad435dbc056b4b70"
+  }
+}

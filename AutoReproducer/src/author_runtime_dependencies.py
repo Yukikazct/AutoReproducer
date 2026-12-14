@@ -5,11 +5,11 @@ import sys
 
 from src.agents.code_executor import _safe_install_diagnostic
 from src.agents.dependency_resolver import find_missing_module
-from src.author_dependencies import declared_requirements, import_distribution
+from src.author_dependencies import declared_requirements, import_distribution, normalize_package
 from src.discovered_repository_plan import GRAPH_WHEEL_LINKS, _RUNTIME_DEPENDENCIES
 from src.dependency_versions import compatibility_pins
-from src.method_adapters import write_json
-from src.author_self_repair import (cublas_workspace_repair, failure_diagnostic, record_repair, repair_local_import,
+from src.artifact_io import write_json
+from src.author_self_repair import (failure_diagnostic, record_repair, repair_local_import,
                                     save_repair_state, terminal_missing_import, verify_repair_result)
 from src.intelligent_recovery import serialized_recovery
 
@@ -43,14 +43,44 @@ def _terminal_repair_state(result, environment):
     return None
 
 
+def _missing_dependency(diagnostic):
+    """Accept terminal import errors and a complete CLI missing-import message."""
+    lines = diagnostic.rstrip().splitlines()
+    final_line = lines[-1] if lines else ''
+    if re.match(r'[^\r\n]+: error:', final_line):
+        # Argument parsers can catch an optional format's ImportError. Require
+        # their matching usage header and a root module, not a quoted/logged
+        # example or an absent symbol/submodule in an installed package.
+        match = re.fullmatch(
+            r"([^\r\n]+): error: Could not import ([A-Za-z_]\w*)\. "
+            r"It can be installed by running (['\"])pip install ([A-Za-z0-9][A-Za-z0-9_.-]*)\3",
+            final_line)
+        if not match:
+            return None
+        program, module = match[1], match[2]
+        if (program != program.strip() or re.search(r"['\"\[\]]", program)
+                or ':' in program and not re.fullmatch(r'[A-Za-z]:[^:]+', program)):
+            return None
+        usage = next((line for line in reversed(lines[:-1]) if line.startswith('usage: ')), '')
+        if not re.match(r'^usage: ' + re.escape(program) + r'(?:[ \t]|$)', usage):
+            return None
+        # Never execute the printed advice: only our existing import mapping
+        # can identify its bare distribution, with normal declaration guards.
+        if import_distribution(module) != normalize_package(match[4]):
+            return None
+        return module, 'actual_cli_missing_module_error'
+    module = find_missing_module(terminal_missing_import(diagnostic))
+    return (module, 'actual_missing_module_error') if module else None
+
+
 def repair_requirement(stderr, plan, packet):
     # Missing symbols in an installed package indicate an API/version problem,
     # not an absent dependency. Do not download a different package blindly.
-    stderr = terminal_missing_import(stderr or '')
-    if not stderr:
+    missing = _missing_dependency(stderr or '')
+    if not missing:
         return None
-    module = find_missing_module(stderr)
-    if not module or module in sys.stdlib_module_names:
+    module, source = missing
+    if module in sys.stdlib_module_names:
         return None
     inventory = packet['file_inventory']
     declarations = declared_requirements(module, plan['requirements'].get('author', []))
@@ -76,7 +106,7 @@ def repair_requirement(stderr, plan, packet):
                else [])
     return {'module': module, 'package': package, 'requirement': requirement,
             'additions': additions, 'requirement_options': options, 'author_declaration': declared,
-            'source': 'actual_missing_module_error'}
+            'source': source}
 
 
 @serialized_recovery
@@ -95,7 +125,6 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
     pyg_repairs = data.setdefault('pyg_repair_attempts', [])
     import_repairs = data.setdefault('import_repair_attempts', [])
     data_repairs = data.setdefault('data_repair_attempts', [])
-    cublas_repairs = data.get('cublas_workspace_repairs', [])
     seen = {repair['package'] for repair in repairs}
     for attempt in range(MAX_DEPENDENCY_REPAIRS + 1):
         verify_inputs()
@@ -109,8 +138,6 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
             raise
         effective = deepcopy(result.get('effective_env_config') or effective)
         result.setdefault('effective_env_config', effective)
-        if cublas_repairs:
-            result['cublas_workspace_repairs'] = deepcopy(cublas_repairs)
         def stop(status, reason):
             save_repair_state(run_dir, data, on_event, status=status, reason=reason, current=result)
             return result
@@ -129,7 +156,7 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
             return result
         stderr = failure_diagnostic(result)
         used = sum(len(items) for items in (repairs, numeric_repairs, path_repairs,
-                                            model_repairs, pyg_repairs, import_repairs, data_repairs, cublas_repairs))
+                                            model_repairs, pyg_repairs, import_repairs, data_repairs))
         attempts = (data.get('self_repair') or {}).get('attempts') or []
         if attempts and attempts[-1].get('status') == 'no_progress':
             return stop('no_progress', '修复后原命令仍出现相同错误；停止重复尝试，保留诊断与失败日志。')
@@ -141,20 +168,6 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
             investigation.ensure_running()
             if investigation.state['usage'].get('repair_actions', 0) >= investigation.budget['max_repair_actions']:
                 return stop('budget_exhausted', '共享修复动作已达上限，未启动新的修复。')
-        workspace_fix = cublas_workspace_repair(result, workspace, plan, steps, packet)
-        if workspace_fix and not any(item['step'] == workspace_fix['step'] for item in cublas_repairs):
-            # The frozen plan stays intact. Only this child's next launch gets
-            # the documented workspace setting, before any CUDA initialization.
-            steps = deepcopy(steps)
-            selected = steps['steps'] if isinstance(steps, dict) else steps
-            step = next(item for item in selected if item['id'] == workspace_fix['step'])
-            step.setdefault('env', {})[workspace_fix['variable']] = workspace_fix['value']
-            cublas_repairs.append({**workspace_fix, 'attempt': used + 1, 'failed_execution_dir': result.get('run_dir')})
-            data['cublas_workspace_repairs'] = cublas_repairs
-            write_json(run_dir / 'cublas_workspace_repairs.json', cublas_repairs)
-            record_repair(run_dir, data, on_event, result, 'configure_deterministic_cublas',
-                          'PyTorch 要求确定性 cuBLAS 工作区；仅为报错步骤设置 CUBLAS_WORKSPACE_CONFIG=:4096:8，重跑原命令。')
-            continue
         local = repair_local_import(result, workspace, packet, plan['requirements'])
         if local and local['root'] not in effective.get('repository_pythonpath', []):
             effective.setdefault('repository_pythonpath', []).append(local['root'])
@@ -197,7 +210,7 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
                                          'failed_execution_dir': result.get('run_dir')})
                     write_json(run_dir / 'data_repairs.json', data_repairs)
                     record_repair(run_dir, data, on_event, result, recovered['action'],
-                                  '已根据作者资料准备缺失数据 ' + recovered['target'] + '；重跑原命令验证。')
+                                  'AI 已根据作者资料下载缺失数据 ' + recovered['target'] + '；重跑原命令验证。')
                     continue
                 if suggestion and suggestion.get('action') == 'replace_compatibility_pin':
                     current = effective.get('requirements_txt', '').splitlines()
@@ -246,10 +259,6 @@ def run_with_dependency_repair(runner, workspace, steps, environment, plan, pack
                 lines.append(requirement)
         effective.update(requirements_txt='\n'.join(lines) + '\n', auto_prepare=True, require_prepared=False,
                          exclude_environment_preparation_from_deadline=True)
-        if effective.get('dependency_health_check'):
-            imports = effective.setdefault('dependency_health_imports', [])
-            if fix['module'] not in imports:
-                imports.append(fix['module'])
         effective.pop('deadline_monotonic', None)
         write_json(run_dir / 'runtime_repair_environment.json', effective)
         record_repair(run_dir, data, on_event, result, 'install_missing_dependency',

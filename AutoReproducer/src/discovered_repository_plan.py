@@ -1062,7 +1062,7 @@ def _requirements(value, citations, packet, device="cpu", step=None, *, datasets
 
 def _check_prepared_loader(source, loader, workspace):
     """Only a prepared, complete output tree of this exact loader can be replayed."""
-    from src.method_adapters import digest
+    from src.artifact_io import digest
     if (source.get('verified') is not True or source.get('loader') != loader
             or not isinstance(source.get('files'), dict) or not source['files']):
         raise PlanEvidenceError('Prepared files do not bind the reviewed author loader')
@@ -1135,7 +1135,7 @@ def _datasets(items, citations, packet, workspace, *, selected_steps=None, prepa
                     targets.add(name)
                 accepted['extraction'] = extraction
         elif item.get("kind") == "https":
-            from src.method_adapters import digest
+            from src.artifact_io import digest
             url = item.get("url")
             parsed = urlsplit(url) if isinstance(url, str) else None
             if (parsed is None or parsed.scheme != "https" or not parsed.hostname

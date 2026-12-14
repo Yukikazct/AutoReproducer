@@ -28,7 +28,6 @@ def test_reader_and_verifier_receive_late_experiments_and_preserve_library_seman
     text = "Evidence Paper\n" + "Introduction. " * 400 + "\nTest accuracy 89.4% on LateDataset."
     doc = SimpleNamespace(text=text, repository_links=[], sha256='a' * 64, page_count=5, byte_size=9000)
     monkeypatch.setattr(pdf_input, 'extract_pdf_input', lambda _: doc)
-    monkeypatch.setattr(pdf_input, 'supported_pdf_title', lambda _: 'Evidence Paper')
     llm = RecordingLLM()
     output = PaperReaderAgent(llm).run({'pdf_path': 'actual.pdf'})
     assert 'Test accuracy 89.4% on LateDataset.' in llm.calls[0][0]
@@ -74,7 +73,6 @@ def test_repository_reader_does_not_require_experimental_metrics(monkeypatch):
     text = 'Paper Title\nOur source code is available at https://github.com/authors/example'
     doc = SimpleNamespace(text=text, repository_links=[], sha256='a' * 64, page_count=1, byte_size=9000)
     monkeypatch.setattr(pdf_input, 'extract_pdf_input', lambda _: doc)
-    monkeypatch.setattr(pdf_input, 'supported_pdf_title', lambda _: 'Paper Title')
     llm = RecordingLLM()
     output = PaperReaderAgent(llm).run({'pdf_path': 'actual.pdf', 'reading_purpose': 'repository_discovery'})
     assert output['reading_purpose'] == 'repository_discovery'
@@ -92,7 +90,6 @@ def test_reader_preserves_real_candidate_when_lexical_authorship_is_unconfirmed(
     doc = SimpleNamespace(text='Title\nProject repository: ' + url, repository_links=[link],
                           sha256='a'*64, page_count=3, byte_size=3000)
     monkeypatch.setattr(pdf_input, 'extract_pdf_input', lambda _: doc)
-    monkeypatch.setattr(pdf_input, 'supported_pdf_title', lambda _: 'Paper Title')
     llm = RecordingLLM()
     output = PaperReaderAgent(llm).run({'pdf_path':'actual.pdf', 'reading_purpose':'repository_discovery'})
     assert output['paper_info']['code_url'] == url

@@ -109,7 +109,7 @@ def test_fetch_code_placeholder_skipped(mgr):
 
 
 def test_fetch_code_reuses_source_cache_but_not_the_execution_workspace(mgr, monkeypatch):
-    from src import repository_reproduction as reproduction
+    from src import repository_sources as reproduction
 
     destinations = []
 
@@ -131,7 +131,7 @@ def test_fetch_code_reuses_source_cache_but_not_the_execution_workspace(mgr, mon
 
 
 def test_fetch_code_clone_failure_honest(mgr, monkeypatch):
-    from src import repository_reproduction as reproduction
+    from src import repository_sources as reproduction
 
     def fail(*args):
         raise RuntimeError("repository not found")

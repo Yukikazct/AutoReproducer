@@ -1,0 +1,1096 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T07:40:17.894022+00:00",
+  "paper": "FC-KAN: Function Combinations in Kolmogorov-Arnold Networks",
+  "paper_id": "fc-kan-function-combinations-in-kolmogorov-arnold-networks",
+  "trial_kind": "original_fresh_candidate_production_browser_author_execution",
+  "fresh_independent_holdout_at_frozen_trial": true,
+  "official_repository": "https://github.com/hoangthangta/FC_KAN",
+  "revision": "53e00fed04112a14342f766e332ceb5310c06098",
+  "pdf_sha256": "32aa079d54b5ce306f7c70345631e51a6d69a3cfc052747ad4f7fd195a75445e",
+  "frozen_source_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+  "post_terminal_before_subsequent_source_changes_frozen_files_verified": 214,
+  "product_freeze_evidence": {
+    "path": ".tmp/acceptance_20261116/fckan_prechange_freeze_audit_20261116.json",
+    "sha256": "4817bd80133795754ee2e1933ce620ffbe05d86079d38c6203a4630966023ccd",
+    "bytes": 37267
+  },
+  "tag": "fckan_fresh_web_off_20261116",
+  "run_id": "repository_ed91b837c39246a99d4eb93055ae7ec3",
+  "data_root": "data/recovery/4251467e92654a4db009219418b5633e",
+  "state": "COMPLETED",
+  "validation_status": "author_code_completed",
+  "ordinary_author_execution_completed": true,
+  "browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "paper_metrics_verified": false,
+  "is_reproduced": null,
+  "dependency_recovery": [
+    {
+      "module": "transformers",
+      "requirement": "transformers",
+      "source": "actual_missing_module_error",
+      "attempt": 1
+    },
+    {
+      "module": "prettytable",
+      "requirement": "prettytable",
+      "source": "actual_missing_module_error",
+      "attempt": 2
+    }
+  ],
+  "dependency_recovery_history": {
+    "status": "resolved",
+    "actions": [
+      {
+        "round": 1,
+        "action": "install_missing_dependency",
+        "reason": "根据实际错误安装 transformers，重跑原命令验证。",
+        "status": "failed_with_new_error",
+        "original_command_rerun": true
+      },
+      {
+        "round": 2,
+        "action": "install_missing_dependency",
+        "reason": "根据实际错误安装 prettytable，重跑原命令验证。",
+        "status": "resolved",
+        "original_command_rerun": true
+      }
+    ],
+    "execution_attempts": [
+      {
+        "execution_id": "0988cd4f801c4257939a2a9eb400223c",
+        "success": false,
+        "exit_code": 1,
+        "timed_out": false,
+        "cancelled": false,
+        "completed_epochs_observed": [],
+        "missing_modules": [
+          "transformers"
+        ],
+        "stdout_bytes": 0
+      },
+      {
+        "execution_id": "d0dcafa3f7554d6aab1f1a0c65ebec07",
+        "success": false,
+        "exit_code": 1,
+        "timed_out": false,
+        "cancelled": false,
+        "completed_epochs_observed": [],
+        "missing_modules": [
+          "prettytable"
+        ],
+        "stdout_bytes": 0
+      },
+      {
+        "execution_id": "d1a5b14304074d29b70a383708e7aaca",
+        "success": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "cancelled": false,
+        "completed_epochs_observed": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25
+        ],
+        "missing_modules": [],
+        "stdout_bytes": 7143
+      }
+    ],
+    "author_source_changes_are_checked_separately": true
+  },
+  "author_source_repair": "not_needed",
+  "native_training": {
+    "completed": true,
+    "native_runs": 1,
+    "epochs_completed": 25,
+    "batches_per_epoch": 938,
+    "optimizer_updates": 23450,
+    "natural_return": true,
+    "exit_code": 0,
+    "author_reported_training_elapsed_s": 1629.9237070083618,
+    "argv": [
+      "python",
+      "run.py",
+      "--mode",
+      "train",
+      "--model_name",
+      "fc_kan",
+      "--epochs",
+      "25",
+      "--batch_size",
+      "64",
+      "--n_input",
+      "784",
+      "--n_hidden",
+      "64",
+      "--n_output",
+      "10",
+      "--ds_name",
+      "mnist",
+      "--note",
+      "full_0",
+      "--n_part",
+      "0",
+      "--func_list",
+      "dog,bs",
+      "--combined_type",
+      "quadratic",
+      "--device",
+      "cpu"
+    ],
+    "shortened_training": false,
+    "manual_command_injection": false,
+    "train_examples": 60000,
+    "evaluation_examples": 10000,
+    "batch_size": 64,
+    "final_history": {
+      "epoch": 25,
+      "val_accuracy": 0.9784036624203821,
+      "train_accuracy": 1.0,
+      "f1_macro": 0.9780899287921511,
+      "pre_macro": 0.978122538267273,
+      "re_macro": 0.9780678163843417,
+      "best_epoch": 16,
+      "val_loss": 0.10749347213908221,
+      "train_loss": 9.989247374449556e-05
+    },
+    "history_records": 26,
+    "history_metrics_are_formal_production_metric_records": false,
+    "history_metric_scope": "Exact original JSONL values are separate audit facts; formal production records retain rounded stdout. No metric substitution or recomputation.",
+    "formal_production_metric_records": [
+      {
+        "name": "loss",
+        "value": 0.0001,
+        "unit": "",
+        "split": "train",
+        "stage": "train",
+        "source": "train_fc_kan_mnist_quadratic:stdout:84",
+        "source_quote": "Epoch [25/25], Train Loss: 0.000100, Train Accuracy: 1.000000",
+        "id": "train_fc_kan_mnist_quadratic:stdout:0",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "accuracy",
+        "value": 1.0,
+        "unit": "",
+        "split": "train",
+        "stage": "train",
+        "source": "train_fc_kan_mnist_quadratic:stdout:84",
+        "source_quote": "Epoch [25/25], Train Loss: 0.000100, Train Accuracy: 1.000000",
+        "id": "train_fc_kan_mnist_quadratic:stdout:1",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "loss",
+        "value": 0.107493,
+        "unit": "",
+        "split": "validation",
+        "stage": "validation",
+        "source": "train_fc_kan_mnist_quadratic:stdout:85",
+        "source_quote": "Epoch [25/25], Val Loss: 0.107493, Val Accuracy: 0.978404, F1: 0.978090, Precision: 0.978123, Recall: 0.978068",
+        "id": "train_fc_kan_mnist_quadratic:stdout:2",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "accuracy",
+        "value": 0.978404,
+        "unit": "",
+        "split": "validation",
+        "stage": "validation",
+        "source": "train_fc_kan_mnist_quadratic:stdout:85",
+        "source_quote": "Epoch [25/25], Val Loss: 0.107493, Val Accuracy: 0.978404, F1: 0.978090, Precision: 0.978123, Recall: 0.978068",
+        "id": "train_fc_kan_mnist_quadratic:stdout:3",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "f1_score",
+        "value": 0.97809,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_fc_kan_mnist_quadratic:stdout:85",
+        "source_quote": "Epoch [25/25], Val Loss: 0.107493, Val Accuracy: 0.978404, F1: 0.978090, Precision: 0.978123, Recall: 0.978068",
+        "id": "train_fc_kan_mnist_quadratic:stdout:4",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "precision",
+        "value": 0.978123,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_fc_kan_mnist_quadratic:stdout:85",
+        "source_quote": "Epoch [25/25], Val Loss: 0.107493, Val Accuracy: 0.978404, F1: 0.978090, Precision: 0.978123, Recall: 0.978068",
+        "id": "train_fc_kan_mnist_quadratic:stdout:5",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "recall",
+        "value": 0.978068,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_fc_kan_mnist_quadratic:stdout:85",
+        "source_quote": "Epoch [25/25], Val Loss: 0.107493, Val Accuracy: 0.978404, F1: 0.978090, Precision: 0.978123, Recall: 0.978068",
+        "id": "train_fc_kan_mnist_quadratic:stdout:6",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "accuracy",
+        "value": 1.0,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_fc_kan_mnist_quadratic:stderr:35267",
+        "source_quote": "100%|██████████| 938/938 [01:00<00:00, 15.40it/s, accuracy=1, loss=9.99e-5, lr=4.72e-6]",
+        "id": "train_fc_kan_mnist_quadratic:stderr:7",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      },
+      {
+        "name": "loss",
+        "value": 9.99e-05,
+        "unit": "",
+        "split": "",
+        "stage": "",
+        "source": "train_fc_kan_mnist_quadratic:stderr:35267",
+        "source_quote": "100%|██████████| 938/938 [01:00<00:00, 15.40it/s, accuracy=1, loss=9.99e-5, lr=4.72e-6]",
+        "id": "train_fc_kan_mnist_quadratic:stderr:8",
+        "step_id": "train_fc_kan_mnist_quadratic"
+      }
+    ]
+  },
+  "saved_model": {
+    "epoch": 25,
+    "selection": "final model",
+    "best_checkpoint_overwritten_by_author": true,
+    "source_reason": "run.py line273 saves the best validation model, then line287 unconditionally saves the last epoch model to the same path.",
+    "checkpoint_serialized_storage_location_strings": [
+      "cpu"
+    ],
+    "pickle_opcodes_inspected_without_unpickling": true,
+    "independent_model_reload": false,
+    "independent_predictions": false,
+    "peer_evidence": {
+      "path": ".tmp/acceptance_20261116/fckan_training_model_peer_20261116.json",
+      "sha256": "f8830f879801bace8bdbb2e187ca439a13a50d867e093565864bd2874784b84f",
+      "bytes": 26308
+    }
+  },
+  "integrity": {
+    "author_files_rehashed_unchanged": 25,
+    "source_packet_text_hash_bindings_verified": 19,
+    "original_input_files_rehashed": 8,
+    "original_mnist_inputs": [
+      {
+        "name": "train-images-idx3-ubyte",
+        "sha256": "ba891046e6505d7aadcbbe25680a0738ad16aec93bde7f9b65e87a2fc25776db",
+        "gzip_sha256": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
+        "header": [
+          2051,
+          60000,
+          28,
+          28
+        ],
+        "bytes": 47040016
+      },
+      {
+        "name": "train-labels-idx1-ubyte",
+        "sha256": "65a50cbbf4e906d70832878ad85ccda5333a97f0f4c3dd2ef09a8a9eef7101c5",
+        "gzip_sha256": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c",
+        "header": [
+          2049,
+          60000
+        ],
+        "bytes": 60008
+      },
+      {
+        "name": "t10k-images-idx3-ubyte",
+        "sha256": "0fa7898d509279e482958e8ce81c8e77db3f2f8254e26661ceb7762c4d494ce7",
+        "gzip_sha256": "8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6",
+        "header": [
+          2051,
+          10000,
+          28,
+          28
+        ],
+        "bytes": 7840016
+      },
+      {
+        "name": "t10k-labels-idx1-ubyte",
+        "sha256": "ff7bcfd416de33731a308c3f266cc351222c34898ecbeaf847f06e48f7ec33f2",
+        "gzip_sha256": "f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6",
+        "header": [
+          2049,
+          10000
+        ],
+        "bytes": 10008
+      }
+    ],
+    "manually_staged_data": false,
+    "formal_dataset_kind": "author_managed_unverified",
+    "formal_dataset_provenance_verified": false
+  },
+  "comparison": {
+    "status": "unavailable",
+    "production_comparisons": [],
+    "reason": "论文指标配对未通过来源校验；保留实际指标，代码运行已完成。",
+    "attempts": [
+      {
+        "attempt": 1,
+        "status": "validation_failed",
+        "response_sha256": "4fc4b12e8ab01d525a28e98785dbaff2481bf0bd16dd4f88871afe65bdc823c2",
+        "validation_errors": [
+          {
+            "index": 0,
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:3",
+            "error": "Reference name must be 'accuracy'; got 'Val. Acc.'"
+          },
+          {
+            "index": 1,
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:4",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 2,
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:1",
+            "error": "Reference name must be 'accuracy'; got 'Train. Acc.'"
+          }
+        ],
+        "comparisons": [
+          {
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:3",
+            "reference": {
+              "name": "Val. Acc.",
+              "method": "FC-KAN (DoG+BS)",
+              "dataset": "MNIST",
+              "value": 97.91,
+              "std": 0.05,
+              "unit": "percent",
+              "split": "validation",
+              "aggregation": "mean",
+              "runs": 5,
+              "value_quote": "FC-KAN (DoG+BS) 100.00 ± 0.00 97.91 ± 0.05 97.88 ± 0.05 263.29",
+              "column_quote": "Dataset Model Train. Acc. Val. Acc. F1 Time\n(seconds)",
+              "column_labels": [
+                "MNIST",
+                "Val. Acc."
+              ],
+              "citations": [
+                "t2",
+                "runs"
+              ]
+            },
+            "actual_context": {
+              "unit": "fraction",
+              "dataset": "MNIST",
+              "method": "FC_KAN (func_list=dog,bs; combined_type=quadratic)",
+              "split": "validation",
+              "aggregation": "single",
+              "runs": null,
+              "std": null,
+              "context_quotes": {
+                "unit": "val_accuracy += ((output.argmax(dim=1) == labels.to(device)).float().mean().item())",
+                "split": "valset = torchvision.datasets.MNIST(\n            root=\"./data\", train=False, download=True, transform=transform\n        )",
+                "aggregation": "print(f\"Epoch [{epoch}/{args.epochs}], Val Loss: {val_loss:.6f}, Val Accuracy: {val_accuracy:.6f}, F1: {f1:.6f}, Precision: {pre:.6f}, Recall: {recall:.6f}\")"
+              },
+              "citations": [
+                "runpy",
+                "runpy2",
+                "fc"
+              ]
+            },
+            "value_quote_pages": [
+              11
+            ],
+            "column_quote_pages": [
+              11
+            ]
+          },
+          {
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:4",
+            "reference": {
+              "name": "F1",
+              "method": "FC-KAN (DoG+BS)",
+              "dataset": "MNIST",
+              "value": 97.88,
+              "std": 0.05,
+              "unit": "percent",
+              "split": "validation",
+              "aggregation": "mean",
+              "runs": 5,
+              "value_quote": "FC-KAN (DoG+BS) 100.00 ± 0.00 97.91 ± 0.05 97.88 ± 0.05 263.29",
+              "column_quote": "Dataset Model Train. Acc. Val. Acc. F1 Time\n(seconds)",
+              "column_labels": [
+                "MNIST",
+                "F1"
+              ],
+              "citations": [
+                "t2",
+                "runs"
+              ]
+            },
+            "actual_context": {
+              "unit": "fraction",
+              "dataset": "MNIST",
+              "method": "FC_KAN (func_list=dog,bs; combined_type=quadratic)",
+              "split": "validation",
+              "aggregation": "single",
+              "runs": null,
+              "std": null,
+              "context_quotes": {
+                "unit": "f1 = f1_score(y_true, y_pred, average='macro')",
+                "split": "valset = torchvision.datasets.MNIST(\n            root=\"./data\", train=False, download=True, transform=transform\n        )",
+                "aggregation": "print(f\"Epoch [{epoch}/{args.epochs}], Val Loss: {val_loss:.6f}, Val Accuracy: {val_accuracy:.6f}, F1: {f1:.6f}, Precision: {pre:.6f}, Recall: {recall:.6f}\")"
+              },
+              "citations": [
+                "runpy",
+                "runpy2",
+                "fc"
+              ]
+            },
+            "value_quote_pages": [
+              11
+            ],
+            "column_quote_pages": [
+              11
+            ]
+          },
+          {
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:1",
+            "reference": {
+              "name": "Train. Acc.",
+              "method": "FC-KAN (DoG+BS)",
+              "dataset": "MNIST",
+              "value": 100.0,
+              "std": 0.0,
+              "unit": "percent",
+              "split": "train",
+              "aggregation": "mean",
+              "runs": 5,
+              "value_quote": "FC-KAN (DoG+BS) 100.00 ± 0.00 97.91 ± 0.05 97.88 ± 0.05 263.29",
+              "column_quote": "Dataset Model Train. Acc. Val. Acc. F1 Time\n(seconds)",
+              "column_labels": [
+                "MNIST",
+                "Train. Acc."
+              ],
+              "citations": [
+                "t2",
+                "runs"
+              ]
+            },
+            "actual_context": {
+              "unit": "fraction",
+              "dataset": "MNIST",
+              "method": "FC_KAN (func_list=dog,bs; combined_type=quadratic)",
+              "split": "train",
+              "aggregation": "single",
+              "runs": null,
+              "std": null,
+              "context_quotes": {
+                "unit": "train_accuracy += (output.argmax(dim=1) == labels.to(device)).float().mean().item()",
+                "split": "trainset = torchvision.datasets.MNIST(\n            root=\"./data\", train=True, download=True, transform=transform\n        )",
+                "aggregation": "print(f\"Epoch [{epoch}/{args.epochs}], Train Loss: {train_loss:.6f}, Train Accuracy: {train_accuracy:.6f}\")"
+              },
+              "citations": [
+                "runpy",
+                "runpy2",
+                "fc"
+              ]
+            },
+            "value_quote_pages": [
+              11
+            ],
+            "column_quote_pages": [
+              11
+            ]
+          }
+        ]
+      },
+      {
+        "attempt": 2,
+        "status": "validation_failed",
+        "response_sha256": "81fcee107394d0fd3993d3161d06f4d4febccc1e603fddb4b7f9ac81292c3032",
+        "validation_errors": [
+          {
+            "index": 0,
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:3",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 1,
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:4",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          },
+          {
+            "index": 2,
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:1",
+            "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+          }
+        ],
+        "comparisons": [
+          {
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:3",
+            "reference": {
+              "name": "accuracy",
+              "method": "FC-KAN (DoG+BS)",
+              "dataset": "MNIST",
+              "value": 97.91,
+              "std": 0.05,
+              "unit": "percent",
+              "split": "validation",
+              "aggregation": "mean",
+              "runs": 5,
+              "value_quote": "FC-KAN (DoG+BS) 100.00 ± 0.00 97.91 ± 0.05 97.88 ± 0.05 263.29",
+              "column_quote": "Dataset Model Train. Acc. Val. Acc. F1 Time\n(seconds)",
+              "column_labels": [
+                "MNIST",
+                "Val. Acc."
+              ],
+              "citations": [
+                "t2",
+                "runs"
+              ]
+            },
+            "actual_context": {
+              "unit": "fraction",
+              "dataset": "MNIST",
+              "method": "FC_KAN",
+              "split": "validation",
+              "aggregation": "single",
+              "runs": null,
+              "std": null,
+              "context_quotes": {
+                "unit": "val_accuracy += ((output.argmax(dim=1) == labels.to(device)).float().mean().item())",
+                "split": "valset = torchvision.datasets.MNIST(\n            root=\"./data\", train=False, download=True, transform=transform\n        )",
+                "aggregation": "print(f\"Epoch [{epoch}/{args.epochs}], Val Loss: {val_loss:.6f}, Val Accuracy: {val_accuracy:.6f}, F1: {f1:.6f}, Precision: {pre:.6f}, Recall: {recall:.6f}\")"
+              },
+              "citations": [
+                "runpy",
+                "runpy2",
+                "fc"
+              ]
+            },
+            "value_quote_pages": [
+              11
+            ],
+            "column_quote_pages": [
+              11
+            ]
+          },
+          {
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:4",
+            "reference": {
+              "name": "f1_score",
+              "method": "FC-KAN (DoG+BS)",
+              "dataset": "MNIST",
+              "value": 97.88,
+              "std": 0.05,
+              "unit": "percent",
+              "split": "validation",
+              "aggregation": "mean",
+              "runs": 5,
+              "value_quote": "FC-KAN (DoG+BS) 100.00 ± 0.00 97.91 ± 0.05 97.88 ± 0.05 263.29",
+              "column_quote": "Dataset Model Train. Acc. Val. Acc. F1 Time\n(seconds)",
+              "column_labels": [
+                "MNIST",
+                "F1"
+              ],
+              "citations": [
+                "t2",
+                "runs"
+              ]
+            },
+            "actual_context": {
+              "unit": "fraction",
+              "dataset": "MNIST",
+              "method": "FC_KAN",
+              "split": "validation",
+              "aggregation": "single",
+              "runs": null,
+              "std": null,
+              "context_quotes": {
+                "unit": "f1 = f1_score(y_true, y_pred, average='macro')",
+                "split": "valset = torchvision.datasets.MNIST(\n            root=\"./data\", train=False, download=True, transform=transform\n        )",
+                "aggregation": "print(f\"Epoch [{epoch}/{args.epochs}], Val Loss: {val_loss:.6f}, Val Accuracy: {val_accuracy:.6f}, F1: {f1:.6f}, Precision: {pre:.6f}, Recall: {recall:.6f}\")"
+              },
+              "citations": [
+                "runpy",
+                "runpy2",
+                "fc"
+              ]
+            },
+            "value_quote_pages": [
+              11
+            ],
+            "column_quote_pages": [
+              11
+            ]
+          },
+          {
+            "actual_id": "train_fc_kan_mnist_quadratic:stdout:1",
+            "reference": {
+              "name": "accuracy",
+              "method": "FC-KAN (DoG+BS)",
+              "dataset": "MNIST",
+              "value": 100.0,
+              "std": 0.0,
+              "unit": "percent",
+              "split": "train",
+              "aggregation": "mean",
+              "runs": 5,
+              "value_quote": "FC-KAN (DoG+BS) 100.00 ± 0.00 97.91 ± 0.05 97.88 ± 0.05 263.29",
+              "column_quote": "Dataset Model Train. Acc. Val. Acc. F1 Time\n(seconds)",
+              "column_labels": [
+                "MNIST",
+                "Train. Acc."
+              ],
+              "citations": [
+                "t2",
+                "runs"
+              ]
+            },
+            "actual_context": {
+              "unit": "fraction",
+              "dataset": "MNIST",
+              "method": "FC_KAN",
+              "split": "train",
+              "aggregation": "single",
+              "runs": null,
+              "std": null,
+              "context_quotes": {
+                "unit": "train_accuracy += (output.argmax(dim=1) == labels.to(device)).float().mean().item()",
+                "split": "trainset = torchvision.datasets.MNIST(\n            root=\"./data\", train=True, download=True, transform=transform\n        )",
+                "aggregation": "print(f\"Epoch [{epoch}/{args.epochs}], Train Loss: {train_loss:.6f}, Train Accuracy: {train_accuracy:.6f}\")"
+              },
+              "citations": [
+                "runpy",
+                "runpy2",
+                "fc"
+              ]
+            },
+            "value_quote_pages": [
+              11
+            ],
+            "column_quote_pages": [
+              11
+            ]
+          }
+        ]
+      }
+    ],
+    "final_validation_errors": [
+      {
+        "index": 0,
+        "actual_id": "train_fc_kan_mnist_quadratic:stdout:3",
+        "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+      },
+      {
+        "index": 1,
+        "actual_id": "train_fc_kan_mnist_quadratic:stdout:4",
+        "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+      },
+      {
+        "index": 2,
+        "actual_id": "train_fc_kan_mnist_quadratic:stdout:1",
+        "error": "A multi-dataset reference row needs an exact same-page column_quote identifying the dataset"
+      }
+    ],
+    "manual_paper_number_or_quote_substitution": false
+  },
+  "paper_protocol": {
+    "paper_table2_runs": 5,
+    "paper_table2_aggregation": "mean",
+    "selected_author_runs": 1,
+    "selected_author_epochs": 25,
+    "required_scope_if_a_later_comparison_is_valid": "reference_only",
+    "paper_reference_values_were_not_accepted_as_production_comparisons": true
+  },
+  "saved_reports_and_structured_results_consistent": true,
+  "browser_delivery": {
+    "acceptance_passed": false,
+    "markdown_download_verified": false,
+    "zip_download_verified": false,
+    "refresh_reconnect_verified": false,
+    "reason": "Original browser harness exited on required comparison validation before MD/ZIP downloads and reconnect."
+  },
+  "cleanup": {
+    "passed": true,
+    "checks_passed": 18,
+    "checks": {
+      "cleanup_released": true,
+      "cleanup_has_no_errors": true,
+      "cleanup_has_no_remaining": true,
+      "training_python_released": true,
+      "docker_released": true,
+      "runtime_downloads_released": true,
+      "dependency_files_removed": true,
+      "training_environments_removed": true,
+      "final_report_retained": true,
+      "report_result_archive_retained": true,
+      "run_report_retained": true,
+      "run_result_retained": true,
+      "cleanup_receipt_retained": true,
+      "source_workspace_retained": true,
+      "application_python_retained": true,
+      "cleanup_receipt_matches": true,
+      "run_result_cleanup_matches": true,
+      "report_result_archive_cleanup_matches": true
+    },
+    "status": "released",
+    "errors": [],
+    "remaining": [],
+    "dependency_files_removed": true,
+    "training_python_removed": true,
+    "reports_author_workspace_and_generated_outputs_retained": true,
+    "idle_browser_service_stopped": null,
+    "service_scope": "Task environment cleanup is verified; the desktop service lifecycle is separate and is not asserted by this record."
+  },
+  "pre_submission_locator_failures": [
+    {
+      "evidence": {
+        "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_20261116_failure.json",
+        "sha256": "28c3a68b24106999b16c8a5f788d92f27bc982831be5f0b6c0b196d960f5c67b",
+        "bytes": 215
+      },
+      "submitted": false,
+      "training_started": false,
+      "scope": "Pre-submission browser/select locator failure; not an additional training trial."
+    },
+    {
+      "evidence": {
+        "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_edge_20261116_failure.json",
+        "sha256": "6d5ea70ad791936f5a2a287b22984a60dd7f84c0c56c17ed4b0e584726df3054",
+        "bytes": 187
+      },
+      "submitted": false,
+      "training_started": false,
+      "scope": "Pre-submission browser/select locator failure; not an additional training trial."
+    }
+  ],
+  "audit": {
+    "terminal": {
+      "path": ".tmp/acceptance_20261116/fckan_audit_20261116.json",
+      "sha256": "f7724306e372aad9c67977460372e5ee85c209325cf41e24a93eff162e1e8b3b",
+      "bytes": 25754
+    },
+    "prechange_freeze": {
+      "path": ".tmp/acceptance_20261116/fckan_prechange_freeze_audit_20261116.json",
+      "sha256": "4817bd80133795754ee2e1933ce620ffbe05d86079d38c6203a4630966023ccd",
+      "bytes": 37267
+    },
+    "comparison_rejection": {
+      "path": ".tmp/acceptance_20261116/fckan_comparison_rejection_audit_20261116.json",
+      "sha256": "72e67607bc732c254258ac86f0ec008ea852dfdde17d0f241dab1e3af19ca8ab",
+      "bytes": 14192
+    },
+    "author_or_model_execution_started_by_audit": false,
+    "all_original_major_evidence_hashes_rechecked_when_writing_portable_record": true
+  },
+  "limits": [
+    "The original browser harness stopped at required paper-comparison validation. MD/ZIP downloads and refresh/reconnect did not occur; browser acceptance is false.",
+    "One complete unchanged author run is not the paper five-run mean. A later valid result comparison must state reference_only and keep the original failed comparison separate.",
+    "Original validation accuracy is the mean of batch accuracies. The audit preserves this behavior and does not recompute full-sample accuracy.",
+    "The final checkpoint is the last-epoch model because the author overwrites the best checkpoint after training. No independent reload or predictions were run.",
+    "Formal author-managed dataset provenance remains unverified despite the eight-file MNIST hash/gzip/IDX audit.",
+    "This portable record uses saved prechange hashes, not the product state after later unrelated source changes."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261116/audit_fckan_browser_20261116.py",
+      "sha256": "194b958b13f279b3e74a5a09973697c0c9beb6f2d159803dc7c24bdcd03ba692",
+      "bytes": 17216
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_audit_20261116.json",
+      "sha256": "f7724306e372aad9c67977460372e5ee85c209325cf41e24a93eff162e1e8b3b",
+      "bytes": 25754
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_comparison_rejection_audit_20261116.json",
+      "sha256": "72e67607bc732c254258ac86f0ec008ea852dfdde17d0f241dab1e3af19ca8ab",
+      "bytes": 14192
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_live_binding_peer_20261116.json",
+      "sha256": "8caa88f7ab157a903538b7dd6b71b679a1ee04d155e2eba4efecf3ea54d2374c",
+      "bytes": 10319
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_prechange_freeze_audit_20261116.json",
+      "sha256": "4817bd80133795754ee2e1933ce620ffbe05d86079d38c6203a4630966023ccd",
+      "bytes": 37267
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_service_before_stop_20261116.json",
+      "sha256": "53f7f46539b799d64daefe23281f69167db6caa1555a8553a7cace49ed44c37e",
+      "bytes": 816
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_service_stop_20261116.json",
+      "sha256": "82ab05ed6cef086184aada1e7957578e6da541deaab3e638f2cf474be62dbd33",
+      "bytes": 220
+    },
+    {
+      "path": ".tmp/acceptance_20261116/fckan_training_model_peer_20261116.json",
+      "sha256": "f8830f879801bace8bdbb2e187ca439a13a50d867e093565864bd2874784b84f",
+      "bytes": 26308
+    },
+    {
+      "path": ".tmp/acceptance_20261116/write_fckan_browser_evidence_20261116.py",
+      "sha256": "12e041455b031abae179d0ae00519650caccc5356215260eec03585a5f868182",
+      "bytes": 10276
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/reports/FC-KAN_Function_Combinations_20261116_145018.md",
+      "sha256": "3d21773d018a8c0fb276558e6396a7f75353b7e73fbd884a0fab6881ce704799",
+      "bytes": 14090
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/0988cd4f801c4257939a2a9eb400223c/train_fc_kan_mnist_quadratic.json",
+      "sha256": "82982a7f429ec2769f48e2723c59896aa3e49dae08c14a23aca82159b4b8aba2",
+      "bytes": 4270
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/0988cd4f801c4257939a2a9eb400223c/train_fc_kan_mnist_quadratic.stderr.log",
+      "sha256": "4204f9fccc39844d5913e32bbc2e954103c061996f900f42445bff1e19bb68fd",
+      "bytes": 2722
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/0988cd4f801c4257939a2a9eb400223c/train_fc_kan_mnist_quadratic.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/d0dcafa3f7554d6aab1f1a0c65ebec07/train_fc_kan_mnist_quadratic.json",
+      "sha256": "ca8c229c780bc41a6aab9d343170ff6e59f1c2ee1e26a29d36ba1be8c9e94dc2",
+      "bytes": 3268
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/d0dcafa3f7554d6aab1f1a0c65ebec07/train_fc_kan_mnist_quadratic.stderr.log",
+      "sha256": "7944ecb354fc1d0dfd4e02d4231efc83ec096003c5166fb64a90a398adece1a2",
+      "bytes": 1771
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/d0dcafa3f7554d6aab1f1a0c65ebec07/train_fc_kan_mnist_quadratic.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/d1a5b14304074d29b70a383708e7aaca/train_fc_kan_mnist_quadratic.json",
+      "sha256": "3a35915ef81bf1f293866f4ba7df75f91cff8a7976b4dee672fd5680dd1dc7a7",
+      "bytes": 3659025
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/d1a5b14304074d29b70a383708e7aaca/train_fc_kan_mnist_quadratic.stderr.log",
+      "sha256": "8aad2770ab0c442320a0b487f645bd858ded885837187c7c604e880b2a6f940d",
+      "bytes": 3614488
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/.autorepro_repository_runs/d1a5b14304074d29b70a383708e7aaca/train_fc_kan_mnist_quadratic.stdout.log",
+      "sha256": "277155a3f16e2614273ce821b6fd9e6f5550bda3a1415e8a0a0b8b0d59bbb123",
+      "bytes": 7143
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/dataset.json",
+      "sha256": "5cd03e53bfe3ae6e7a8d88177a519f9d8208130d8754eeca0d59ccf3a5c3aa4b",
+      "bytes": 222
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/dependency_repairs.json",
+      "sha256": "4d1e1d6cbb79f3b8a5b55b940213944ed4eefede9baee505d87d5391fb42f4b2",
+      "bytes": 5570
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/environment_cleanup.json",
+      "sha256": "6bf196bdb08136d271f3556add2a9c3516bff110cbf7545aae501e43fd23afac",
+      "bytes": 3352
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/execution.json",
+      "sha256": "fb57f12c596288ac9cca49b427e8679e531720cf591bd15e490526c8f5c25ed4",
+      "bytes": 14741346
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/experiment_spec.json",
+      "sha256": "70c3d1908c16a322253e978cba4b57c6b56f7c2729cebb3c187fee9a5472655b",
+      "bytes": 64900
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/_autorepro_capture/author_train_fc_kan_mnist_quadratic.json",
+      "sha256": "327402cbba49c335adf4691d881eb52e6c7944ab2cf50da12158fd1b82eb2bfd",
+      "bytes": 1270
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/_autorepro_capture/config.json",
+      "sha256": "72c89df051ca14019234c8ac222bf10f81e7d20e87ee0b4e44e517eb427ecf1b",
+      "bytes": 3616
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/t10k-images-idx3-ubyte",
+      "sha256": "0fa7898d509279e482958e8ce81c8e77db3f2f8254e26661ceb7762c4d494ce7",
+      "bytes": 7840016
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/t10k-images-idx3-ubyte.gz",
+      "sha256": "8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6",
+      "bytes": 1648877
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/t10k-labels-idx1-ubyte",
+      "sha256": "ff7bcfd416de33731a308c3f266cc351222c34898ecbeaf847f06e48f7ec33f2",
+      "bytes": 10008
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/t10k-labels-idx1-ubyte.gz",
+      "sha256": "f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6",
+      "bytes": 4542
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/train-images-idx3-ubyte",
+      "sha256": "ba891046e6505d7aadcbbe25680a0738ad16aec93bde7f9b65e87a2fc25776db",
+      "bytes": 47040016
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/train-images-idx3-ubyte.gz",
+      "sha256": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
+      "bytes": 9912422
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/train-labels-idx1-ubyte",
+      "sha256": "65a50cbbf4e906d70832878ad85ccda5333a97f0f4c3dd2ef09a8a9eef7101c5",
+      "bytes": 60008
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/data/MNIST/raw/train-labels-idx1-ubyte.gz",
+      "sha256": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c",
+      "bytes": 28881
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/output/mnist/fc_kan/fc_kan__mnist__dog-bs__quadratic__full_0.json",
+      "sha256": "ddc688a2cdc903075d77fc1229ed816a5217bfc294176c92286f58a0f45d8ae1",
+      "bytes": 6640
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repo/output/mnist/fc_kan/fc_kan__mnist__dog-bs__quadratic__full_0.pth",
+      "sha256": "2e44c2e41e7a879211b1e84b65293e698475d53a11067c8a4d5832e127303b34",
+      "bytes": 2293050
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/repository.json",
+      "sha256": "838e1c0e26e90e084a3d9c9dc34166709d4cf042bac6a552e12e0121f05b712b",
+      "bytes": 3038
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/self_repair.json",
+      "sha256": "4a507adefff02d84ffba3c91c7f20aae5dbd49e9eeb6146b038b62e5303a02d2",
+      "bytes": 8351
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/source_packet.json",
+      "sha256": "e11c64af2ff0653c148a7cf593e877e9d944f511c51ad58bd3ff8c07dc3a193b",
+      "bytes": 293092
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/source_repair.json",
+      "sha256": "07768a85a867d5cf745f637568a9693eeea6b880de343ef4d0e1f0bc61ac58af",
+      "bytes": 430
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runs/repository_ed91b837c39246a99d4eb93055ae7ec3/source_repair_evidence.zip",
+      "sha256": "4118ab11c4529ea95f6b457a5e81a27d128cbae297b72fc05682ad9f6ddda6e6",
+      "bytes": 1207307
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_20261116_failure.json",
+      "sha256": "28c3a68b24106999b16c8a5f788d92f27bc982831be5f0b6c0b196d960f5c67b",
+      "bytes": 215
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_edge_20261116_failure.json",
+      "sha256": "6d5ea70ad791936f5a2a287b22984a60dd7f84c0c56c17ed4b0e584726df3054",
+      "bytes": 187
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_off_20261116_cleanup.json",
+      "sha256": "3713e546f9659297e2fd5c158a6d3cecd5516192a30edf19d0e1e5ca05fbbecc",
+      "bytes": 5938
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_off_20261116_failure.json",
+      "sha256": "172506c09fcbde38a6dca7f5c4959ed527fed6bbf6766c0d4d7d17e99030d227",
+      "bytes": 135
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_off_20261116_full_result.json",
+      "sha256": "f3857e10133e5b73fb96acd54a1cc6b77d2db09c04c9906018eb0e2c9dcce68d",
+      "bytes": 90459145
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_off_20261116_request.json",
+      "sha256": "e6cb26125ab2cea024f04038afed369d5e01c934c2e95bb4b563232e909db55f",
+      "bytes": 36933
+    },
+    {
+      "path": "data/recovery/4251467e92654a4db009219418b5633e/runtime/fckan_fresh_web_off_20261116_terminal_observation.json",
+      "sha256": "1b9252af0bd4c97e30abb038ba0f17f37ab5dbfd19db29e9c2250c317218232d",
+      "bytes": 154
+    },
+    {
+      "path": "data/runtime/fckan_fresh_20261116_source_freeze.json",
+      "sha256": "f4f6d393b5fad04cc2d5660e8775d51445d0f1954c4b218884765edcea215bfa",
+      "bytes": 34441
+    },
+    {
+      "path": "docs/evidence/fckan_screening_20261116.json",
+      "sha256": "0228967af2101de71af4018ccef6a878f605e4c99431d6b85f2cf542c9eb3572",
+      "bytes": 9245
+    }
+  ],
+  "owned_service_stop": {
+    "status": "stopped",
+    "port": 8530,
+    "recorded_utc": "2026-11-16T07:48:45.3785679Z",
+    "verified_all_stopped": true,
+    "process_ids": [
+      5724,
+      22204,
+      28024
+    ],
+    "evidence": [
+      {
+        "path": ".tmp/acceptance_20261116/fckan_service_before_stop_20261116.json",
+        "sha256": "53f7f46539b799d64daefe23281f69167db6caa1555a8553a7cace49ed44c37e",
+        "bytes": 816
+      },
+      {
+        "path": ".tmp/acceptance_20261116/fckan_service_stop_20261116.json",
+        "sha256": "82ab05ed6cef086184aada1e7957578e6da541deaab3e638f2cf474be62dbd33",
+        "bytes": 220
+      }
+    ],
+    "scope": "Separate owned idle desktop service shutdown after the original18task cleanup checks; original browser comparison/delivery failure is unchanged."
+  }
+}

@@ -15,7 +15,7 @@ from packaging.version import InvalidVersion, Version
 
 from src.agents.code_executor import _safe_install_diagnostic
 from src.agent_collaboration import current_collaboration
-from src.method_adapters import write_json
+from src.artifact_io import write_json
 from src.safety.paths import workspace_path
 from src.author_self_repair import failure_diagnostic, traceback_sources
 

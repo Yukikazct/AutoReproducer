@@ -5,7 +5,7 @@ import stat
 import zipfile
 
 from src.safety.paths import relative_path, workspace_path
-from src.method_adapters import digest as file_digest
+from src.artifact_io import digest as file_digest
 
 MAX_BYTES = 512 * 1024 * 1024
 MAX_FILES = 5000

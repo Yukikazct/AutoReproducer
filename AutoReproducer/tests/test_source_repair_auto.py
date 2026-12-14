@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from src import source_repair as repair
-from src.method_adapters import digest, read_json
+from src.artifact_io import digest, read_json
 from test_source_repair_service import CompatibilityLLM, MODEL_SOURCE, TRAIN_SOURCE, repair_case
 
 

@@ -6,7 +6,7 @@ import pytest
 from discovered_fixtures import PlannedLLM, accepted_review, fixture_protocol, make_experiment
 from src import discovered_repository_plan as planner
 from src.agents.experiment_protocol import validate_experiment_protocol
-from src.repository_reproduction import spec_digest
+from src.repository_sources import spec_digest
 from src.strict_validation import (
     assert_strict_plan, finalize_strict_validation, normalize_strict_validation_request,
     verify_strict_execution,

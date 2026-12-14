@@ -15,8 +15,8 @@ from src.audit.audit_logger import AuditLogger
 from src.dependency_versions import compatibility_pins
 from src.discovered_repository_plan import build_evidence_packet, propose_plan
 from src.discovered_repository_runtime import CAPTURE_DIR, materialize_capture, verify_capture
-from src.method_adapters import digest, read_json, write_json
-from src.repository_reproduction import spec_digest
+from src.artifact_io import digest, read_json, write_json
+from src.repository_sources import spec_digest
 from test_discovered_repository_runtime import invoke, native_environment
 from test_discovered_repository_series import series_fixture
 from test_discovered_repository_service import use_preinstalled_cache

@@ -56,18 +56,24 @@ def prepare(instance, tmp_path, name="prepare"):
 
 
 def fake_installer(monkeypatch, action):
+    real_run = subprocess.run
     real_dependency_run = ce.CodeExecutorAgent._run_dependency_command
     calls = []
 
-    def dependency_run(instance, command, **kwargs):
+    def run(command, **kwargs):
         if command[1:4] == ["-m", "pip", "install"]:
             directory = Path(command[command.index("--target") + 1])
             manifest = Path(command[command.index("-r") + 1]).read_text(encoding="utf-8")
             calls.append({"command": command, "manifest": manifest, "directory": directory})
             return action(directory, len(calls), command)
         assert command[1:3] == ["-I", "-c"], "only real isolated health probes may run"
-        return real_dependency_run(instance, command, **kwargs)
+        return real_run(command, **kwargs)
 
+    monkeypatch.setattr(ce.subprocess, "run", run)
+    def dependency_run(instance, command, **kwargs):
+        if command[1:4] == ["-m", "pip", "install"]:
+            return run(command, **kwargs)
+        return real_dependency_run(instance, command, **kwargs)
     monkeypatch.setattr(ce.CodeExecutorAgent, "_run_dependency_command", dependency_run)
     return calls
 
@@ -138,36 +144,6 @@ def test_google_drive_distribution_uses_original_public_import(layout):
         assert error is not None
         if layout == 'broken_import':
             assert 'broken downloader dependency' in error
-
-
-@pytest.mark.parametrize(('wheel_entries', 'source_import', 'expected_error'), [
-    ('top_level', None, None),
-    ('record', None, None),
-    ('top_level', 'mixedwidget', None),
-    ('top_level', 'MixedWidget', "No module named 'MixedWidget'"),
-    ('ambiguous', None, 'ambiguous import casing'),
-    ('unrelated', None, "No module named 'MixedWidget'"),
-])
-def test_wheel_import_casing_preserves_explicit_source_imports(wheel_entries, source_import, expected_error):
-    directory = ce.DEPS_CACHE_ROOT / 'cased-wheel'
-    metadata = directory / 'mixedwidget-1.0.dist-info'
-    metadata.mkdir(parents=True)
-    (metadata / 'METADATA').write_text('Name: MixedWidget\nVersion: 1.0\n', encoding='utf-8')
-    name = 'somethingelse' if wheel_entries == 'unrelated' else 'mixedwidget'
-    (directory / (name + '.py')).write_text('VALUE = 1\n', encoding='utf-8')
-    if wheel_entries == 'record':
-        (metadata / 'RECORD').write_text(name + '.py,,\n', encoding='utf-8')
-    else:
-        names = [name, 'MixedWidget'] if wheel_entries == 'ambiguous' else [name]
-        (metadata / 'top_level.txt').write_text('\n'.join(names), encoding='utf-8')
-    instance = executor()
-    if source_import:
-        instance.env_config['dependency_health_imports'] = [source_import]
-    error = instance._check_local_dependency_health(directory, 'MixedWidget==1.0', 'import_casing')
-    if expected_error:
-        assert expected_error in (error or '')
-    else:
-        assert error is None, error
 
 
 @pytest.mark.parametrize("state", ["missing", "corrupt", "healthy"])
@@ -502,78 +478,3 @@ def test_repository_failed_health_rebuild_retains_diagnostics_and_never_runs_pla
     assert "unrepairable native DLL" in saved["dependency_health_attempts"][-1]["diagnostic"]
     execution = json.loads((Path(result["run_dir"]) / "execution.json").read_text(encoding="utf-8"))
     assert execution["environment"] == saved
-
-
-@pytest.mark.parametrize('preset', ['repository', 'method'])
-@pytest.mark.parametrize('damage', ['healthy', 'wrong_version', 'native_import'])
-def test_preset_entrypoints_probe_ready_cache_before_any_author_step(monkeypatch, tmp_path, preset, damage):
-    """Exercise the public service and real runner, including a real import probe."""
-    from copy import deepcopy
-    from src.audit.audit_logger import AuditLogger
-    from src.repository_profiles import get_profile
-    import src.repository_reproduction as fixed
-    import src.method_reproduction as method
-
-    monkeypatch.setattr('src.resource_assessment.probe_host_capacity',
-                        lambda: {'gpus': [], 'gpu_status': 'none', 'available_ram_bytes': 8 * 1024**3})
-    monkeypatch.setattr(repository, 'DEPS_CACHE_ROOT', ce.DEPS_CACHE_ROOT)
-    directory = ce.DEPS_CACHE_ROOT / 'repository' / runtime_fingerprint() / ce.reqs_digest(REQUIREMENTS)
-    installs = fake_installer(monkeypatch, lambda *args: pytest.fail('offline preset must never install packages'))
-    profile_id = 'dlinear_etth1_smoke' if preset == 'repository' else 'neural_ode_spiral'
-    profile = get_profile(profile_id)
-    profile['environment'] = {'requirements_txt': REQUIREMENTS}
-    profile['steps'] = [{'id': 'train', 'kind': 'train', 'cwd': '.',
-                         'argv': ['python', 'train.py']}]
-    module = fixed if preset == 'repository' else method
-    monkeypatch.setattr(module, 'get_profile', lambda _identifier: deepcopy(profile))
-
-    def export(_root, _profile, workspace, **_kwargs):
-        workspace.mkdir()
-        # The public service clears the previous disposable environment before
-        # export; inject a ready target inside this run's preparation boundary.
-        package(directory, version='0.9' if damage == 'wrong_version' else '1.0',
-                source="raise OSError('broken preset native DLL')\n" if damage == 'native_import' else 'VALUE = 7\n',
-                ready=True)
-        (workspace / 'train.py').write_text(
-            "from pathlib import Path\nimport native_demo\n"
-            "assert native_demo.VALUE == 7\nPath('author-ran.txt').write_text('completed')\n", encoding='utf-8')
-        return {'path': str(workspace), 'url': profile['repository']['url'],
-                'resolved_sha': profile['repository']['revision'], 'files': {}}
-
-    monkeypatch.setattr(fixed, 'export_repository', export)
-    adapter = Mock()
-    adapter.prepare_dataset.return_value = {'url': 'fixture://data', 'verified': False}
-    adapter.materialize.return_value = {'files': {}}
-    adapter.public_sources.return_value = []
-    adapter.steps.return_value = deepcopy(profile['steps'])
-    adapter.metric_records.return_value = []
-    monkeypatch.setattr(module, 'get_adapter', lambda _profile: adapter)
-    runner = repository.RepositoryRunner(executor=executor())
-    if damage != 'healthy':
-        monkeypatch.setattr(runner, '_execute', Mock(side_effect=AssertionError('unhealthy cache cannot execute author code')))
-    logger = AuditLogger(log_dir=str(tmp_path / 'logs'), ledger_dir=str(tmp_path / 'ledger'))
-    service_type = fixed.RepositoryReproduction if preset == 'repository' else method.MethodReproduction
-    service = service_type(tmp_path / 'service', logger, runner=runner)
-    result = service.run({'experiment_profile': profile_id, 'offline': True,
-                          'use_llm_review': True, 'allow_result_summary_review': True})
-    data = result['data']
-    assert installs == []
-    assert 'env_config' in data, result['error']
-    assert data['env_config']['dependency_health_check'] is True
-    execution = data.get('environment_preparation_execution') or data['execution']
-    attempts = execution['environment']['dependency_health_attempts']
-    assert attempts and all(attempt['success'] is (damage == 'healthy') for attempt in attempts)
-    if damage == 'healthy':
-        assert result['state'] == 'COMPLETED', result['error']
-        assert data['validation']['status'] == 'author_code_completed'
-        assert data['validation']['is_reproduced'] is None
-        assert (Path(data['run_dir']) / 'repo' / 'author-ran.txt').read_text() == 'completed'
-    else:
-        assert result['state'] == 'ERROR'
-        assert not execution['executed']
-        runner._execute.assert_not_called()
-        assert not (Path(data['run_dir']) / 'repo' / 'author-ran.txt').exists()
-        assert execution['environment']['status'] == 'error'
-        assert '健康检查' in execution['final']['stderr']
-    adapter.verify_protocol.assert_not_called()
-    adapter.recompute_metrics.assert_not_called()

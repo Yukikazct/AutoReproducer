@@ -318,7 +318,7 @@ def test_frozen_execution_passes_reviewed_native_python_bounds_to_selector(tmp_p
 def test_runtime_missing_dgl_selects_reviewed_python_before_install_retry(tmp_path, monkeypatch, author_specifier,
                                                                        reviewed_windows_native_bounds):
     from copy import deepcopy
-    from src.method_adapters import write_json
+    from src.artifact_io import write_json
     from test_author_execution_plan import AuthorLLM
     from test_discovered_repository_service import setup_service
 

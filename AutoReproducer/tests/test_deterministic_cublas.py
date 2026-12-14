@@ -8,7 +8,7 @@ from src.author_runtime_dependencies import run_with_dependency_repair
 from src.author_self_repair import cublas_workspace_repair
 from src.discovered_repository_plan import build_evidence_packet, validate_plan
 from src.discovered_repository_runtime import materialize_capture
-from src.method_adapters import read_json
+from src.artifact_io import read_json
 from test_discovered_repository_series import series_fixture
 
 

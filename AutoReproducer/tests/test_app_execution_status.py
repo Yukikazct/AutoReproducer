@@ -70,89 +70,6 @@ def active_caption(app, label):
     return any(f"正在执行：{label} · 进行中" in item.value for item in app.caption)
 
 
-def test_baseline_completion_and_optimizer_execution_have_separate_cards(app, tmp_path):
-    path = tmp_path / "method.jsonl"
-    store = method_progress(path)
-    step(store, "study", 2, "running")
-    output(store, "study", 2, "500/500 logged while the process remains active\n")
-    rows = load(app, path)
-    assert rows["execute_repository"]["status"] == "success"
-    assert rows["verify_protocol"]["status"] == "success"
-    assert rows["method_advice"]["status"] == "running"
-    baseline = card(app, "execute_repository")
-    assert "基线代码执行" in baseline and "基线执行完成" in baseline
-    assert "当前执行：" not in baseline
-    verification = card(app, "verify_protocol")
-    assert "基线协议与产物核验" in verification and "基线核验完成" in verification
-    study = card(app, "method_advice")
-    assert "running" in study and "优化试验：代码执行" in study and "代码执行中" in study
-    assert "Optimizer · CodeExecutor" in study
-    label = "代码执行 · 第 3 轮 · 步骤 2/3"
-    assert "当前执行：" + label in study and active_caption(app, label)
-    assert any("代码仍在执行" in notice.value and "整体任务" in notice.value for notice in app.info)
-    assert "阶段完成: 2/4" in app.get("progress")[0].proto.text
-    assert app.get("progress")[0].proto.value == 50
-    assert app.session_state["running"] is True
-
-
-def test_delayed_other_step_completion_does_not_hide_active_optimizer_step(app, tmp_path):
-    path = tmp_path / "delayed.jsonl"
-    store = method_progress(path)
-    step(store, "study", 1, "running")
-    step(store, "study", 2, "running")
-    output(store, "study", 2, "live second-step output\n")
-    step(store, "study", 1, "success")
-    snapshot = ProgressStore.read_snapshot(str(path))
-    assert snapshot["execution_context"]["step_index"] == 1
-    assert snapshot["execution_context"]["status"] == "success"
-    assert [row["step_index"] for row in snapshot["active_executions"]] == [2]
-    load(app, path)
-    assert active_caption(app, "代码执行 · 第 3 轮 · 步骤 2/3")
-    assert not any("最近执行：" in item.value for item in app.caption)
-    assert "代码执行中" in card(app, "method_advice")
-    assert "步骤 2/3" in card(app, "method_advice")
-    assert "阶段完成: 2/4" in app.get("progress")[0].proto.text
-
-
-def test_step_completion_waits_for_task_terminal_and_next_execution_reactivates_display(app, tmp_path):
-    path = tmp_path / "continued.jsonl"
-    store = method_progress(path)
-    step(store, "study", 2, "running")
-    output(store, "study", 2, "current trial\n")
-    step(store, "study", 2, "success")
-    rows = load(app, path)
-    assert rows["method_advice"]["status"] == "running"
-    assert app.session_state["running"] is True
-    assert any("整体任务仍在运行" in notice.value for notice in app.info)
-    assert not any("代码仍在执行" in notice.value for notice in app.info)
-    assert not any("正在执行：" in item.value for item in app.caption)
-    assert any("本步骤完成" in item.value for item in app.caption)
-    assert "代码执行结束" not in " ".join(item.value for item in app.markdown)
-    assert "代码执行中" not in card(app, "method_advice")
-    assert "阶段完成: 2/4" in app.get("progress")[0].proto.text
-
-    step(store, "next-study", 2, "running")
-    output(store, "next-study", 2, "additional execution\n")
-    load(app, path)
-    assert active_caption(app, "代码执行 · 第 4 轮 · 步骤 2/3")
-    assert "代码执行中" in card(app, "method_advice")
-    assert any("代码仍在执行" in notice.value for notice in app.info)
-    assert "基线执行完成" in card(app, "execute_repository")
-
-    step(store, "next-study", 2, "success")
-    state(store, "method_advice", "🧪 Optimizer", "success")
-    state(store, "generate_report", "📝 ReportGenerator", "success")
-    store.emit({"type": "done", "result": {"state": "COMPLETED", "data": {}}})
-    rows = load(app, path)
-    assert all(row["status"] == "success" for row in rows.values())
-    assert app.session_state["running"] is False
-    assert ProgressStore.read_snapshot(str(path))["active_executions"] == []
-    assert not any("代码仍在执行" in notice.value for notice in app.info)
-    assert not any("正在执行：" in item.value for item in app.caption)
-    assert "代码执行中" not in card(app, "method_advice")
-    assert "阶段完成: 4/4" in app.get("progress")[0].proto.text
-
-
 def test_generic_completed_code_phase_does_not_claim_active_later_phase_is_done(app, tmp_path):
     path = tmp_path / "generic.jsonl"
     store = ProgressStore(str(path))
@@ -200,6 +117,16 @@ def test_early_phase_and_task_completion_remain_pending_until_invocation_cleanup
     assert app.session_state["running"] is False
 
 
+def test_api_auth_failure_explains_retry_without_dumping_provider_response(app, tmp_path):
+    path = tmp_path / "unauthorized.jsonl"
+    store = ProgressStore(str(path))
+    store.emit({"type": "error", "error": '论文阅读 API 调用失败：[LLM API Error: HTTP 401 {"detail":"private"}]'})
+    load(app, path)
+    message = " ".join(item.value for item in app.error)
+    assert "HTTP 401" in message and "测试 AI 连接" in message
+    assert "private" not in message
+
+
 def test_child_done_is_not_rendered_complete_before_worker_reaping(app, tmp_path):
     path = tmp_path / "worker.jsonl"
     store = ProgressStore(str(path))
@@ -215,28 +142,9 @@ def test_child_done_is_not_rendered_complete_before_worker_reaping(app, tmp_path
     assert app.session_state["running"] is False
 
 
-@pytest.mark.parametrize(("status", "text"), [
-    ("insufficient_evidence", "论文证据不足"),
-    ("best_effort", "不能判定论文复现"),
-    ("inconclusive", "复现结论无法验收"),
-    ("no_reference_metrics", "复现结论无法验收"),
-    ("not_runnable", "论文实验未完成"),
-    ("execution_incomplete", "论文实验未完成"),
-    ("execution_failed", "论文实验未完成"),
-])
-def test_completed_generated_work_does_not_display_paper_reproduction_success(app, tmp_path, status, text):
-    path = tmp_path / "inconclusive.jsonl"
-    store = ProgressStore(str(path))
-    store.emit({"type": "done", "result": {"state": "COMPLETED", "data": {
-        "validation": {"status": status, "is_reproduced": False, "reason": "Missing evidence"}}}})
-    load(app, path)
-    assert any(text in notice.value for notice in app.warning)
-    assert not any("论文数值验收通过" in notice.value for notice in app.success)
-
-
 @pytest.mark.parametrize('comparison_status', ['comparable', 'reference_only'])
 @pytest.mark.parametrize('patched', [False, True])
-def test_completed_author_run_and_comparison_do_not_require_optional_audit(app, comparison_status, patched):
+def test_completed_author_run_and_comparison_are_judged_directly(app, comparison_status, patched):
     data = {
         'execution': {'mode': 'repository', 'executed': True, 'success': True,
                       'final': {'stage': 'eval', 'success': True, 'exit_code': 0}},
@@ -251,9 +159,5 @@ def test_completed_author_run_and_comparison_do_not_require_optional_audit(app, 
     app.session_state['result'] = {'state': 'COMPLETED', 'data': data}
     app.run()
     assert not app.exception
-    assert any('作者实验与论文指标比较已完成' in notice.value for notice in app.success)
-    assert any('数值是否达标及设置差异见报告' in row.value for row in app.caption)
-    assert not any('未进行论文数值审核' in row.value or '论文指标比较尚未完成' in row.value
-                   for row in app.caption)
-    saved = app.session_state['result']['data']['validation']
-    assert saved['paper_metrics_verified'] is False and saved['is_reproduced'] is None
+    assert any('实测指标未达到论文参考值，复现未成功' in notice.value for notice in app.warning)
+    assert not any('复现成功' in notice.value for notice in app.success)

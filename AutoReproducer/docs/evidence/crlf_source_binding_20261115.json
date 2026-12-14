@@ -1,0 +1,35 @@
+{
+  "completed_utc": "2026-11-15T12:45:25.282391+00:00",
+  "scope": "Preserve exact raw byte SHA256 and utf-8-sig source text across loader, entrypoint, local wildcard and runtime source slicing; pass only validated command/citations into derived-count diagnostics.",
+  "files": {
+    "src/author_dataset_loader.py": "5068d0c26d9cdd1d465b689751c0eadffd8c3239ff8dd91d153e3059dbce65db",
+    "src/experiments/author_dataset_prepare.py": "04580a960ef26caf6c9c037f36215fc52c906bbca57ace3c9778f65744743159",
+    "src/discovered_repository_plan.py": "85f0665b07a89bb0ae27c275b53e722d05a4a561dd8df8cc38b9fc8ea2ddac86",
+    "tests/test_author_dataset_loader.py": "b93c9351ef1d3cc291034be58cc5bbf0e1619a447e4f080a0a0bbc1d0f4e6e2d",
+    "tests/test_author_dataset_wrapper.py": "425b417a62d22f63185d3b87c5a4268d9a3fb297d43f3f91b6fea5c159a10cfa",
+    "tests/test_discovered_repository_plan.py": "9f17edb6b4b720408c328405456a12b496016fab0374f199f78f221eff70e8b9"
+  },
+  "regression_receipt": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\crlf_source_binding_verified\\regression_receipt.json",
+  "regression_receipt_sha256": "02e35882db11038322bc6c496ada110e43231d53a516bb02953be746d0240c99",
+  "xml_sha256": "d699cae0a24355609206e382a57a1c435f1f68d48a5137b19d4060ba6e16c955",
+  "test_result": {
+    "passed": 269,
+    "skipped": 41,
+    "failed": 0,
+    "errors": 0,
+    "total": 310
+  },
+  "source_unchanged_during_tests": true,
+  "skip_limit": "Existing dedicated native CPU/PyG and CUDA dependency caches were not configured; the new dependency-free runtime original_slice CRLF/BOM cases all ran.",
+  "diff_check": {
+    "command": "git diff --check -- src/author_dataset_loader.py src/experiments/author_dataset_prepare.py src/discovered_repository_plan.py tests/test_author_dataset_loader.py tests/test_author_dataset_wrapper.py tests/test_discovered_repository_plan.py",
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "provenance": {
+    "change_receipt": ".tmp\\acceptance_20261115\\crlf_source_binding_verified\\change_receipt.json",
+    "sha256": "950ad13f0d5ca295fea5782203ac13bea055fffc17a755ffeafccc25020b5039",
+    "kind": "read_only_export"
+  }
+}

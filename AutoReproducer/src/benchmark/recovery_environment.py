@@ -19,6 +19,7 @@ import zipfile
 
 _OBSERVATIONS = {
     'dependency_install_attempts', 'dependency_health_attempts', 'dependency_cache_repairs',
+    'dependency_install_logs',
     'dependency_cache_maintenance', 'dependency_temporary_files', 'dependency_reuse',
     'dependency_layer_fallbacks', 'dependency_failure_kind',
 }

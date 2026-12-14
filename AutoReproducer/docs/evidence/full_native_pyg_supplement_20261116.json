@@ -1,0 +1,555 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T07:37:34.460692+00:00",
+  "kind": "frozen_source_full_regression_native_pyg_supplement",
+  "source_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+  "product_files": 214,
+  "original_full_regression": {
+    "receipt": {
+      "path": ".tmp/acceptance_20261116/full_frozen_verified_20261116/regression_receipt.json",
+      "sha256": "e8562674e33b2cc5d50e63065657219cfccd21a7a8376542f2b5b24c1abe410c",
+      "bytes": 145995
+    },
+    "exit_code": 1,
+    "tests": 7830,
+    "passed": 7706,
+    "failures": 25,
+    "errors": 0,
+    "skipped": 99,
+    "pytest_elapsed_s": 2571.21,
+    "xml_elapsed_s": 2569.802,
+    "source_unchanged": true,
+    "native_pyg_missing_dependency_failures": 12,
+    "missing_dependency": "ModuleNotFoundError: No module named 'torch_geometric'",
+    "affected_cases": [
+      {
+        "module": "tests.test_author_dataset_wrapper",
+        "name": "test_original_sliced_loading_with_real_pyg_and_invented_download_fixture"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_actual_failure_then_recorded_upgrade_preserves_tensor_bytes_masks_and_identity"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_modern_data_is_not_converted_or_recorded"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_unknown_private_legacy_fields_remain_an_original_failure"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_repair_is_not_applied_after_training_updates"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_linked_processed_input_is_not_authorized"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_recorded_context_rejects_changed_source_or_data[loader.py]"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_recorded_context_rejects_changed_source_or_data[train.py]"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_recorded_context_rejects_changed_source_or_data[graph.pt]"
+      },
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_full_service_retries_real_legacy_data_error_and_preserves_original_files"
+      },
+      {
+        "module": "tests.test_runtime_dataset_evidence",
+        "name": "test_real_pyg_dataset_files_still_verify_without_links"
+      },
+      {
+        "module": "tests.test_source_repair_continuity",
+        "name": "test_recorded_data_and_in_memory_repair_survive_source_copy[pyg]"
+      }
+    ],
+    "original_full_result_preserved": true,
+    "original_full_relabelled_as_passed": false,
+    "other_full_failures_outside_this_supplement": 13
+  },
+  "environment_diagnosis": {
+    "initial_native_cache_incomplete_for_pyg": true,
+    "reason": "The original independent cache installed Torch, NumPy, SciPy, scatter and sparse, but not torch-geometric. The fixture readiness check only required dedicated path, .ready, and exact Torch/NumPy metadata, enabling PyG tests before their optional framework was installed.",
+    "product_source_fix_made_for_missing_pyg": false,
+    "reviewed_requirements": "requirements-native-pyg.txt, including requirements-native-common.txt, constrained by requirements-native-app-constraints.txt"
+  },
+  "new_independent_cache": {
+    "target": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2",
+    "installation_receipt": {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\receipt.json",
+      "sha256": "c516aa197c7a5fb71b327a65d26fdd708fe9cc952bd6d8b766ef33e394ecdbe9",
+      "bytes": 10021
+    },
+    "health_receipt": {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\health.json",
+      "sha256": "e24c7ef3518167f50bfa8f9993c72f5f7a8299d84c60c571dc109b63d6310b26",
+      "bytes": 4787
+    },
+    "ready_record": {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\.ready",
+      "sha256": "0e8ca22705423f57735719bf6758aae5e6c799f6d59793e50a7e57ebe96d9eda",
+      "bytes": 411
+    },
+    "installed_from_public_wheels": true,
+    "copied_or_linked_production_or_original_cache": false,
+    "installed_before_supplement_with_exit_code": 0,
+    "isolated_cpu_native_probe_exit_code": 0,
+    "module_origins_verified_inside_new_target": true,
+    "health": {
+      "pass": true,
+      "device": "cpu",
+      "cuda_available": false,
+      "versions": {
+        "aiohappyeyeballs": "2.7.1",
+        "aiohttp": "3.10.10",
+        "aiosignal": "1.4.0",
+        "attrs": "26.1.0",
+        "certifi": "2026.10.23",
+        "charset-normalizer": "3.5.2",
+        "cloudpickle": "3.1.2",
+        "colorama": "0.4.6",
+        "filelock": "3.32.7",
+        "frozenlist": "1.8.0",
+        "fsspec": "2024.10.0",
+        "idna": "3.20",
+        "jinja2": "3.1.6",
+        "joblib": "1.6.0",
+        "markupsafe": "3.0.4",
+        "mpmath": "1.3.0",
+        "multidict": "6.9.1",
+        "networkx": "2.8.8",
+        "numpy": "1.26.4",
+        "packaging": "24.2",
+        "propcache": "0.5.4",
+        "psutil": "6.1.0",
+        "pyparsing": "3.2.0",
+        "requests": "2.32.3",
+        "scikit-learn": "1.5.2",
+        "scipy": "1.14.1",
+        "setuptools": "69.5.1",
+        "sympy": "1.13.1",
+        "threadpoolctl": "3.8.0",
+        "torch": "2.5.1+cpu",
+        "torch-geometric": "2.6.1",
+        "torch-scatter": "2.1.2+pt25cpu",
+        "torch-sparse": "0.6.18+pt25cpu",
+        "tqdm": "4.67.1",
+        "typing-extensions": "4.16.0",
+        "urllib3": "2.8.0",
+        "yarl": "1.25.1"
+      },
+      "module_origins": {
+        "torch": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\torch\\__init__.py",
+        "numpy": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\numpy\\__init__.py",
+        "scipy": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\scipy\\__init__.py",
+        "torch_geometric": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\torch_geometric\\__init__.py",
+        "torch_scatter": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\torch_scatter\\__init__.py",
+        "torch_sparse": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\torch_sparse\\__init__.py",
+        "aiohttp": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\aiohttp\\__init__.py",
+        "fsspec": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\fsspec\\__init__.py",
+        "jinja2": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\jinja2\\__init__.py",
+        "pyparsing": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\pyparsing\\__init__.py",
+        "sklearn": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\sklearn\\__init__.py",
+        "networkx": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\networkx\\__init__.py",
+        "requests": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\requests\\__init__.py",
+        "tqdm": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\tqdm\\__init__.py",
+        "psutil": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\psutil\\__init__.py",
+        "packaging": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\packaging\\__init__.py",
+        "filelock": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\filelock\\__init__.py"
+      },
+      "numpy_and_scipy_matmul": [
+        10.0,
+        12.0
+      ],
+      "scatter_add": [
+        4.0,
+        2.0
+      ],
+      "sparse_matmul": [
+        [
+          8.0
+        ],
+        [
+          3.0
+        ]
+      ],
+      "pyg_gcn_output": [
+        [
+          3.0,
+          4.0
+        ],
+        [
+          1.0,
+          2.0
+        ]
+      ],
+      "pyg_classes_imported": [
+        "Data",
+        "InMemoryDataset",
+        "Planetoid",
+        "GCNConv"
+      ],
+      "invented_local_inputs_only": true,
+      "network_data_downloads": false
+    }
+  },
+  "first_supplement_preserved": {
+    "receipt": {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_verified_20261116/regression_receipt.json",
+      "sha256": "e1a34f297059cbfa58d1c85444e5411317ece9447db427b31e42ec34f7a0bd98",
+      "bytes": 49703
+    },
+    "test_files": [
+      "tests/test_author_dataset_wrapper.py",
+      "tests/test_author_pyg_compatibility.py",
+      "tests/test_runtime_dataset_evidence.py",
+      "tests/test_source_repair_continuity.py"
+    ],
+    "tests": 125,
+    "passed": 119,
+    "failures": 6,
+    "errors": 0,
+    "skipped": 0,
+    "pytest_elapsed_s": 101.84,
+    "xml_elapsed_s": 101.798,
+    "pytest_exit_code": 1,
+    "outer_wrapper_exit_code": 1,
+    "cause": "The supplemental harness selected an excessively deep --basetemp. All six generated run_status temporary filenames reached 261 characters; their parent directories existed when checked using Windows extended paths. The failure occurred before those product service assertions.",
+    "failed_cases": [
+      {
+        "module": "tests.test_author_pyg_compatibility",
+        "name": "test_full_service_retries_real_legacy_data_error_and_preserves_original_files",
+        "failure": "Win32 MAX_PATH boundary at 261-character generated run_status temporary path",
+        "parent_directory_existed_when_checked_with_extended_path": true
+      },
+      {
+        "module": "tests.test_source_repair_continuity",
+        "name": "test_numeric_repair_survives_source_copy_with_training_and_new_log_evidence[False]",
+        "failure": "Win32 MAX_PATH boundary at 261-character generated run_status temporary path",
+        "parent_directory_existed_when_checked_with_extended_path": true
+      },
+      {
+        "module": "tests.test_source_repair_continuity",
+        "name": "test_numeric_repair_survives_source_copy_with_training_and_new_log_evidence[True]",
+        "failure": "Win32 MAX_PATH boundary at 261-character generated run_status temporary path",
+        "parent_directory_existed_when_checked_with_extended_path": true
+      },
+      {
+        "module": "tests.test_source_repair_continuity",
+        "name": "test_recorded_data_and_in_memory_repair_survive_source_copy[path]",
+        "failure": "Win32 MAX_PATH boundary at 261-character generated run_status temporary path",
+        "parent_directory_existed_when_checked_with_extended_path": true
+      },
+      {
+        "module": "tests.test_source_repair_continuity",
+        "name": "test_recorded_data_and_in_memory_repair_survive_source_copy[pyg]",
+        "failure": "Win32 MAX_PATH boundary at 261-character generated run_status temporary path",
+        "parent_directory_existed_when_checked_with_extended_path": true
+      },
+      {
+        "module": "tests.test_source_repair_continuity",
+        "name": "test_observed_failed_candidate_can_repair_next_error_without_stale_observer_cache",
+        "failure": "Win32 MAX_PATH boundary at 261-character generated run_status temporary path",
+        "parent_directory_existed_when_checked_with_extended_path": true
+      }
+    ],
+    "source_and_tests_and_registry_unchanged": true,
+    "both_cache_inventories_unchanged": true,
+    "original_evidence_preserved": true
+  },
+  "short_scratch_retry": {
+    "receipt": {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/regression_receipt.json",
+      "sha256": "df1e5b25a9dd18e046064e1bb04bb773ecbe6e1a3b0eb2fe2a9c0f39a77e012d",
+      "bytes": 49618
+    },
+    "test_files": [
+      "tests/test_author_dataset_wrapper.py",
+      "tests/test_author_pyg_compatibility.py",
+      "tests/test_runtime_dataset_evidence.py",
+      "tests/test_source_repair_continuity.py"
+    ],
+    "tests": 125,
+    "passed": 125,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "pytest_exit_code": 0,
+    "pytest_elapsed_s": 302.18,
+    "xml_elapsed_s": 302.136,
+    "outer_wrapper_exit_code": 1,
+    "outer_wrapper_failure": "Final strict cache file size/mtime inventory assertion detected the new usage bookkeeping file; pytest itself returned zero. The raw receipt and wrapper failure are preserved.",
+    "short_new_scratch": "D:/ar-pyg-supplement-20261116-v2",
+    "thread_stack_bytes": 8388608,
+    "thread_env": {
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1"
+    },
+    "native_cache_env": {
+      "AUTOREPRO_TEST_CPU_DEPS": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2"
+    },
+    "original_125_cases_reexecuted": true,
+    "source_and_tests_and_registry_unchanged": true,
+    "four_test_file_hashes_before": {
+      "tests/test_author_dataset_wrapper.py": "425b417a62d22f63185d3b87c5a4268d9a3fb297d43f3f91b6fea5c159a10cfa",
+      "tests/test_author_pyg_compatibility.py": "fe9ac009f793a3cb51aa8bddb2732a6f02ea39f4ace730642aca1bb1f51e4f20",
+      "tests/test_runtime_dataset_evidence.py": "c859d72c89c7becd7cceaaf3da81a59f8c02ae04fa6212369cb8bc4d3eacbc7f",
+      "tests/test_source_repair_continuity.py": "44df9a222698cfe40e3e9582e8ae3120d400c2e636d038f94419535be4271dd9"
+    },
+    "four_test_file_hashes_after": {
+      "tests/test_author_dataset_wrapper.py": "425b417a62d22f63185d3b87c5a4268d9a3fb297d43f3f91b6fea5c159a10cfa",
+      "tests/test_author_pyg_compatibility.py": "fe9ac009f793a3cb51aa8bddb2732a6f02ea39f4ace730642aca1bb1f51e4f20",
+      "tests/test_runtime_dataset_evidence.py": "c859d72c89c7becd7cceaaf3da81a59f8c02ae04fa6212369cb8bc4d3eacbc7f",
+      "tests/test_source_repair_continuity.py": "44df9a222698cfe40e3e9582e8ae3120d400c2e636d038f94419535be4271dd9"
+    }
+  },
+  "cache_material_followup": {
+    "record": {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/cache_material_followup.json",
+      "sha256": "724fa1e65fcf85479126c4aa2b91ec4c941291605f45428068a68b626163a4cb",
+      "bytes": 1134567
+    },
+    "raw_strict_all_cache_inventories_unchanged": false,
+    "original_cache_unchanged": true,
+    "v2_new_usage_metadata": {
+      "record": {
+        "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\meta.json",
+        "sha256": "d0549217ec46d18f5cd575583437545d91141ab6ddf6971be826bb113bc92e0f",
+        "bytes": 61
+      },
+      "content": {
+        "last_used": "2026-11-16T15:29:39",
+        "kind": "reqs"
+      },
+      "producer": "CodeExecutor.touch_deps_meta during prepared cache selection",
+      "newly_added_file_count": 1,
+      "derived_bytecode_difference": false
+    },
+    "all_preexisting_v2_paths_sizes_and_mtime_unchanged_excluding_only_new_usage_file": true,
+    "v2_before_inventory": {
+      "sha256": "3b5aafca51a1d18b297d9e3f605a7b3a790797109d5bb5698a0db84dfe493a94",
+      "files": 25420
+    },
+    "v2_after_inventory": {
+      "sha256": "01508813a9ebbaf641a8183a823ce434efadee1dadc2ca57b599695bec743025",
+      "files": 25421
+    },
+    "preexisting_v2_inventory_after_excluding_meta": {
+      "files": 25420,
+      "sha256": "3b5aafca51a1d18b297d9e3f605a7b3a790797109d5bb5698a0db84dfe493a94",
+      "matches_complete_before_inventory": true,
+      "scope": "All preexisting file paths, byte sizes, and mtime_ns are identical, including .py/.pyd/.dll/.dist-info/.ready. The original inventory hashes record size and mtime, not byte hashes of every payload."
+    },
+    "current_in_target_hashed_wheel_record_entries_verified": 17940,
+    "unhashed_record_entries": 7354,
+    "out_of_target_record_entries_excluded": 125,
+    "full_cache_immutability_claim": false,
+    "payload_verification_limit": "Before/after inventories bind size and mtime_ns. Current in-target payloads separately match recorded wheel hashes. No complete before-run byte-hash inventory was recorded; unhashed and out-of-target RECORD entries are explicit exclusions."
+  },
+  "source_integrity": {
+    "product_before_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+    "product_after_sha256": "8186a4da6e4588b160a941cdff77525c285befe7e0825518428ff61752bb0242",
+    "product_files_unchanged": 214,
+    "registry_before_sha256": "342e4b83f2f9b0cba8e1862552c2ca20d91fd2f721ff3d025065f090bc5a0da3",
+    "registry_after_sha256": "342e4b83f2f9b0cba8e1862552c2ca20d91fd2f721ff3d025065f090bc5a0da3",
+    "product_or_test_or_registry_edited": false
+  },
+  "scope": "This repeats four original native/PyG test files on an independently installed complete CPU/PyG cache. The 125 tests all pass and overlap the original 7830-case full run; their count is not added to the full-run pass count, and the original full run remains failed with 25 failures. The first supplemental 119/6 result and final wrapper exit1 due to a new usage metadata file remain preserved. This is not a fresh-paper, CUDA, or repeated full-suite acceptance.",
+  "references": [
+    {
+      "path": ".tmp/acceptance_20261116/full_frozen_regression_20261116.py",
+      "sha256": "d4749cd421a27086c061fe0249792a0a9982a4ca226601ad5525bf09ad19fc04",
+      "bytes": 4041
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_frozen_verified_20261116/command.ps1",
+      "sha256": "89c9d64824138146710b5a8b6677ae596ec7c4e34f805ca7af766dd54c00fadb",
+      "bytes": 182
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_frozen_verified_20261116/regression.log",
+      "sha256": "c719978bfe5951517747b3cb5b138a933804fa8e27a5bf5572dba750f1b87722",
+      "bytes": 31216
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_frozen_verified_20261116/regression.xml",
+      "sha256": "b9ff4939fd111bff0a257d06a8b59e116b98b3a4cf64e8ab0229fafba411aaba",
+      "bytes": 1329012
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_frozen_verified_20261116/regression_receipt.json",
+      "sha256": "e8562674e33b2cc5d50e63065657219cfccd21a7a8376542f2b5b24c1abe410c",
+      "bytes": 145995
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_frozen_verified_20261116/started.json",
+      "sha256": "b35515ad334bda7e3d4a47ee9f5f479cf9da5c120a88c76f822519699b3e31ee",
+      "bytes": 70524
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_20261116.py",
+      "sha256": "7b7de6f0399441630adeb6949ff029fabaf822b074ff2affd05887ffed26e3ce",
+      "bytes": 7377
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_20261116.py",
+      "sha256": "5836ea2db1cef54834a8e309ef37b0869be8db6805a2fce53248c4552c684632",
+      "bytes": 7648
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/cache_material_followup.json",
+      "sha256": "724fa1e65fcf85479126c4aa2b91ec4c941291605f45428068a68b626163a4cb",
+      "bytes": 1134567
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/command.json",
+      "sha256": "f5612d95e4e602b967cd589e6060c0e31c6eda7b10ab83470ea10cb71839f60b",
+      "bytes": 982
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/regression.log",
+      "sha256": "740f6bc101ca93b111366b19d66c788c896e7986d73b823e602d4872f1871074",
+      "bytes": 613
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/regression.xml",
+      "sha256": "805c6587691c61024493063d406b23ece9e69a5ca2dab9733b76736c7a866ec8",
+      "bytes": 20206
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/regression_receipt.json",
+      "sha256": "df1e5b25a9dd18e046064e1bb04bb773ecbe6e1a3b0eb2fe2a9c0f39a77e012d",
+      "bytes": 49618
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_v2_verified_20261116/started.json",
+      "sha256": "90d0669e8329a50df87211bde7d87719d514e715b5647147403c9266df317d16",
+      "bytes": 24323
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_verified_20261116/command.json",
+      "sha256": "66c102d33b61a8f3629ceaad0bfff8a36dd2eb5d1a61ff9072df3ea1f472a8cb",
+      "bytes": 1068
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_verified_20261116/regression.log",
+      "sha256": "5616b7e7fd6c9c61ffc085f5c5344aa02414b917770799003d651c9a537ab1fa",
+      "bytes": 12750
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_verified_20261116/regression.xml",
+      "sha256": "5b5ba5c001d8d73d69845b6273d746b4411121c235845941b9db7ba07e53126e",
+      "bytes": 33122
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_verified_20261116/regression_receipt.json",
+      "sha256": "e1a34f297059cbfa58d1c85444e5411317ece9447db427b31e42ec34f7a0bd98",
+      "bytes": 49703
+    },
+    {
+      "path": ".tmp/acceptance_20261116/full_native_pyg_supplement_verified_20261116/started.json",
+      "sha256": "e0e55bff36843d3e67a32604d504ba104716b88c11292029232dd2ccae8a7d0d",
+      "bytes": 24323
+    },
+    {
+      "path": ".tmp/acceptance_20261116/prepare_dedicated_native_cpu_pyg_v2_20261116.py",
+      "sha256": "07a659214fc39a8f8c5206bca87106a7ba4f0e495991bef04fe0b20d2e546001",
+      "bytes": 11594
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\command.json",
+      "sha256": "dae9b951354f5081e02bd9ffc9beb4cd64a1bdf43128b62dc709c4feb351bcde",
+      "bytes": 890
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\.ready",
+      "sha256": "0e8ca22705423f57735719bf6758aae5e6c799f6d59793e50a7e57ebe96d9eda",
+      "bytes": 411
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\deps\\repository\\cpython-312-win32-AMD64\\cpu-pyg-fixture-20261116-v2\\meta.json",
+      "sha256": "d0549217ec46d18f5cd575583437545d91141ab6ddf6971be826bb113bc92e0f",
+      "bytes": 61
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\health.json",
+      "sha256": "e24c7ef3518167f50bfa8f9993c72f5f7a8299d84c60c571dc109b63d6310b26",
+      "bytes": 4787
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\health.stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\health.stdout.log",
+      "sha256": "f4737cfa78c6bbcb2df781d024032c75db17d28113b17799c49617e552b89a57",
+      "bytes": 4313
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\install.log",
+      "sha256": "594c40ccf3b65c109e959d051e8c584b633dc26369209f209849c11f50e9c2ca",
+      "bytes": 12502
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\receipt.json",
+      "sha256": "c516aa197c7a5fb71b327a65d26fdd708fe9cc952bd6d8b766ef33e394ecdbe9",
+      "bytes": 10021
+    },
+    {
+      "path": "D:\\code\\AutoReproducer\\.native-tests\\cpu-pyg-cpython312-20261116-v2\\started.json",
+      "sha256": "0a3e6046d7b63333f4f8d4bef8e26028a589c7abcc2705f7d37d58f940f1a3ab",
+      "bytes": 2122
+    },
+    {
+      "path": "requirements-native-app-constraints.txt",
+      "sha256": "adf07905f514f3a3f8212d873c65d3b5deb83b28b01c8cd5a236fe7ba0a0567f",
+      "bytes": 202
+    },
+    {
+      "path": "requirements-native-common.txt",
+      "sha256": "03bb950b46dc7f6e5072fc67d66c5a817faaffc1f99c38530a71296b478c076e",
+      "bytes": 351
+    },
+    {
+      "path": "requirements-native-pyg.txt",
+      "sha256": "283da83ee80ff7ac2f24d1cdb483d82f21842c51a93ccfbba116cca4a668a52a",
+      "bytes": 181
+    },
+    {
+      "path": "src/agents/code_executor.py",
+      "sha256": "3263045122ce9a6224bbded33a86971324261766d3e307ccf4df1accf339faf3",
+      "bytes": 171764
+    },
+    {
+      "path": "tests/test_author_dataset_wrapper.py",
+      "sha256": "425b417a62d22f63185d3b87c5a4268d9a3fb297d43f3f91b6fea5c159a10cfa",
+      "bytes": 20549
+    },
+    {
+      "path": "tests/test_author_pyg_compatibility.py",
+      "sha256": "fe9ac009f793a3cb51aa8bddb2732a6f02ea39f4ace730642aca1bb1f51e4f20",
+      "bytes": 10324
+    },
+    {
+      "path": "tests/test_runtime_dataset_evidence.py",
+      "sha256": "c859d72c89c7becd7cceaaf3da81a59f8c02ae04fa6212369cb8bc4d3eacbc7f",
+      "bytes": 19230
+    },
+    {
+      "path": "tests/test_source_repair_continuity.py",
+      "sha256": "44df9a222698cfe40e3e9582e8ae3120d400c2e636d038f94419535be4271dd9",
+      "bytes": 9014
+    }
+  ]
+}

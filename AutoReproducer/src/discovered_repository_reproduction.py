@@ -17,12 +17,12 @@ from filelock import FileLock
 
 from src.dependency_cache import AUTO_PREPARATION_LOCK_TIMEOUT
 from src.execution_plan import build_plan
-from src.method_adapters import digest, read_json, write_json
+from src.artifact_io import digest, read_json, write_json
 from src.pdf_input import extract_pdf_input
-from src.preset_downloads import atomic_cache_bytes, download_bytes
+from src.downloads import atomic_cache_bytes, download_bytes
 from src.process_lifecycle import termination_signals
 from src.repository_evidence import normalize_repository_url
-from src.repository_reproduction import export_repository, materialize_submodules, spec_digest
+from src.repository_sources import export_repository, materialize_submodules, spec_digest
 from src.repository_runner import RepositoryRunner
 from src.runtime_preparation import run_owned_process
 from src.safety.paths import workspace_path
@@ -276,6 +276,39 @@ def prepare_plan_datasets(root, workspace, plan, snapshot, *, offline=False):
             "sha256": spec_digest(records), "split": "由原文引用冻结的作者实验划分"}
 
 
+def apply_author_comparison_verdict(validation):
+    """Author code completion plus matching paper metrics establishes success."""
+    comparison = validation.get('author_claim_comparison') or {}
+    rows = [row for row in comparison.get('comparisons') or [] if isinstance(row, dict)]
+    evaluated = []
+    for row in rows:
+        if row.get('status') not in {'comparable', 'reference_only'}:
+            continue
+        verdict = row.get('meets_reference')
+        if type(verdict) is not bool:
+            verdict = row.get('within_tolerance')
+        if type(verdict) is bool:
+            evaluated.append(verdict)
+    if not evaluated:
+        validation.update(status='author_code_completed', is_reproduced=None,
+            result_level='author_code_completed', paper_metrics_verified=False,
+            verdict_source='author_output_comparison',
+            reason='作者代码已运行完成；暂无可与论文参考值比较的指标。')
+    else:
+        matched = all(evaluated)
+        validation.update(status='reproduced' if matched else 'not_reproduced',
+            is_reproduced=matched,
+            result_level='reproduced' if matched else 'experiment_completed',
+            paper_metrics_verified=matched,
+            verdict_source='author_output_comparison',
+            reason=('作者代码运行完成，实测指标达到论文参考值，判定复现成功。' if matched
+                    else '作者代码运行完成，实测指标未达到论文参考值。'))
+        validation['reproduction_verdict'] = {
+            'basis': 'author_output_comparison', 'matched': matched,
+            'evaluated_metrics': len(evaluated), 'matched_metrics': sum(evaluated)}
+    return validation
+
+
 def verify_snapshot(workspace, snapshot, generated):
     for name, expected in {**snapshot["files"], **generated}.items():
         path = workspace_path(workspace, name, "frozen execution source", must_exist=True, forbid_git=True)
@@ -314,14 +347,11 @@ def environment_for_plan(plan):
         raise ValueError("缺少冻结的本次执行依赖")
     graph_wheels = any(value.split('==')[0] in {'torch-sparse', 'torch-scatter'} for value in checked)
     wheel_options = f"--find-links {GRAPH_WHEEL_LINKS[device]}\n" if graph_wheels else ''
-    source_imports = {item['module'].split('.')[0] for item in requirements.get('import_evidence', [])
-                      if isinstance(item, dict) and isinstance(item.get('module'), str)}
     return {"requirements_txt": f"--extra-index-url {index_url}\n" + wheel_options + "\n".join(checked) + "\n",
             "author_requirements": deepcopy(requirements.get("author", [])),
             "compatibility_reason": requirements.get("reason", ""),
             "note": f"基于作者依赖与源码导入选择的项目 {device.upper()} 兼容环境；不是论文原始运行环境的等价声明。",
             "auto_prepare": True, "dependency_health_check": True,
-            "dependency_health_imports": sorted(source_imports),
             "cache_lock_timeout_s": AUTO_PREPARATION_LOCK_TIMEOUT,
             **reviewed_python_requirement(checked, device)}
 
@@ -379,27 +409,20 @@ class DiscoveredRepositoryReproduction:
     def _run(self, request, on_event, run_dir):
         from src.agents.report_generator import ReportGeneratorAgent
         from src.discovered_repository_plan import PlanEvidenceError, build_evidence_packet, bind_full_paper_notes
-        from src.reproducibility_analysis import analysis_config
-        from src.resource_assessment import assess_resources, normalize_resource_request
         started = time.monotonic()
         emit = on_event or (lambda event: None)
         from src.strict_validation import normalize_strict_validation_request
         request = normalize_strict_validation_request(request)
-        resource_options = normalize_resource_request(request)
         strict_requested = request['strict_validation']
         execution_only = not strict_requested
         phases = [("prepare_repository", "FIND_RESOURCES", "ResourceFinder", "获取代码仓库"),
                   ("plan_repository", "READ_PAPER", "PaperReader", "结合论文和源码规划作者命令"),
-                  ("assess_resources", "FIND_RESOURCES", "ResourceFinder", "评估实验资源"),
                   ("prepare_dataset", "FIND_RESOURCES", "ResourceFinder", "准备运行数据"),
                   ("prepare_environment", "BUILD_ENV", "EnvBuilder", "安装运行依赖"),
                   ("execute_repository", "EXECUTE_CODE", "CodeExecutor", "运行作者命令"),
                   ("finish_execution", "EXECUTE_CODE", "CodeExecutor", "记录命令退出与进程结束"),
                   ("compare_author_claims", "VALIDATE", "ResultValidator", "对比作者输出与论文指标"),
-                  ("assess_reproduction", "VALIDATE", "ResultValidator", "AI 结合合理误差判断复现情况"),
                   ("generate_report", "GENERATE_REPORT", "ReportGenerator", "生成运行报告")]
-        if resource_options['mode'] == 'explore':
-            phases.insert(-1, ("adaptive_optimization", "OPTIMIZING", "Optimizer", "按预算验证作者参数候选"))
         emit({"type": "pipeline_plan", "pipeline": "repository", "stages": [
             {"id": identifier, "agent": agent, "title": title, "status": "waiting"}
             for identifier, _, agent, title in phases]})
@@ -418,12 +441,9 @@ class DiscoveredRepositoryReproduction:
                 "verifications": deepcopy(request.get("verifications") or []),
                 "fix_records": deepcopy(request.get("fix_records") or []), "repository_executed": False,
                 "reproduction_scope": "author_code_execution", "execution_source": "author_repository",
-                "reproducibility_analysis_config": analysis_config(request.get('reproducibility_weights')),
                 "optimization": {"mode": "off", "available": False, "optimized": False,
                                  "status": "disabled", "reason": "运行已冻结作者实验协议"}}
         data['reproduction_scope'] = 'author_code_execution'
-        if resource_options['mode'] == 'explore':
-            data['optimization'].update(mode='validate', requested=True, status='not_run', reason='等待原作者基线完成。')
         collaboration = current_collaboration()
         if collaboration:
             collaboration.attach(data)
@@ -441,34 +461,6 @@ class DiscoveredRepositoryReproduction:
                 data[key] = deepcopy(request[key])
         phase, error = "prepare_repository", None
         before_calls = self.llm.get_call_count() if self.llm else 0
-
-        def record_stopped_execution(exc, stopped_phase):
-            if getattr(exc, 'process_cleanup_confirmed', True) is False:
-                data['environment_cleanup'] = deepcopy(getattr(exc, 'cleanup_receipt', None) or {
-                    'status': 'error', 'process_cleanup_confirmed': False})
-            execution = getattr(exc, 'execution', None)
-            if stopped_phase == 'adaptive_optimization':
-                if execution is not None:
-                    data['optimization_execution'] = execution
-                return
-            if stopped_phase == 'assess_resources':
-                data['execution'] = {'mode': 'repository', 'executed': False, 'success': False,
-                                     'repository_executed': False, 'reason': '完整作者命令尚未启动。'}
-                if execution is not None:
-                    data['resource_probe_execution'] = execution
-            elif execution is not None:
-                data['environment_preparation' if stopped_phase == 'prepare_environment' else 'execution'] = execution
-            assessment = data.get('resource_assessment') or {}
-            probe = assessment.get('probe') or {}
-            if probe.get('status') == 'pending':
-                probe.update(status='skipped', reason='任务在短程探针启动前停止，已保留静态评估。')
-            elif stopped_phase != 'assess_resources' or not probe:
-                return
-            try:
-                write_json(run_dir / 'resource_assessment.json', assessment)
-            except OSError as error:
-                exc.add_note('资源评估写入失败：' + str(error))
-
         try:
             event(phase, "running")
             if self.use_docker:
@@ -563,28 +555,6 @@ class DiscoveredRepositoryReproduction:
                     "environment": deepcopy(candidate_environment), "validation": {"scope": candidate_plan['scope'],
                         "note": ("核验原作者完整命令的实际运行和进程结束；尚未验收论文数值。" if execution_only else
                                  "冻结所选实验协议，捕获作者权重并在独立进程中复算完整测试集指标。")}}
-                event('assess_resources', 'running')
-                assessment = assess_resources(resource_options, spec_sha256=data['spec_sha256'],
-                                              plan=candidate_plan, packet=candidate_packet, workspace=workspace)
-                if assessment['probe']['status'] == 'pending' and assessment['recommendation']['status'] == 'unavailable':
-                    assessment['probe'].update(status='skipped', reason=assessment['recommendation']['reason'])
-                data['resource_assessment'] = assessment
-                write_json(run_dir / 'resource_assessment.json', assessment)
-                if assessment['probe']['status'] == 'pending':
-                    event('assess_resources', 'waiting', assessment['probe']['reason'])
-                elif assessment['probe']['status'] in ('unsupported', 'skipped'):
-                    event('assess_resources', 'skipped', assessment['probe']['reason'])
-                else:
-                    event('assess_resources', 'success', assessment['recommendation']['reason'])
-                if resource_options['mode'] == 'assess' and assessment['probe']['status'] != 'pending':
-                    reason = '已评估冻结命令的资源需求，未准备完整数据与环境或执行作者训练。'
-                    data['execution'] = {'mode': 'repository', 'executed': False, 'success': False, 'reason': reason}
-                    data['validation'] = {'status': 'prepared', 'result_level': 'prepared',
-                                          'is_reproduced': None, 'reason': reason}
-                    for identifier in ('prepare_dataset', 'prepare_environment', 'execute_repository', 'finish_execution',
-                                       'compare_author_claims', 'assess_reproduction'):
-                        event(identifier, 'skipped', reason)
-                    return
                 event('prepare_dataset', "running")
                 datasets = prepare_plan_datasets(self.root, workspace, candidate_plan, candidate_snapshot, offline=offline)
                 data["dataset_provenance"] = datasets
@@ -595,8 +565,6 @@ class DiscoveredRepositoryReproduction:
                     event('prepare_dataset', 'skipped', '输入数据由原作者程序加载；完整数据来源尚未核验，先验证代码可运行')
                 self._execute_frozen(request, data, candidate_plan, candidate_snapshot, workspace,
                                      run_dir, candidate_environment, emit, event)
-                if resource_options['mode'] == 'assess':
-                    return
                 from src.outcome_recovery_runtime import recover_outcome
                 recover_outcome(self, request, data, candidate_plan, candidate_packet, candidate_snapshot,
                                 workspace, run_dir, emit, event)
@@ -631,8 +599,7 @@ class DiscoveredRepositoryReproduction:
                         # author-code statement in the PDF. This flag only controls
                         # evidence acquisition; execution mode skips the reviewer.
                         self.logger.log("ResourceFinder", phase, "RUNNING", "源码已就绪；正在读取 README、依赖声明与论文运行线索")
-                        packet = build_evidence_packet(request["pdf_path"], workspace, snapshot,
-                            for_identity_review=True, reserve_protocol_reads=strict_requested)
+                        packet = build_evidence_packet(request["pdf_path"], workspace, snapshot, for_identity_review=True)
                         packet['author_execution_only'] = not strict_requested
                         if request['experiment_request']:
                             packet['experiment_request'] = deepcopy(request['experiment_request'])
@@ -648,8 +615,7 @@ class DiscoveredRepositoryReproduction:
                         write_json(run_dir / f"repository_identity_packet_{index}.json", packet)
                         if snapshot.get('submodules_pending'):
                             materialize_submodules(self.root, snapshot, offline=offline)
-                            packet = build_evidence_packet(request['pdf_path'], workspace, snapshot,
-                                for_identity_review=True, reserve_protocol_reads=strict_requested)
+                            packet = build_evidence_packet(request['pdf_path'], workspace, snapshot, for_identity_review=True)
                             packet['author_execution_only'] = not strict_requested
                             if request['experiment_request']:
                                 packet['experiment_request'] = deepcopy(request['experiment_request'])
@@ -680,17 +646,7 @@ class DiscoveredRepositoryReproduction:
                                 from src.discovered_repository_plan import propose_plan
                                 author_packet = deepcopy(packet)
                                 try:
-                                    protocol_agent = ExperimentProtocolAgent(self.llm, self.logger)
-                                    try:
-                                        protocol = protocol_agent.run(packet, workspace)
-                                    finally:
-                                        attempt_file = ('experiment_protocol_attempts.json' if index == 1
-                                                        else f'experiment_protocol_attempts_{index}.json')
-                                        write_json(run_dir / attempt_file, protocol_agent.attempts)
-                                        attempt['protocol_attempts_file'] = attempt_file
-                                        data['strict_validation'].update(protocol_attempts_file=attempt_file,
-                                            protocol_attempts=[{k: v for k, v in entry.items() if k != 'response_excerpt'}
-                                                               for entry in protocol_agent.attempts])
+                                    protocol = ExperimentProtocolAgent(self.llm, self.logger).run(packet, workspace)
                                     packet['experiment_protocol'] = protocol
                                     if collaboration:
                                         collaboration.send('ExperimentProtocol', 'AuthorPlanner', 'protocol', {
@@ -815,45 +771,17 @@ class DiscoveredRepositoryReproduction:
                         category=getattr(last_plan_error, 'category', 'missing_information'),
                         planning_evidence={**evidence, 'candidate_attempts': deepcopy(attempts)}) from last_plan_error
                 raise ValueError("无法获取候选仓库源码。" + "；".join(attempt.get("error", "") for attempt in attempts))
-            if (resource_options['mode'] == 'explore' and data.get('repository_executed')
-                    and data['grounded_repository_plan']['scope'] == 'author_code_execution'):
-                from src.author_resource_study import explore_author_repository
-                phase = 'adaptive_optimization'
-                event(phase, 'running')
-                try:
-                    # Outcome recovery can replace the completed baseline with a separately frozen attempt.
-                    active_dir = Path(data['active_attempt_dir']) if data.get('active_attempt_dir') else run_dir
-                    study_workspace = active_dir / 'repo' if active_dir != run_dir else workspace
-                    final_plan = data['grounded_repository_plan']
-                    final_packet = read_json(active_dir / 'source_packet.json')
-                    if spec_digest(final_packet) != final_plan['evidence_sha256']:
-                        raise ValueError('最终作者运行的来源包与冻结计划不一致')
-                    effective_env = (data['execution'].get('effective_env_config')
-                                     or (data.get('environment_preparation') or {}).get('effective_env_config')
-                                     or data['env_config'])
-                    result = explore_author_repository(self, data, final_plan, final_packet, study_workspace,
-                        data['repository'], effective_env, lambda item: emit({**item, 'phase_id': phase}))
-                except (ValueError, OSError, KeyError, RuntimeError) as exc:
-                    if getattr(exc, 'process_cleanup_confirmed', True) is False:
-                        raise
-                    result = {'mode': 'validate', 'requested': True, 'available': False, 'optimized': False,
-                              'status': 'failed', 'reason': str(exc)}
-                    data['optimization'] = result
-                    write_json(run_dir / 'optimization.json', result)
-                event(phase, 'success' if result['status'] in {'tested_no_gain', 'validated_gain'} else 'skipped',
-                      result['reason'])
         except (KeyboardInterrupt, SystemExit) as exc:
             phase = getattr(exc, "reproduction_phase", phase)
             if investigation:
                 investigation.stop('cancelled', requires_human=False)
             data["interrupted"] = True
-            record_stopped_execution(exc, phase)
+            if getattr(exc, 'process_cleanup_confirmed', True) is False:
+                data['environment_cleanup'] = deepcopy(exc.cleanup_receipt)
+            if getattr(exc, "execution", None) is not None:
+                data["environment_preparation" if phase == "prepare_environment" else "execution"] = exc.execution
             validation = data.get('validation') or {}
-            if phase == 'adaptive_optimization':
-                reason = '作者基线已归档，参数探索已中断。'
-                data['optimization'].update(status='interrupted', optimized=False, reason=reason)
-                write_json(run_dir / 'optimization.json', data['optimization'])
-            elif phase in {'compare_author_claims', 'assess_reproduction'} and (
+            if phase in {'compare_author_claims', 'assess_reproduction'} and (
                     validation.get('execution_status') == 'author_code_completed'
                     or validation.get('status') == 'author_code_completed'):
                 # Cancellation stops optional analysis without undoing the
@@ -865,15 +793,7 @@ class DiscoveredRepositoryReproduction:
                     comparison.update(status='interrupted', reason='作者代码已完成；论文指标对比已中断。')
                     reason = comparison['reason']
                 else:
-                    assessment = validation.get('reproduction_assessment') or {}
-                    reason = ('作者代码及 AI 判断已完成；后续分析已中断。'
-                              if assessment.get('status') == 'completed'
-                              else '作者代码已完成；AI 复现判断已中断。')
-                    if assessment.get('status') != 'completed':
-                        validation['reproduction_assessment'] = {
-                            'status': 'unavailable', 'source': 'ai', 'scope': 'executed_experiment',
-                            'verdict': 'insufficient_evidence', 'reason': reason, 'interrupted': True,
-                            'metric_assessments': [], 'limitations': []}
+                    reason = '作者代码已完成；后续分析已中断。'
             else:
                 data["validation"] = {"status": "interrupted", "is_reproduced": None, "result_level": "failed",
                                       "reason": "实验已中断，未完成的训练和指标不能当作成功"}
@@ -886,12 +806,6 @@ class DiscoveredRepositoryReproduction:
             self.logger.add_llm_calls(data['total_llm_calls'])
             data['audit_stats'] = self.logger.get_stats()
             data['run_elapsed_s'] = time.monotonic() - started
-            if phase == 'assess_resources':
-                try:
-                    data.update(ReportGeneratorAgent(self.logger).run(data, report_path=data['report_path']))
-                    (run_dir / 'report.md').write_text(data['report'], encoding='utf-8')
-                except Exception as report_error:
-                    data['report_error'] = {'phase': 'generate_report', 'reason': str(report_error)}
             interrupted_result = {"state": "ERROR", "data": data, "error": "interrupted",
                                   "audit_stats": data['audit_stats']}
             write_json(run_dir / "result.json", interrupted_result)
@@ -902,8 +816,10 @@ class DiscoveredRepositoryReproduction:
         except Exception as exc:
             phase = getattr(exc, "reproduction_phase", phase)
             error = str(exc) or type(exc).__name__
-            record_stopped_execution(exc, phase)
+            if getattr(exc, 'execution', None) is not None:
+                data['environment_preparation' if phase == 'prepare_environment' else 'execution'] = exc.execution
             if getattr(exc, 'process_cleanup_confirmed', True) is False:
+                data['environment_cleanup'] = deepcopy(exc.cleanup_receipt)
                 exc.category = 'cleanup_unconfirmed'
             if investigation:
                 # Retain concrete preparation blockers even when no controlled
@@ -926,19 +842,14 @@ class DiscoveredRepositoryReproduction:
             if getattr(exc, "planning_evidence", None) is not None:
                 data["plan_rejection"] = deepcopy(exc.planning_evidence)
                 write_json(run_dir / "plan_rejection.json", data["plan_rejection"])
-            if phase != 'adaptive_optimization':
-                data["validation"] = {"status": "execution_failed" if phase in {"execute_repository", "finish_execution"}
-                                      else "insufficient_evidence", "failure_phase": phase, "is_reproduced": None,
-                                      "failure_kind": getattr(exc, 'category', 'execution_failure' if phase in {'execute_repository','finish_execution'}
-                                                              else 'runtime_error'),
-                                      "result_level": "failed", "reason": error}
+            data["validation"] = {"status": "execution_failed" if phase in {"execute_repository", "finish_execution"}
+                                  else "insufficient_evidence", "failure_phase": phase, "is_reproduced": None,
+                                  "failure_kind": getattr(exc, 'category', 'execution_failure' if phase in {'execute_repository','finish_execution'}
+                                                          else 'runtime_error'),
+                                  "result_level": "failed", "reason": error}
             data.setdefault("execution", {"mode": "repository", "executed": False, "success": False,
                                           "repository_executed": False})
             event(phase, "error", error)
-        if data['optimization'].get('status') == 'not_run':
-            data['optimization']['reason'] = '作者基线未完成，候选训练未启动。'
-            write_json(run_dir / 'optimization.json', data['optimization'])
-            event('adaptive_optimization', 'skipped', data['optimization']['reason'])
         data["total_llm_calls"] = (self.llm.get_call_count() if self.llm else 0) - before_calls
         self.logger.add_llm_calls(data["total_llm_calls"])
         data["audit_stats"] = self.logger.get_stats()
@@ -1033,17 +944,7 @@ class DiscoveredRepositoryReproduction:
                     raise ValueError("落盘来源包与冻结的实验依据不一致")
                 if not execution_only:
                     from src.strict_validation import assert_strict_plan
-                    assert_strict_plan(plan, packet, workspace, prepared_sources=data['dataset_provenance']['sources'])
-            assessment = data.get('resource_assessment') or {}
-            if (assessment.get('options', {}).get('mode') == 'explore'
-                    and assessment.get('spec_sha256') != data['spec_sha256']):
-                from src.resource_assessment import assess_resources
-                assessment = assess_resources(assessment['options'], spec_sha256=data['spec_sha256'],
-                                              plan=plan, packet=packet, workspace=workspace)
-                if assessment['probe']['status'] == 'pending' and assessment['recommendation']['status'] == 'unavailable':
-                    assessment['probe'].update(status='skipped', reason=assessment['recommendation']['reason'])
-                data['resource_assessment'] = assessment
-                write_json(run_dir / 'resource_assessment.json', assessment)
+                    assert_strict_plan(plan, packet, workspace)
             from src.author_python import select_author_python
             selected_python = select_author_python(packet, self.root / 'training_python',
                 offline=bool(request.get('offline')),
@@ -1117,8 +1018,7 @@ class DiscoveredRepositoryReproduction:
                         if digest(path) != recovered['sha256'] or path.stat().st_size != recovered['bytes']:
                             raise ValueError('自动恢复的作者输入在执行期间发生变化')
                     if not execution_only:
-                        assert_strict_plan(plan, stored_packet, workspace,
-                                           prepared_sources=data['dataset_provenance']['sources'])
+                        assert_strict_plan(plan, stored_packet, workspace)
                     for dataset in data["dataset_provenance"]["sources"]:
                         for name, record in dataset.get('extracted_files', {}).items():
                             path = workspace_path(workspace, name, 'frozen archive data', must_exist=True, forbid_git=True)
@@ -1147,7 +1047,7 @@ class DiscoveredRepositoryReproduction:
                 event(phase, "success", "执行计划已准备，未安装或训练")
                 if loaders or runtime_loaders:
                     event('prepare_dataset', 'skipped', '仅准备计划；作者加载器尚未下载真实数据')
-                for identifier in ("execute_repository", "finish_execution", "compare_author_claims", "assess_reproduction"):
+                for identifier in ("execute_repository", "finish_execution", "compare_author_claims"):
                     event(identifier, "skipped", "仅准备模式")
                 return
 
@@ -1337,13 +1237,11 @@ class DiscoveredRepositoryReproduction:
                                      'action': analysis['action'], 'llm_calls': analysis['llm_calls']}}})
                     return suggestion
                 def repair_missing_data(result):
-                    if not execution_only:
+                    if not execution_only or not request.get('source_repair_auto') or request.get('offline'):
                         return None
                     from src.author_data_repair import recover_author_data
                     recovered = recover_author_data(self.llm, result, plan, packet, workspace,
-                                                    run_dir, data, verify_frozen_inputs, data_root=self.root,
-                                                    allow_source_selection=bool(request.get('source_repair_auto')),
-                                                    offline=bool(request.get('offline')))
+                                                    run_dir, data, verify_frozen_inputs)
                     if recovered is not None:
                         data['dataset_provenance'].setdefault('recovered_files', []).append(deepcopy(recovered))
                         write_json(run_dir / 'dataset.json', data['dataset_provenance'])
@@ -1461,29 +1359,6 @@ class DiscoveredRepositoryReproduction:
             author_managed_data = execution_only and not plan['datasets']
             if data['dataset_provenance'].get('verified') is not True and not native_pending and not author_managed_data:
                 raise ValueError('完整真实数据尚未冻结，不能开始作者训练')
-            assessment = data.get('resource_assessment') or {}
-            if (assessment.get('probe') or {}).get('status') == 'pending':
-                from src.repository_resource_probe import repository_probe
-                from src.resource_assessment import apply_probe
-                phase = 'assess_resources'
-                event(phase, 'running', '在独立工作区测量原作者命令的前几个优化器更新')
-                observation = repository_probe(self.runner, workspace, run_dir / 'resource_probe', plan, snapshot,
-                    data['dataset_provenance'], environment, assessment, progress)
-                apply_probe(assessment, observation)
-                write_json(run_dir / 'resource_assessment.json', assessment)
-                verify_frozen_inputs()
-                completed = observation['status'] == 'completed'
-                reason = ('已完成资源评估，短程探针的更新及测量已单独记录。' if completed else
-                          observation['reason'] + ' 已保留静态资源评估。')
-                event(phase, 'success' if completed else 'skipped', reason)
-                if assessment['options']['mode'] == 'assess':
-                    data['execution'] = {'mode': 'repository', 'executed': False, 'success': False,
-                                         'repository_executed': False, 'reason': reason}
-                    data['validation'] = {'status': 'prepared', 'result_level': 'prepared',
-                                          'is_reproduced': None, 'reason': reason}
-                    for identifier in ('execute_repository', 'finish_execution', 'compare_author_claims', 'assess_reproduction'):
-                        event(identifier, 'skipped', reason)
-                    return
             if request.get("prepare_environment"):
                 if request.get('source_repair'):
                     data['source_repair'].update(status='not_run', reason='仅准备环境，尚未运行或请求源码补丁。')
@@ -1494,7 +1369,7 @@ class DiscoveredRepositoryReproduction:
                                       if native_pending or execution_only else '真实数据、协议和原生环境已准备，尚未执行训练')}
                 if runtime_loaders:
                     event('prepare_dataset', 'skipped', '仅准备环境；实际数据构造和训练尚未执行')
-                for identifier in ("execute_repository", "finish_execution", "compare_author_claims", "assess_reproduction"):
+                for identifier in ("execute_repository", "finish_execution", "compare_author_claims"):
                     event(identifier, "skipped", "仅准备实验环境")
                 return
             phase = "execute_repository"; event(phase, "running")
@@ -1530,8 +1405,7 @@ class DiscoveredRepositoryReproduction:
             verify_frozen_inputs()
             if not execution_only:
                 from src.strict_validation import verify_strict_execution
-                validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'],
-                                                     prepared_sources=data['dataset_provenance']['sources'])
+                validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'])
                 validation['dataset_provenance_verified'] = data['dataset_provenance']['verified']
                 data['strict_validation'].update(status='verified', result=validation['status'])
                 data['validation'] = validation
@@ -1541,13 +1415,6 @@ class DiscoveredRepositoryReproduction:
                 write_json(run_dir / 'execution.json', execution)
                 event(phase, 'success', validation['reason'])
                 event('compare_author_claims', 'success', '已使用独立复算结果对比冻结的论文参考值')
-                event('assess_reproduction', 'skipped', '本次选择严格核验，使用独立复算结论')
-                _diagnose_outcome(self.llm, plan, packet, workspace, execution,
-                                  validation, run_dir, data, emit)
-                if assessment.get('options', {}).get('mode') == 'explore':
-                    data['optimization'].update(status='unsupported', reason='独立严格协议未声明普通作者参数搜索。')
-                    write_json(run_dir / 'optimization.json', data['optimization'])
-                    event('adaptive_optimization', 'skipped', data['optimization']['reason'])
                 return
             from src.author_execution_plan import verify_author_execution
             repaired = data['source_repair']['status'] == 'succeeded'
@@ -1569,16 +1436,12 @@ class DiscoveredRepositoryReproduction:
                 data['runtime_dataset_evidence'] = validation['runtime_dataset_evidence'] = dataset_audit
                 validation['dataset_observation_verified'] = dataset_audit['verified']
                 validation['canonical_source_match_verified'] = dataset_audit['canonical_source_match_verified']
-                validation['benchmark_inputs_verified'] = dataset_audit.get('benchmark_inputs_verified', False)
                 data['dataset_provenance']['runtime_observation'] = dataset_audit
                 data['dataset_provenance']['reason'] = ('实际输入已按原加载器观测并在运行结束后核对；尚未与独立官方参考摘要核对。'
                     if dataset_audit['verified'] else '原作者代码已结束，完整输入观测未通过或尚未覆盖；保留未知状态。')
                 if dataset_audit['canonical_source_match_verified']:
                     data['dataset_provenance']['reason'] = ('实际 raw 输入与独立下载的当前 DGL 官方源逐文件一致；'
                         '上游不可变摘要、processed 图与论文完整协议仍未独立核验。')
-                if dataset_audit.get('benchmark_inputs_verified'):
-                    data['dataset_provenance']['reason'] = ('原加载器的八个 raw 文件与固定版本 GCN 基准逐文件一致，'
-                        '训练、验证及测试 mask 与该基准逐节点一致。论文采用的完整协议需另行核对。')
                 for filename, value in [('runtime_dataset_evidence.json', dataset_audit),
                                         ('dataset.json', data['dataset_provenance'])]:
                     try:
@@ -1644,15 +1507,15 @@ class DiscoveredRepositoryReproduction:
             event(phase, 'running')
             try:
                 comparison.update(compare_author_claims(self.llm, packet, plan, workspace, execution,
-                                                        sources=metric_sources, metric_workspace=metric_workspace,
-                                                        pdf_path=request['pdf_path']))
+                                                        sources=metric_sources, metric_workspace=metric_workspace))
                 validation['metric_records'] = comparison['metric_records']
             except Exception as exc:
                 comparison['diagnostic'] = str(exc) or type(exc).__name__
             if repaired:
                 comparison.update(basis='patched_author_output', source_modified=True,
                     source_repair_manifest_sha256=data['source_repair']['manifest_sha256'])
-                comparison['reason'] += ' 本次实际输出来自兼容补丁后的源码，未作为原始源码或独立论文复现证明。'
+                comparison['reason'] += ' 本次实际输出来自兼容补丁后的源码。'
+            apply_author_comparison_verdict(validation)
             for name, value in (('author_claim_comparison.json', comparison),
                                 ('author_execution_verification.json', validation), ('execution.json', execution)):
                 try:
@@ -1661,28 +1524,6 @@ class DiscoveredRepositoryReproduction:
                     comparison['persistence_error'] = str(exc)
                     validation.setdefault('warnings', []).append(f'论文指标对比记录保存失败（{name}）：{exc}')
             event(phase, 'success' if comparison['comparisons'] else 'skipped', comparison['reason'])
-            phase = 'assess_reproduction'
-            event(phase, 'running')
-            from src.reproduction_assessment import assess_reproduction, apply_reproduction_assessment
-            try:
-                assessment = assess_reproduction(self.llm, comparison, execution, validation=validation)
-            except Exception as exc:
-                # Optional judgement cannot erase completed execution or leak
-                # provider exception text, which may contain credentials.
-                assessment = {'status': 'unavailable', 'source': 'ai', 'scope': 'executed_experiment',
-                    'verdict': 'insufficient_evidence', 'confidence': None,
-                    'reason': 'AI 复现判断暂未完成，已保留实际结果与论文对比。',
-                    'metric_assessments': [], 'limitations': [], 'error_type': type(exc).__name__}
-            apply_reproduction_assessment(validation, assessment)
-            for name, value in (('reproduction_assessment.json', assessment),
-                                ('author_execution_verification.json', validation), ('execution.json', execution)):
-                try:
-                    write_json(run_dir / name, value)
-                except OSError:
-                    validation.setdefault('warnings', []).append(f'AI 复现判断记录保存失败：{name}')
-            event(phase, 'success' if assessment['status'] == 'completed' else 'skipped', assessment['reason'])
-            _diagnose_outcome(self.llm, plan, packet, workspace, execution,
-                              validation, run_dir, data, emit)
         except BaseException as exc:
             if data.get('strict_validation', {}).get('status') == 'eligible':
                 data['strict_validation'].update(status='failed', failure_phase=phase,

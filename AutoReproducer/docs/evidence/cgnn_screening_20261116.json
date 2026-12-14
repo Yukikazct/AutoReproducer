@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T03:53:36.585785+00:00",
+  "status": "registered_unused_candidate",
+  "paper": {
+    "title": "Continuous Graph Neural Networks",
+    "source_ids": [
+      "arxiv:1912.00967",
+      "pmlr:v119/xhonneux20a"
+    ],
+    "pdf_sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+    "official_publisher_page": "https://proceedings.mlr.press/v119/xhonneux20a.html",
+    "repository": "https://github.com/DeepGraphLearning/ContinuousGNN",
+    "revision": "a82332eb5d85e80fd233ab35e4d155f34eb1275d"
+  },
+  "screening": {
+    "native_invocation": {
+      "readme_quote": "To run the model without weights use `cd src; python run_cora_cgnn.py`",
+      "cwd": "src",
+      "argv": [
+        "python",
+        "run_cora_cgnn.py"
+      ],
+      "unchanged_child_argv": [
+        "python",
+        "train.py",
+        "--dataset",
+        "../data/cora",
+        "--hidden_dim",
+        "16",
+        "--input_dropout",
+        "0.5",
+        "--dropout",
+        "0",
+        "--optimizer",
+        "rmsprop",
+        "--lr",
+        "0.0047",
+        "--decay",
+        "0.0005",
+        "--self_link_weight",
+        "0.555",
+        "--alpha",
+        "0.918",
+        "--epoch",
+        "400",
+        "--time",
+        "12.1",
+        "--seed",
+        "1"
+      ],
+      "launcher_repeat_count": 1,
+      "launcher_loop": "for k in range(1)",
+      "epochs": 400,
+      "early_stopping": null,
+      "optimizer_updates_expected": 400,
+      "hyperparameter_search": null,
+      "parser_iter_default": 10,
+      "parser_iter_is_used": false,
+      "seed_argument": 1,
+      "seed_argument_caveat": "Original train.py does not call random.seed, np.random.seed, or torch.manual_seed; preserve original behavior without injecting a seed."
+    },
+    "full_native_parameters": {
+      "dataset": "../data/cora",
+      "hidden_dim": 16,
+      "input_dropout": 0.5,
+      "dropout": 0,
+      "optimizer": "rmsprop",
+      "lr": 0.0047,
+      "decay": 0.0005,
+      "self_link_weight": 0.555,
+      "alpha": 0.918,
+      "epoch": 400,
+      "time": 12.1,
+      "weight": false,
+      "seed": 1
+    },
+    "dataset": {
+      "kind": "complete bundled author text files",
+      "name": "Cora",
+      "nodes": 2708,
+      "edge_file_rows": 10556,
+      "features": 1432,
+      "classes": 7,
+      "train": 140,
+      "validation": 500,
+      "test": 1000,
+      "paths": {
+        "data/cora/dev.txt": {
+          "sha256": "23bc7998924843456081bff70f2415aa2821a75c22a20e4053353208fc1ac6f7",
+          "bytes": 2500,
+          "lines": 500
+        },
+        "data/cora/feature.txt": {
+          "sha256": "ca5ede3dbb3699478eebaa515ef18aa66aea0115b8843bc703b6dc5b6ce4d06c",
+          "bytes": 424516,
+          "lines": 2708
+        },
+        "data/cora/label.txt": {
+          "sha256": "f502522d780f8242e5b1b915ea2e840799d1fb8ad7cc0b6931f8881a5072e2e7",
+          "bytes": 12370,
+          "lines": 1640
+        },
+        "data/cora/net.txt": {
+          "sha256": "cb0e23191042a01c2ed8b7b964d5f6d054ac1108dd33dfd704da062cd77a662f",
+          "bytes": 128540,
+          "lines": 10556
+        },
+        "data/cora/test.txt": {
+          "sha256": "efaae4b420fc0b9f71ebefdd6facb20d47a3b3f10013e84865ec4824648f9125",
+          "bytes": 6000,
+          "lines": 1000
+        },
+        "data/cora/train.txt": {
+          "sha256": "c8d549850d31826e7d102fe692d5882d0712dd16de6829524a91470380085541",
+          "bytes": 590,
+          "lines": 140
+        }
+      },
+      "preparation": "Declare all6existing original txt files as bundled; no archive/download/manual staging needed.",
+      "feature_rows": 2708,
+      "labeled_rows": 1640,
+      "paper_feature_count": 1433,
+      "feature_vocabulary_caveat": "Author bundled feature file contains1432distinct nonzero feature IDs; original loader builds a1432-dimensional vocabulary rather than reserving paper1433columns. Retain complete unchanged author data and identify reference_only."
+    },
+    "device": {
+      "available_host_from_parent": "RTX4060 Laptop8GB, torch2.5.1+cu121, default logicalGPU0",
+      "source_default": "--cuda defaults torch.cuda.is_available(); absent --cpu",
+      "cuda_behavior": "gnn.forward and wgnn.forward unconditionally allocate zeros.cuda(); all model/adj/input CUDA calls use default GPU. No CUDA_VISIBLE_DEVICES, set_device, or hardcoded ordinal in repository.",
+      "cpu_supported": false,
+      "expected_gpu_memory": "Not measured; Cora2708×1433dense features plus2708×32ODE states and sparse adjacency; no obvious8GB-scale static allocation."
+    },
+    "dependencies": {
+      "readme_verbatim": [
+        "pytorch==1.2.0",
+        "numpy==1.17.2",
+        "torchdiffeq==0.0.1"
+      ],
+      "undeclared_import": "from orion.client import report_results in src/train.py:14; imported but never called",
+      "explicit_native_graph_extensions": false,
+      "torchdiffeq_static_package_check": {
+        "filename": "torchdiffeq-0.0.1-py3-none-any.whl",
+        "wheel_path": ".tmp/acceptance_20261116/torchdiffeq-0.0.1-py3-none-any.whl",
+        "sha256": "4f30c76c69a8942f9b9721278beb446697dade2528beff29ec6011884df148ac",
+        "requires_dist": [
+          "torch (>=0.4.1)"
+        ],
+        "obvious_legacy_imports_found": false
+      },
+      "installation_status": "Not installed. Original old pins and undeclared Orion are for normal production dependency resolution/error-driven repair; compatibility not empirically established."
+    },
+    "outputs": {
+      "directories_required": [],
+      "files_written_by_selected_train_flow": [],
+      "checkpoint_policy": "No Trainer.save call exists. Best dev state and optimizer state are copied in RAM and reloaded after full400epochs.",
+      "per_epoch": "Epoch: E | Loss: L | Dev acc: D | Test acc: T | Forward: ... | Backward: ...",
+      "final_stdout": "print({:.3f}.format(acc_test[0]*100)) -- bare best-development-selected test percentage",
+      "selection": "state uses accuracy_dev >= best; get_accuracy results uses d > best_dev. Ties can leave final restored state different from scalar-reporting epoch; preserve native flow and use independent recomputation for model claims.",
+      "launcher_subprocess": "Original launcher uses os.system to run python train.py. Existing production launcher expansion should choose exact original child invocation with complete literal values, preserving run count1; do not execute through a bare parent that hides optimizer observation."
+    },
+    "paper_reference": {
+      "page": 7,
+      "table": 2,
+      "row": "CGNN",
+      "dataset": "Cora",
+      "metric": "node classification accuracy percent",
+      "mean": 84.2,
+      "std": 1.0,
+      "paper_protocol": "Section6.3 says random hyperparameter search ORION50retries; Table2 reports mean over10runs",
+      "selected_author_protocol": "Bundled fixed Cora split, published best-setting launcher,1run×400epochs",
+      "acceptance_scope": "reference_only; native command completion is not full50trial/10run paper reproduction, and no fabricated repeated-runs protocol permitted"
+    },
+    "restriction_audit": [
+      "No author source executed or imported",
+      "No training",
+      "No dependency installed",
+      "No model API calls",
+      "No product or registry changes",
+      "No runtime data manually staged",
+      "Only official clone, original-source/plain-data inspection, publisher PDF download/extraction and dependency-wheel static inspection"
+    ]
+  },
+  "original_pdf_has_direct_author_repository_link": false,
+  "publisher_has_direct_code_link": true,
+  "execution_status": "not_executed",
+  "scientific_reproduction_claimed": false,
+  "artifacts": [
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_static.json",
+      "sha256": "1bc5bfb7e5fd0916cb3ffceaa53fec69ea5dc791b8070ca259db004e3178f1f8",
+      "bytes": 8949
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_paper.pdf",
+      "sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+      "bytes": 1856680
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_pdf_text.json",
+      "sha256": "eccd01a49f3ef43403672411d7fa524128c648d13958105c0bf1958477f9b111",
+      "bytes": 43466
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/README.md",
+      "sha256": "2810c99493055356116aaddfe99174c4969b2398b44b01923b85e97fe474712d",
+      "bytes": 910
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/run_cora_cgnn.py",
+      "sha256": "fa726c5ebd0a43905a644ec1856a4c210c84c14f2e123045cb89055c6d1a2045",
+      "bytes": 669
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/run_cora_wcgnn.py",
+      "sha256": "e8230db7679d2eb6e19f00bc613839cbcd4766543bbccb056e613d46ab9a5245",
+      "bytes": 687
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/train.py",
+      "sha256": "bb154f57fb520da91ba63708e2461f534f935e5e9ff82cb72002495f7970ef90",
+      "bytes": 7246
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/trainer.py",
+      "sha256": "9faa3531fb847e60ad53be2b6aba29c815ffcc20f4f794d7dc592661e91fc919",
+      "bytes": 5639
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/gnn.py",
+      "sha256": "df1e87aef21136e1f0299eaf4662c8f5bd4a3a255330d37230deecfa70cde4a0",
+      "bytes": 3351
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/wgnn.py",
+      "sha256": "aaf466ca26c724f57154f75d900c3f5f92c793adc540108489637385047f2390",
+      "bytes": 3525
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/src/loader.py",
+      "sha256": "e260bf09872b0bf996a0ee55df4712f196cd591e5b83a5439786b4998626fe6d",
+      "bytes": 6026
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/data/cora/dev.txt",
+      "sha256": "23bc7998924843456081bff70f2415aa2821a75c22a20e4053353208fc1ac6f7",
+      "bytes": 2500
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/data/cora/feature.txt",
+      "sha256": "ca5ede3dbb3699478eebaa515ef18aa66aea0115b8843bc703b6dc5b6ce4d06c",
+      "bytes": 424516
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/data/cora/label.txt",
+      "sha256": "f502522d780f8242e5b1b915ea2e840799d1fb8ad7cc0b6931f8881a5072e2e7",
+      "bytes": 12370
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/data/cora/net.txt",
+      "sha256": "cb0e23191042a01c2ed8b7b964d5f6d054ac1108dd33dfd704da062cd77a662f",
+      "bytes": 128540
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/data/cora/test.txt",
+      "sha256": "efaae4b420fc0b9f71ebefdd6facb20d47a3b3f10013e84865ec4824648f9125",
+      "bytes": 6000
+    },
+    {
+      "path": ".tmp/acceptance_20261116/candidate_CGNN/data/cora/train.txt",
+      "sha256": "c8d549850d31826e7d102fe692d5882d0712dd16de6829524a91470380085541",
+      "bytes": 590
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_peer_review.json",
+      "sha256": "173a9f0bae8a5b94e43d7be3a2335bce23a5ac095fae8d604da206a4b7e23722",
+      "bytes": 34478
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_publisher.html",
+      "sha256": "11f9f2cfbbff7fcc60ae15c76cfc3df0e69f80d6a405a276f2ac8bc7b1303634",
+      "bytes": 15789
+    }
+  ],
+  "publisher_code_link_literal_label": "Software",
+  "peer_review": {
+    "status": "no_confirmed_static_hard_blocker",
+    "risk": "Deterministic literal-entry fallback cannot expand this inline cd/src launcher. Production model must select the complete original train.py child invocation with cwd src; executing only the os.system wrapper hides optimizer observation and ignores child exit status. Old dependency compatibility remains untested."
+  }
+}

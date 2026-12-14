@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.experiments.author_numeric_compatibility import diagnose_reciprocal_error, run_entrypoint
-from src.method_adapters import read_json
+from src.artifact_io import read_json
 from test_author_execution_plan import AuthorLLM
 from test_discovered_repository_service import setup_service, use_preinstalled_cache, cpu_dependency_cache
 

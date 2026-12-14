@@ -52,7 +52,7 @@ def test_static_cli_inputs_are_separate_from_unchanged_model_settings():
     assert r'**解析器默认输入**: lr = 0.156；weight\_decay = 3.544e-05' in text
     assert 'SHA-256 ' + 'a' * 64 in text
     assert model_reason in text
-    assert '不等于运行期有效值核验' in text
+    assert '以下来自本次冻结作者命令和校验过的解析源码。' in text
     assert value == before
 
 
@@ -129,7 +129,7 @@ def test_unverified_column_never_presents_candidate_path_as_verified(state, labe
     assert '**论文列位置核验**: ' + label in text
     assert '**已核验列路径**' not in text
     assert '多层表头证据不足。' in text
-    assert '仅供参考，尚未验收' in text
+    assert '附设置说明' in text
 
 
 @pytest.mark.parametrize('legacy,label', [(True, '已核验'), (False, '未完成'), (None, '未记录')])
@@ -147,9 +147,9 @@ def test_matched_model_assessment_is_separate_from_independent_protocol_verifica
     text = render(comparison())
     assert '所引设置相符' in text
     assert '带引文的模型分析' in text
-    assert '不等于独立协议核验通过' in text
-    assert '尚未独立复算' in text
+    assert '本表按作者程序实际输出与论文原文数值对比' in text
     assert '20 次' in text and '± 0.005' in text
+    assert '不等于独立协议核验通过' not in text
 
 
 def test_legacy_missing_settings_and_column_evidence_remain_unknown():
@@ -238,7 +238,7 @@ def test_page_markdown_and_zip_downloads_share_column_and_protocol_explanation(t
     assert payloads['text/markdown'] == report
     with zipfile.ZipFile(io.BytesIO(payloads['application/zip'])) as archive:
         assert archive.read(path.name).decode('utf-8') == report
-    assert 'Example → Fixed' in shown and '不等于独立协议核验通过' in shown
+    assert 'Example → Fixed' in shown and '本表按作者程序实际输出与论文原文数值对比' in shown
 
 
 def ai_assessment(verdict='reproduced'):
@@ -253,15 +253,16 @@ def ai_assessment(verdict='reproduced'):
 
 
 @pytest.mark.parametrize('verdict,label', [
-    ('reproduced', 'AI 判断复现成功'),
-    ('partially_reproduced', 'AI 判断部分复现'),
-    ('not_reproduced', 'AI 判断尚未复现'),
-    ('insufficient_evidence', 'AI 判断证据不足'),
+    ('reproduced', 'AI 评估：复现成功'),
+    ('partially_reproduced', 'AI 评估：部分复现'),
+    ('not_reproduced', 'AI 评估：未复现'),
+    ('insufficient_evidence', 'AI 评估：证据不足'),
 ])
 def test_ai_decision_supplements_completed_workflow_without_claiming_strict_verification(verdict, label):
     value = comparison()
     value['status'] = 'partial'
     value['comparisons'][0]['actual']['id'] = 'train:stdout:0'
+    value['comparisons'][0].update(meets_reference=True, within_tolerance=True)
     assessment = ai_assessment(verdict)
     data = {'execution': {'mode': 'repository', 'executed': True, 'success': True,
                           'final': {'success': True, 'exit_code': 0}},
@@ -272,16 +273,15 @@ def test_ai_decision_supplements_completed_workflow_without_claiming_strict_veri
     before = deepcopy(data)
     report = ReportGeneratorAgent()._build_report(data)
     summary = report.split('## 5. 运行结果', 1)[1].split('\n', 2)[1]
-    assert '作者实验与论文指标比较已完成' in summary
+    assert '复现成功' in summary
     assert label not in summary
     assert '**指标判断**: accuracy；' + label in report
     assert '模型置信度**: 86%' in report
     assert '相对误差 1.00%' in report and '绝对误差 0.5' in report
     assert '结合论文标准差与单次运行的随机性。' in report
     assert '实际为单次运行，论文报告多次均值。' in report
-    assert '固定 5% 参考线不作为普通复现的硬门槛' in report
-    assert '本次实际执行的实验' in report and '尚未独立复算' in report
-    assert '仅供参考，尚未验收' not in report
+    assert '本表按作者程序实际输出与论文原文数值对比' in report
+    assert '数值对照，尚未验收' not in report
     assert '不进行论文、协议或数值审核' not in report
     assert data == before
 
@@ -290,11 +290,12 @@ def test_ai_decision_supplements_completed_workflow_without_claiming_strict_veri
 def test_unavailable_ai_preserves_completion_and_explains_missing_decision(state):
     assessment = {'status': state, 'reason': '模型响应尚未通过结构校验。'}
     report = ReportGeneratorAgent()._build_report({
-        'execution': {'mode': 'repository'},
+        'execution': {'mode': 'repository', 'executed': True, 'success': True,
+                      'final': {'exit_code': 0, 'success': True}},
         'validation': {'status': 'author_code_completed', 'reproduction_assessment': assessment}})
-    assert '作者仓库代码运行完成' in report
-    assert 'AI 判断尚未完成' in report and assessment['reason'] in report
-    assert 'AI 判断复现成功' not in report
+    assert '作者代码运行完成' in report
+    assert 'AI 评估暂未完成' in report and assessment['reason'] in report
+    assert 'AI 评估：复现成功' not in report
 
 
 def test_literal_output_table_preserves_labels_qualifiers_values_and_scope(tmp_path):
@@ -326,9 +327,8 @@ def test_literal_output_table_preserves_labels_qualifiers_values_and_scope(tmp_p
         assert '| orig moa | ROC | 0.9164 | train:stdout:3 |' in report
         assert '| new moa | ROC | 0.9307 | train:stdout:4 |' in report
         assert '| 未单列 | Fit time | 33.71004581451416 | train:stdout:5 |' in report
-        assert '指标含义、单位和实验协议尚未核验' in report
-        assert '不参与论文指标配对或复现结论' in report
-        assert '作者仓库代码运行完成' in report and 'AI 判断复现成功' not in report
+        assert '以下数值按作者打印的标签保留' in report
+        assert '作者代码运行完成' in report and 'AI 评估：复现成功' not in report
         assert '作者输出中未识别到可比较的数值指标。' not in report
     assert data == before
 

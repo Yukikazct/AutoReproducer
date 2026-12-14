@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T04:19:06.310972+00:00",
+  "paper": "Continuous Graph Neural Networks",
+  "paper_id": "continuous-graph-neural-networks",
+  "trial_kind": "fresh_candidate_browser_failed_repository_discovery_before_execution",
+  "fresh_independent_holdout_at_frozen_trial": true,
+  "eligible_for_future_fresh_holdout": false,
+  "retirement_reason": "The frozen real discovery failure is now used for a generic exact-title README discovery repair. Future CGNN runs are regressions, not unused-paper acceptance.",
+  "official_repository": "https://github.com/DeepGraphLearning/ContinuousGNN",
+  "expected_revision": "a82332eb5d85e80fd233ab35e4d155f34eb1275d",
+  "pdf_sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+  "frozen_source_sha256": "09ad647b965fe08aed564ab86ca3b6b4cd3100e931077e739265eb52f4109231",
+  "frozen_product_files_verified": 212,
+  "registry_digest_at_freeze": "4b5a5cd667d13cdce0ae92c9100548725cac149e8094f08581cc2e756acabb5b",
+  "historical_registry_file_reference": {
+    "original_path": "docs/paper_acceptance_registry.json",
+    "sha256_at_audit": "cce110e51c774e0d660ac96cfeb6af6c3022ab5c9eb3403e7748fa12455cc1b3",
+    "exact_pre_retirement_byte_snapshot": {
+      "path": ".tmp/acceptance_20261116/cgnn_registry_before_retirement_20261116.json",
+      "sha256": "cce110e51c774e0d660ac96cfeb6af6c3022ab5c9eb3403e7748fa12455cc1b3",
+      "bytes": 103630
+    },
+    "note": "The original audit retains its historical registry hash. Only the CGNN entry is retired after that audit; the old raw registry bytes are preserved here."
+  },
+  "tag": "cgnn_final_web_20261116",
+  "run_id": "repository_978a358b90354653aea676926e88583e",
+  "data_root": "data/recovery/032435d47f7e4635b024dd32b9412a2d",
+  "port": 8525,
+  "state": "ERROR",
+  "failure_phase": "plan_repository",
+  "failure_kind": "invalid_evidence",
+  "classification": "wrong_repository_discovery_before_author_execution",
+  "backend_run_elapsed_s": 23.54700000000048,
+  "browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "is_reproduced": null,
+  "paper_binding": {
+    "pdf_sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+    "canonical_pages_rechecked": 10,
+    "publisher_html_sha256": "11f9f2cfbbff7fcc60ae15c76cfc3df0e69f80d6a405a276f2ac8bc7b1303634",
+    "publisher_link_text": "Software",
+    "official_repository": "https://github.com/DeepGraphLearning/ContinuousGNN",
+    "pdf_link_limit": "PDF only links to Orion as a reference; publisher page binds the official author repository."
+  },
+  "discovery": {
+    "official_repository_attempted": false,
+    "repository_identity_confirmed": false,
+    "selected_final_repository": "https://github.com/Aryia-Behroziuan/neurons",
+    "attempts": [
+      {
+        "repository_url": "https://github.com/jdlc105/Must-read-papers-and-continuous-tracking-on-Graph-Neural-Network-GNN-progress",
+        "revision": "96fb3368de6a35968a24b8df4e69b12721771279",
+        "archive_sha256": "ed14afae0388e10add5f39edda996800da75f7790197b4cb9c3c790c19e2361b",
+        "accepted": false,
+        "planning_status": "rejected",
+        "failure_kind": "invalid_evidence",
+        "error": "No original author execution plan: The pinned repository jdlc105/Must-read-papers-and-continuous-tracking-on-Graph-Neural-Network-GNN-progress is a curated paper-list/survey README only. Its complete file inventory is README.md, Fig3.gif and Fig4.jpg — no training code, entrypoints, argument parsers, configs, requirements files or data loaders exist. The CGNN paper (Xhonneux et al., ICML 2020) is merely cited as entry 164 in the README (repo_b33563055168_48877) with a link to its arXiv PDF; no author implementation of CGNN is bundled. program_detected_author_commands contains zero candidates and zero review candidates, and there are no source_catalog files beyond README.md to request. Therefore no original author training command for CGNN on Cora can be established from this repository.",
+        "workspace": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repo",
+        "retained": true,
+        "original_files": [
+          {
+            "path": "Fig3.gif",
+            "sha256": "96264749af78d07aa74bfc6b314065d6cd3cc09280ef814a141e633da26619d8",
+            "bytes": 539464
+          },
+          {
+            "path": "Fig4.jpg",
+            "sha256": "2b0efa8886d35a053987e9b477c8a0ccf20189e23ebe96a464d049dbf35a6aff",
+            "bytes": 302211
+          },
+          {
+            "path": "README.md",
+            "sha256": "6f411b5035f7a8e19a24e0da58ab782759d1133a9bee4e034cb71a058e12ab26",
+            "bytes": 94546
+          }
+        ],
+        "source_text_bindings": 1
+      },
+      {
+        "repository_url": "https://github.com/sayantann11/all-classification-templetes-for-ML",
+        "revision": null,
+        "archive_sha256": null,
+        "accepted": false,
+        "planning_status": null,
+        "failure_kind": null,
+        "error": "固定仓库下载失败；已尝试 1 次，来源或固定版本未通过核验",
+        "downloaded": false,
+        "source_packet_present": false
+      },
+      {
+        "repository_url": "https://github.com/Aryia-Behroziuan/neurons",
+        "revision": "d4dc479cd29ed373aa6ddd7b6153a15d8ecfeb1a",
+        "archive_sha256": "548c3ef3f47daf17d1648c758402e0ffbdc16caf64d226b055ae9b97d5eed0c5",
+        "accepted": false,
+        "planning_status": "rejected",
+        "failure_kind": "invalid_evidence",
+        "error": "No original author execution plan: The pinned repository Aryia-Behroziuan/neurons at revision d4dc479cd29ed373aa6ddd7b6153a15d8ecfeb1a contains only README.md (inventory_b33563055168), a general Wikipedia-style article about artificial neural networks and machine learning (repo_b33563055168_0, repo_b33563055168_5000, repo_b33563055168_10000). There are no training scripts, entrypoints, argument parsers, configs, requirements files, or data loaders. program_detected_author_commands has zero candidates and zero review candidates, and source_catalog lists only README.md, so there are no additional source files to request. The CGNN paper (Xhonneux et al., ICML 2020) is not implemented in this repository; no original author training command for CGNN on Cora can be established from the pinned evidence.",
+        "workspace": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/candidate_repos/3",
+        "retained": true,
+        "original_files": [
+          {
+            "path": "README.md",
+            "sha256": "826f8ac19517f6912abe296c0aa99991da22c6180b6cfc854c11b1d4ee138d16",
+            "bytes": 15602
+          }
+        ],
+        "source_text_bindings": 1
+      }
+    ],
+    "query": "Continuous Graph Neural Networks",
+    "discovery_chain": [
+      "papers_with_code",
+      "github_search"
+    ],
+    "unrelated_original_files_rehashed_and_retained": 4,
+    "expected_repository_was_manually_injected": false,
+    "reason": "Title-based discovery returned unrelated paper-list/tutorial repositories; the intended author repository was never attempted. Planning correctly refused their missing author training code. The PDF itself only links Orion; the publisher Software link independently identifies the official source."
+  },
+  "native_training": {
+    "author_executions": 0,
+    "optimizer_updates": 0,
+    "complete_epochs": 0,
+    "source_derived_original_command_accepted": false,
+    "official_cora_input_consumed": false,
+    "official_author_source_acquired_in_this_trial": false,
+    "observer_completion_receipts": 0,
+    "actual_tensor_device_verified": false,
+    "checkpoint_reload_or_prediction": false,
+    "paper_metric_observation_created": false
+  },
+  "comparison": {
+    "present": false,
+    "verified": false,
+    "paper_metrics_verified": null,
+    "is_reproduced": null,
+    "manual_metric_substitution": false
+  },
+  "saved_reports_and_structured_results_consistent": true,
+  "cleanup": {
+    "raw_check_passed": false,
+    "raw_checks_passed": 17,
+    "raw_checks_total": 18,
+    "failed_raw_checks": [
+      "source_workspace_retained"
+    ],
+    "release_and_residue_checks_passed": true,
+    "status": "released",
+    "errors": [],
+    "remaining": [],
+    "both_wrong_repository_workspaces_physically_retained_and_rehashed": true,
+    "explanation": "Generic source_workspace_retained fails because final result has no repository.path. Both rejected unrelated workspaces physically remain. Preserve 17/18 raw result; do not promote to 18/18.",
+    "idle_browser_service_stop": {
+      "port": 8525,
+      "wrapper_pid": 7136,
+      "python_child_pid": 43588,
+      "conhost_pid": 16220,
+      "command_identity_checked_before_stop": true,
+      "all_three_processes_absent_after_stop": true,
+      "receipt": {
+        "path": ".tmp/acceptance_20261116/cgnn_service_stop_20261116.json",
+        "sha256": "57c1d97840b9e37467ba6c0cf2e40d6c1cbda3f8323d546f76bd6f615fc270d4",
+        "bytes": 531
+      }
+    }
+  },
+  "browser_delivery": {
+    "acceptance_receipt": false,
+    "downloaded_markdown": false,
+    "downloaded_zip": false,
+    "reconnect_verified": false
+  },
+  "unsubmitted_investigation_attempt": {
+    "tag": "cgnn_investigation_web_20261116",
+    "error_type": "TimeoutError",
+    "failed_ui_control": "单智能体（自检） option locator",
+    "timeout_ms": 30000,
+    "task_submitted": false,
+    "author_executions": 0,
+    "optimizer_updates": 0,
+    "new_progress_or_task_created": false,
+    "run_inventory_after_attempt": [
+      "repository_978a358b90354653aea676926e88583e"
+    ],
+    "progress_jsonl_inventory_after_attempt": [
+      "progress_1794802174151.jsonl"
+    ],
+    "scope": "UI option selection failed before submission; no second backend experiment or new scientific result."
+  },
+  "audit": {
+    "initial": {
+      "path": ".tmp/acceptance_20261116/cgnn_audit_20261116.json",
+      "sha256": "01039f84616d12410169ede035d242b3c46b36344dcf1406008d7e5da61f193b",
+      "bytes": 13628
+    },
+    "followup_wrong_discovery_and_retained_workspace_audit": {
+      "path": ".tmp/acceptance_20261116/cgnn_wrong_discovery_audit_20261116.json",
+      "sha256": "98cc7693d81f9721c3f364c66e6c6349d2a76bb64dcb645bdeaddf8b763ff3d8",
+      "bytes": 59116
+    },
+    "initial_required_acceptance_evidence_verified": false,
+    "failure_was_reclassified_without_altering_original_artifacts": true,
+    "author_import_execution_install_training_or_api_started_by_audit": false
+  },
+  "limits": [
+    "The official CGNN repository and bundled Cora data were only statically screened before this trial; their command, dependency compatibility and400epoch execution were not exercised.",
+    "All three discovered repositories were unrelated and rejected; the second download failed. Preserve their raw archives/workspaces and diagnostics rather than silently replacing the trial source.",
+    "Cleanup resource-release checks passed, but the raw18check verifier is17/18because final repository.path metadata is absent. Both wrong-source workspaces physically remain; this is not promoted to18/18.",
+    "No metrics, paper comparison, Markdown/ZIP browser downloads or reconnect verification occurred. No model checkpoint was loaded.",
+    "The unsubmitted UI investigation is not a second training trial or acceptance success.",
+    "Future CGNN executions after the generic discovery repair are regression evidence and cannot count as a fresh unused-paper holdout."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_audit_20261116.json",
+      "sha256": "01039f84616d12410169ede035d242b3c46b36344dcf1406008d7e5da61f193b",
+      "bytes": 13628
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_paper.pdf",
+      "sha256": "c3555c30f9e778f29f59120c0c6322a54dfbc4739bf3723c542d5e65d4e63ac0",
+      "bytes": 1856680
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_publisher.html",
+      "sha256": "11f9f2cfbbff7fcc60ae15c76cfc3df0e69f80d6a405a276f2ac8bc7b1303634",
+      "bytes": 15789
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_registry_before_retirement_20261116.json",
+      "sha256": "cce110e51c774e0d660ac96cfeb6af6c3022ab5c9eb3403e7748fa12455cc1b3",
+      "bytes": 103630
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_service_stop_20261116.json",
+      "sha256": "57c1d97840b9e37467ba6c0cf2e40d6c1cbda3f8323d546f76bd6f615fc270d4",
+      "bytes": 531
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_static.json",
+      "sha256": "1bc5bfb7e5fd0916cb3ffceaa53fec69ea5dc791b8070ca259db004e3178f1f8",
+      "bytes": 8949
+    },
+    {
+      "path": ".tmp/acceptance_20261116/cgnn_wrong_discovery_audit_20261116.json",
+      "sha256": "98cc7693d81f9721c3f364c66e6c6349d2a76bb64dcb645bdeaddf8b763ff3d8",
+      "bytes": 59116
+    },
+    {
+      "path": ".tmp/acceptance_20261116/write_cgnn_browser_evidence_20261116.py",
+      "sha256": "4b8159fdc5a9c06d87421f7b93ce374b57c63e11193f22235de38161fa172e81",
+      "bytes": 16173
+    },
+    {
+      "path": ".tmp/cgnn_verified_service_20261116_service.json",
+      "sha256": "5ab23520b91202d03986db27f77ae7d3cef4545ff9994beb81353d8a1365cf37",
+      "bytes": 619
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/reports/Continuous_Graph_Neural_Networ_20261116_120944.md",
+      "sha256": "d86289d3d90db162695f306e64e323fec8f825d559ba5065f9a85937c32e3283",
+      "bytes": 7746
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/candidate_repos/3/README.md",
+      "sha256": "826f8ac19517f6912abe296c0aa99991da22c6180b6cfc854c11b1d4ee138d16",
+      "bytes": 15602
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/environment_cleanup.json",
+      "sha256": "de6b57bb4ff9f1d73530cc0aca316a5161cc7ebd3eb1abc706402da8fbd23a0e",
+      "bytes": 1445
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/plan_rejection.json",
+      "sha256": "570862174a658b2986c9468eb51d689fd774760ec1fa65b1b6597303797cdbc7",
+      "bytes": 29079
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/planning_trace.json",
+      "sha256": "5de6dc8d135b558cf0302f05da2527038b9946609aced39136c78590f0afd83d",
+      "bytes": 20177
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repo/Fig3.gif",
+      "sha256": "96264749af78d07aa74bfc6b314065d6cd3cc09280ef814a141e633da26619d8",
+      "bytes": 539464
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repo/Fig4.jpg",
+      "sha256": "2b0efa8886d35a053987e9b477c8a0ccf20189e23ebe96a464d049dbf35a6aff",
+      "bytes": 302211
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repo/README.md",
+      "sha256": "6f411b5035f7a8e19a24e0da58ab782759d1133a9bee4e034cb71a058e12ab26",
+      "bytes": 94546
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/report.md",
+      "sha256": "d86289d3d90db162695f306e64e323fec8f825d559ba5065f9a85937c32e3283",
+      "bytes": 7746
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repository_identity_attempts.json",
+      "sha256": "5de6dc8d135b558cf0302f05da2527038b9946609aced39136c78590f0afd83d",
+      "bytes": 20177
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repository_identity_packet_1.json",
+      "sha256": "7cb7446766a04df70cd9d435e1ae407ac70c67bb03ad66c7be4acd9e2ef44f88",
+      "bytes": 149950
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/repository_identity_packet_3.json",
+      "sha256": "7b16b709487ece838a28b40cf4809d97a2d94b963a29723047139c6a13afd402",
+      "bytes": 69453
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/result.json",
+      "sha256": "bcea840425c7ad2eaf1ac29fa1196d7905b2b8fe2efa9dfb6891a2b7aa1a9d91",
+      "bytes": 1064947
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/run_status.json",
+      "sha256": "1a4fbf6fb87385812be9f8dffe17e062a2a05f76a3fdcc3291aed46083a2c0bf",
+      "bytes": 156
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runs/repository_978a358b90354653aea676926e88583e/source_packet.json",
+      "sha256": "ea3f45a870d6e71dafa453819a17f23801d2b457844b4bdcf4ffeb856c2567ab",
+      "bytes": 69826
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_final_web_20261116_cleanup.json",
+      "sha256": "8f9d102c1bb5892ec544b27201a0a8123062be1692ac04de54114e2ab996e903",
+      "bytes": 3716
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_final_web_20261116_failure.json",
+      "sha256": "431e817a144bef20d70bbdbd2f3b5a7eae09d0e80ac2316c37537b3036ce34dc",
+      "bytes": 855
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_final_web_20261116_full_result.json",
+      "sha256": "bcea840425c7ad2eaf1ac29fa1196d7905b2b8fe2efa9dfb6891a2b7aa1a9d91",
+      "bytes": 1064947
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_final_web_20261116_request.json",
+      "sha256": "6ecd1ad773ba1a8f0f7635a971e79efebac95bb7c2cc79b37a7a79e12bfb485d",
+      "bytes": 36711
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_final_web_20261116_terminal_observation.json",
+      "sha256": "c5709b01eec9d20c083ec394a2a03e8c579205a8018aee28410e4da948c9b0c4",
+      "bytes": 152
+    },
+    {
+      "path": "data/recovery/032435d47f7e4635b024dd32b9412a2d/runtime/cgnn_investigation_web_20261116_failure.json",
+      "sha256": "6d5ea70ad791936f5a2a287b22984a60dd7f84c0c56c17ed4b0e584726df3054",
+      "bytes": 187
+    },
+    {
+      "path": "data/runtime/cgnn_final_20261116_source_freeze.json",
+      "sha256": "be6250f5846a60d8d7f02b6a92d2539bd65fd437dded7454af235b1c00ef1883",
+      "bytes": 34251
+    },
+    {
+      "path": "docs/evidence/cgnn_screening_20261116.json",
+      "sha256": "af761a2e99ad31550cff43bf0f794bb7fe90e9c483cca442df94049531ce467a",
+      "bytes": 12028
+    }
+  ]
+}

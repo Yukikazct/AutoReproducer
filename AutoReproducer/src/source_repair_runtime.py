@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from src.discovered_repository_runtime import CAPTURE_DIR
-from src.method_adapters import digest, read_json, write_json
+from src.artifact_io import digest, read_json, write_json
 from src.safety.paths import filesystem_path, workspace_path
 from src.safety.workspace_snapshot import iter_workspace_files
 

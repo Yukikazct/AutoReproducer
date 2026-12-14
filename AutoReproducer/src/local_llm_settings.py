@@ -1,4 +1,4 @@
-"""Load the project's ignored local API settings for both page and CLI."""
+"""Load the project's ignored local API settings for the web app."""
 import os
 from pathlib import Path
 import tomllib

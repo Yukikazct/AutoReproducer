@@ -5,7 +5,7 @@ import collections
 import pytest
 
 from src import source_repair as repair
-from src.method_adapters import digest
+from src.artifact_io import digest
 from test_source_repair_service import CompatibilityLLM, repair_case
 from test_source_repair_auto import enable_auto
 

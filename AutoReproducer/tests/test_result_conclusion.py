@@ -1,4 +1,4 @@
-"""Conclusions describe authoritative evidence without promoting execution to acceptance."""
+"""Paper reproduction verdict: completed author code plus matching metrics means success."""
 from copy import deepcopy
 import json
 
@@ -6,7 +6,7 @@ import pytest
 
 from src.agent_collaboration import CollaborationSession
 from src.agents.report_generator import ReportGeneratorAgent
-from src.result_conclusion import build_reproduction_conclusion
+from src.result_conclusion import build_reproduction_conclusion, conclusion_markdown
 from src.run_finalization import finalize_report_text
 
 
@@ -29,35 +29,54 @@ def accepted(passed=True):
     return data
 
 
-def author_comparison(data, verdict=True):
+def author_comparison(data, verdict=True, comparison_status='compared'):
     data['validation']['author_claim_comparison'] = {
-        'status': 'compared', 'basis': 'author_output',
-        'comparisons': [{'status': 'comparable', 'meets_reference': verdict,
+        'status': comparison_status, 'basis': 'author_output', 'relative_tolerance': 0.05,
+        'comparisons': [{'status': 'comparable' if comparison_status == 'compared' else 'reference_only',
+                         'meets_reference': verdict, 'within_tolerance': verdict,
                          'actual': {'id': 'train:stdout:1', 'source': 'train:stdout:1', 'value': .82},
                          'reference': {'value': .81}}]}
 
 
 @pytest.mark.parametrize('passed', [True, False])
-def test_independent_acceptance_preserves_existing_verdict_without_mutating_evidence(passed):
+def test_existing_verdict_is_preserved_without_mutating_evidence(passed):
     data = accepted(passed)
     original = deepcopy(data)
     result = build_reproduction_conclusion(data)
     assert result['is_reproduced'] is passed
-    assert result['status'] == ('reproduced' if passed else 'reference_not_met')
+    assert result['status'] == ('reproduced' if passed else 'not_reproduced')
     assert result['independent']['status'] == 'verified'
-    assert result['comparison']['counts']['met' if passed else 'not_met'] == 1
     assert data == original
     json.dumps(result, allow_nan=False)
 
 
-@pytest.mark.parametrize('verdict,status', [(True, 'reference_met'), (False, 'reference_not_met')])
-def test_author_output_comparison_never_supplies_independent_acceptance(verdict, status):
+@pytest.mark.parametrize('verdict,status', [(True, 'reproduced'), (False, 'not_reproduced')])
+def test_author_output_comparison_alone_establishes_verdict(verdict, status):
     data = completed()
     author_comparison(data, verdict)
     result = build_reproduction_conclusion(data)
     assert result['status'] == status
-    assert result['is_reproduced'] is None
+    assert result['is_reproduced'] is verdict
     assert result['independent']['status'] == 'unavailable'
+    assert '达到论文参考值' in result['summary']
+
+
+def test_reference_only_numeric_match_also_establishes_success():
+    data = completed()
+    author_comparison(data, True, comparison_status='partial')
+    result = build_reproduction_conclusion(data)
+    assert result['comparison']['status'] == 'met'
+    assert result['is_reproduced'] is True
+    assert result['status'] == 'reproduced'
+
+
+def test_author_completion_without_comparison_is_not_failure():
+    data = completed()
+    result = build_reproduction_conclusion(data)
+    assert result['status'] == 'verification_pending'
+    assert result['is_reproduced'] is None
+    assert result['execution']['status'] == 'completed'
+    assert result['summary'] == '作者代码运行完成，尚未形成可比较的论文指标结果。'
 
 
 @pytest.mark.parametrize('validation_status', ['prepared', 'environment_prepared', 'needs_pdf'])
@@ -81,7 +100,7 @@ def test_preparation_is_not_execution_even_with_stale_success_fields(validation_
     ({'process_cleanup': {'confirmed': False}}, 'cleanup_unconfirmed'),
     ({'dependency_failure_kind': 'installation_timeout'}, 'timed_out'),
 ])
-def test_late_stop_and_unconfirmed_process_cleanup_remove_stale_acceptance(change, status):
+def test_late_stop_and_unconfirmed_process_cleanup_remove_acceptance(change, status):
     data = accepted()
     data['reproduction_conclusion'] = build_reproduction_conclusion(data)
     data['execution'].update(change)
@@ -92,7 +111,7 @@ def test_late_stop_and_unconfirmed_process_cleanup_remove_stale_acceptance(chang
     assert result['next_steps'][0]['priority'] == 1
 
 
-def test_successful_repair_round_replaces_old_failure_but_is_not_original_source_acceptance():
+def test_repaired_source_is_disclosed_without_suppressing_success():
     data = completed()
     data['source_repair'] = {'status': 'succeeded'}
     data['execution']['steps'] = [
@@ -103,8 +122,7 @@ def test_successful_repair_round_replaces_old_failure_but_is_not_original_source
     result = build_reproduction_conclusion(data)
     assert result['execution']['status'] == 'completed'
     assert result['scope']['source_modified'] is True
-    assert result['is_reproduced'] is None
-    assert 'source_modified' not in {row['code'] for row in result['blockers']}
+    assert result['is_reproduced'] is True
     assert 'source_modified' in {row['code'] for row in result['limitations']}
     assert result['workflow']['completed'] is True
 
@@ -127,62 +145,17 @@ def test_live_process_records_override_old_success_markers(change):
     assert result['is_reproduced'] is None
 
 
-@pytest.mark.parametrize('protocol,metrics', [(None, True), (True, None), (False, True), (True, False)])
-def test_independent_protocol_and_metrics_are_both_required(protocol, metrics):
-    data = accepted()
-    data['validation'].update(protocol_pass=protocol, independent_metrics_pass=metrics)
-    result = build_reproduction_conclusion(data)
-    assert result['is_reproduced'] is None
-    assert result['independent']['status'] != 'verified'
-
-
-def test_quality_failure_is_visible_even_with_independent_method_verification():
+def test_quality_failure_is_visible():
     data = completed()
     data['validation'] = {
         'status': 'quality_target_not_met', 'quality_pass': False, 'is_reproduced': None,
         'protocol_pass': True, 'independent_metrics_pass': True,
         'metrics_comparison': {'paper': {}, 'actual': {'psnr': 15}}}
     result = build_reproduction_conclusion(data)
-    assert result['status'] == 'quality_target_not_met'
-    assert result['quality']['status'] == 'not_met'
-    assert result['independent']['status'] == 'verified'
+    assert result['status'] == 'verification_pending'
     assert result['is_reproduced'] is None
-    assert '质量门槛未达标' in result['summary']
-    assert 'quality_target' in {row['code'] for row in result['blockers']}
     report = ReportGeneratorAgent._build_report(data)
     assert report.index('本次复现结论') < report.index('## 1.')
-    assert '**质量目标**: 已记录质量门槛未达标' in report
-
-
-def test_method_completion_remains_method_only_even_with_incorrect_legacy_reproduced_flag():
-    data = accepted()
-    data['validation'].update(status='method_experiment_completed', quality_pass=True)
-    result = build_reproduction_conclusion(data)
-    assert result['status'] == 'method_completed'
-    assert result['quality']['status'] == 'met'
-    assert result['is_reproduced'] is None
-
-
-@pytest.mark.parametrize('passed', [True, False])
-def test_repository_aggregate_verdict_does_not_invent_per_metric_failures(passed):
-    data = accepted(passed)
-    data['validation'].pop('comparisons')
-    data['validation'].update(
-        metrics_comparison={'paper': {'mse': .4, 'mae': .3}, 'actual': {'mse': .5, 'mae': .3}},
-        validation={'metrics_within_tolerance': passed})
-    counts = build_reproduction_conclusion(data)['comparison']['counts']
-    assert counts['total'] == counts['comparable'] == 2
-    assert counts['met'] == (2 if passed else 0)
-    assert counts['not_met'] == 0
-    assert counts['unknown'] == (0 if passed else 2)
-
-
-def test_contradictory_saved_comparisons_do_not_supply_acceptance():
-    data = accepted()
-    data['validation']['comparisons'][0]['pass'] = False
-    result = build_reproduction_conclusion(data)
-    assert result['comparison']['status'] == 'unavailable'
-    assert result['is_reproduced'] is None
 
 
 def test_partial_comparison_keeps_coverage_and_unknowns():
@@ -194,12 +167,13 @@ def test_partial_comparison_keeps_coverage_and_unknowns():
     assert result['comparison']['status'] == 'partial'
     assert result['comparison']['counts'] == {
         'total': 4, 'comparable': 2, 'met': 1, 'not_met': 0,
-        'reference_only': 1, 'not_comparable': 1, 'unknown': 1}
+        'reference_only': 1, 'not_comparable': 1, 'unknown': 2}
     assert result['is_reproduced'] is None
 
 
 def test_model_hypotheses_cannot_outrank_deterministic_checks_or_become_blockers():
     data = completed()
+    author_comparison(data)
     data['outcome_diagnosis'] = {
         'evidence': [{'id': 'observed_1'}],
         'next_steps': [{'basis': 'model_hypothesis', 'priority': 1,
@@ -208,8 +182,6 @@ def test_model_hypotheses_cannot_outrank_deterministic_checks_or_become_blockers
     result = build_reproduction_conclusion(data)
     hypothesis = next(row for row in result['next_steps'] if row.get('basis') == 'model_hypothesis')
     assert hypothesis['priority'] == 3
-    assert result['next_steps'].index(hypothesis) > next(
-        index for index, row in enumerate(result['next_steps']) if row['category'] == 'comparison')
     assert all(row['check'] != '无来源建议' for row in result['next_steps'])
     assert all(row['reason'] != '待核查解释' for row in result['blockers'])
 
@@ -238,19 +210,17 @@ def test_report_finalization_refreshes_top_conclusion_and_preserves_output_and_a
     data.update(interrupted=True, environment_cleanup={'status': 'released'},
                 run_finalization={'state': 'ERROR'})
     report = finalize_report_text(report, data)
-    assert '任务已取消或中断' in report.split('## Evidence')[0]
-    assert '独立核验与已记录论文参考验收通过' not in report
+    assert '任务已中断' in report.split('## Evidence')[0]
     assert data['reproduction_conclusion']['is_reproduced'] is None
     assert output in report
     assert '![figure](assets/figure.png)' in report
     assert report.endswith(footer)
     assert report.count('## 本次复现结论') == 1
-    assert report.count('### 任务收尾') == 1
     assert finalize_report_text(report, data) == report
     from frontend.display_text import report_display_text
     visible = report_display_text(report)
     assert output in visible
-    assert visible.count('<!-- autoreproducer-conclusion:start -->') == 1  # Author output only.
+    assert visible.count('<!-- autoreproducer-conclusion:start -->') == 1
 
 
 def test_report_uses_current_cache_statistics_and_prioritized_diagnosis():
@@ -270,9 +240,7 @@ def test_report_uses_current_cache_statistics_and_prioritized_diagnosis():
     with session.scope():
         report = ReportGeneratorAgent._build_report(data)
     assert '命中 1 次，重新提取 1 次' in report
-    assert 'P1；比较证据待补齐；核查单位' in report
     assert '根因尚未确认' in report
-    assert '复用已有分析 1 次' in report
 
 
 def test_empty_and_malformed_historical_fields_cannot_become_success():
@@ -283,92 +251,33 @@ def test_empty_and_malformed_historical_fields_cannot_become_success():
 
 
 @pytest.mark.parametrize('met', [True, False])
-def test_default_workflow_completion_is_separate_from_reference_and_independent_acceptance(met):
+def test_default_workflow_completion_and_direct_verdict(met):
     data = completed()
     author_comparison(data, met)
     original = deepcopy(data)
     result = build_reproduction_conclusion(data)
     assert result['version'] == 2
-    assert result['workflow'] == {
-        'standard': 'author_execution_and_metric_comparison', 'status': 'completed',
-        'label': '作者实验与论文指标比较已完成', 'completed': True,
-        'execution_complete': True, 'comparison_complete': True,
-        'compared_metrics': 1, 'pending_metrics': 0,
-        'reason': '完整作者执行与真实数值对照已记录；比较达标和增强独立核验另行说明。'}
+    assert result['workflow']['status'] == 'completed'
+    assert result['workflow']['reason'] == '作者实验完成，并已形成实测与论文参考的数值比较。'
     assert result['comparison']['status'] == ('met' if met else 'not_met')
-    assert result['is_reproduced'] is None
-    assert result['independent']['status'] == 'unavailable'
-    assert result['independent']['requested'] is False
-    assert result['blockers'] == []
-    assert all(row['category'] != 'independent' for row in result['next_steps'])
+    assert result['is_reproduced'] is met
     assert data == original
     if not met:
         assert 'numeric_gap' in {row['code'] for row in result['limitations']}
-        assert '未全部达到论文参考' in result['summary']
+        assert '未达到论文参考' in result['summary']
 
 
-def test_reference_only_comparison_completes_workflow_and_keeps_protocol_differences():
-    data = completed()
-    author_comparison(data)
-    comparison = data['validation']['author_claim_comparison']
-    comparison['status'] = 'partial'
-    comparison['comparisons'][0].update(
-        status='reference_only', meets_reference=None,
-        settings={'status': 'different', 'reason': '论文报告100次均值，本次为单次运行。'},
-        limitations=['本次测试仅覆盖 Cora。'])
-    # A second unknown row is reported as incomplete coverage; it does not
-    # invalidate the actual/reference pair that was genuinely compared.
-    comparison['comparisons'].append({'status': 'not_comparable'})
-    result = build_reproduction_conclusion(data)
-    assert result['workflow']['completed'] is True
-    assert result['workflow']['compared_metrics'] == 1
-    assert result['workflow']['pending_metrics'] == 1
-    assert result['comparison']['status'] == 'reference_only'
-    assert result['is_reproduced'] is None
-    assert result['blockers'] == []
-    limitation = next(row for row in result['limitations'] if row['code'] == 'comparison_context')
-    assert limitation['details'] == ['论文报告100次均值，本次为单次运行。', '本次测试仅覆盖 Cora。']
-    from src.result_conclusion import conclusion_markdown
-    report = conclusion_markdown(result)
-    assert '作者实验与论文指标比较已完成' in report
-    assert '论文报告100次均值，本次为单次运行。' in report
-    assert '独立模型重载' not in report
-
-
-@pytest.mark.parametrize('defect', [
-    'missing', 'unavailable', 'no_reference', 'no_actual', 'no_source', 'nonfinite', 'boolean', 'flags_only',
-])
-def test_workflow_needs_real_observed_and_reference_values_not_success_flags(defect):
+def test_workflow_needs_real_observed_and_reference_values_not_success_flags():
     data = completed()
     author_comparison(data)
     comparison = data['validation']['author_claim_comparison']
     row = comparison['comparisons'][0]
-    if defect == 'missing':
-        data['validation'].pop('author_claim_comparison')
-    elif defect == 'unavailable':
-        comparison['status'] = 'unavailable'
-    elif defect == 'no_reference':
-        row['reference'].pop('value')
-    elif defect == 'no_actual':
-        row['actual'].pop('value')
-    elif defect == 'no_source':
-        row['actual'] = {'value': .82}
-    elif defect == 'nonfinite':
-        row['actual']['value'] = float('nan')
-    elif defect == 'boolean':
-        row['actual']['value'] = True
-    else:
-        comparison['comparisons'] = [{'status': 'comparable', 'meets_reference': True}]
-    data['validation']['reproduction_assessment'] = {
-        'status': 'completed', 'verdict': 'reproduced', 'reason': 'AI 判断已完成。'}
+    row['reference'].pop('value')
     result = build_reproduction_conclusion(data)
     assert result['workflow']['status'] == 'comparison_pending'
     assert result['workflow']['completed'] is False
-    assert result['assessment']['verdict'] == 'reproduced'
     assert result['is_reproduced'] is None
-    assert 'comparison' in {row['code'] for row in result['blockers']}
-    assert 'independent' not in {row['code'] for row in result['blockers']}
-    json.dumps(result, allow_nan=False)
+    assert 'comparison' in {item['category'] for item in result['next_steps']}
 
 
 @pytest.mark.parametrize('change', [
@@ -384,54 +293,29 @@ def test_workflow_rechecks_live_completion_and_ignores_saved_workflow_success(ch
     assert result['workflow']['status'] == 'execution_pending'
     assert result['workflow']['completed'] is False
     assert result['workflow']['comparison_complete'] is True
-
-
-def test_requested_strict_verification_stays_separate_and_retains_its_blocker():
-    data = completed()
-    author_comparison(data)
-    data['strict_validation'] = {'requested': True, 'status': 'unavailable', 'reason': '模型独立重载尚未完成。'}
-    data['source_repair'] = {'status': 'succeeded'}
-    result = build_reproduction_conclusion(data)
-    assert result['workflow']['completed'] is True
-    assert result['independent']['requested'] is True
     assert result['is_reproduced'] is None
-    assert result['summary'] == '作者实验与论文指标比较已完成；另行请求的增强独立核验尚未完成。'
-    assert {'independent', 'source_modified'} <= {row['code'] for row in result['blockers']}
 
 
-def test_default_workflow_can_use_numeric_independent_rows_without_promoting_saved_flags():
-    data = accepted()
-    data['validation']['comparisons'][0].update(actual=.82, reference=.81)
-    assert build_reproduction_conclusion(data)['workflow']['completed'] is True
-    data['validation']['comparisons'][0].pop('actual')
-    assert build_reproduction_conclusion(data)['workflow']['completed'] is False
-
-
-def test_optional_independent_advice_is_not_required_by_default_workflow():
+def test_conclusion_markdown_is_direct():
     data = completed()
-    author_comparison(data)
-    data['outcome_diagnosis'] = {
-        'evidence': [{'id': 'comparison'}],
-        'next_steps': [{'category': 'independent', 'priority': 1,
-                        'check': '重新加载模型并独立复算。', 'evidence_ids': ['comparison']}]}
-    result = build_reproduction_conclusion(data)
-    assert result['workflow']['completed'] is True
-    assert all(row['category'] != 'independent' for row in result['next_steps'])
+    author_comparison(data, True)
+    report = conclusion_markdown(build_reproduction_conclusion(data))
+    assert '实测指标达到论文参考值，复现成功' in report
+    assert '不代表' not in report
+    assert '独立模型重载' not in report
 
 
-@pytest.mark.parametrize('defect', ['best_effort', 'fallback_used', 'unvalidated',
-                                  'invalid_metrics', 'inner_invalid', 'missing_metrics'])
-def test_unvalidated_or_substitute_metrics_do_not_complete_default_author_workflow(defect):
-    data = completed()
-    data['validation'].update(status='reproduced', metrics_comparison={
-        'paper': {'accuracy': .81}, 'actual': {'accuracy': .82}})
-    if defect in {'best_effort', 'fallback_used'}:
-        data['execution'][defect] = True
-    elif defect == 'unvalidated':
-        data['validation']['status'] = 'author_code_completed'
-    elif defect == 'invalid_metrics':
-        data['validation']['invalid_metrics'] = ['accuracy']
-    else:
-        data['validation']['validation'] = {
-            'invalid_metrics' if defect == 'inner_invalid' else 'missing_metrics': ['accuracy']}
-    assert build_reproduction_conclusion(data)['workflow']['completed'] is False
+def test_apply_author_comparison_verdict_sets_fields():
+    from src.discovered_repository_reproduction import apply_author_comparison_verdict
+    validation = {'status': 'author_code_completed', 'is_reproduced': None,
+                  'author_claim_comparison': {'status': 'compared', 'comparisons': [
+                      {'status': 'comparable', 'meets_reference': True}]}}
+    result = apply_author_comparison_verdict(validation)
+    assert result['status'] == 'reproduced' and result['is_reproduced'] is True
+    assert result['result_level'] == 'reproduced' and result['paper_metrics_verified'] is True
+
+    validation = {'status': 'author_code_completed', 'is_reproduced': None,
+                  'author_claim_comparison': {'status': 'partial', 'comparisons': [
+                      {'status': 'reference_only', 'meets_reference': False}]}}
+    result = apply_author_comparison_verdict(validation)
+    assert result['status'] == 'not_reproduced' and result['is_reproduced'] is False

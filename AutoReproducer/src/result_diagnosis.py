@@ -14,7 +14,7 @@ from src.agent_collaboration import current_collaboration
 from src.author_claim_comparison import _redact_evidence
 from src.author_comparison_context import comparison_plan
 from src.author_failure_analysis import _source_excerpts
-from src.method_adapters import write_json
+from src.artifact_io import write_json
 
 
 _CHECKS = {

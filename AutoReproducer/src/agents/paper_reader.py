@@ -67,7 +67,7 @@ class PaperReaderAgent(BaseAgent):
         pdf_text = ""
         pdf_input = None
         if pdf_path:
-            from src.pdf_input import extract_pdf_input, supported_pdf_title
+            from src.pdf_input import extract_pdf_input
             # Reject an unreadable upload before making any model request. A
             # filename or user title cannot stand in for its missing content.
             pdf_input = extract_pdf_input(pdf_path)
@@ -167,12 +167,8 @@ MSE/MAE 等保留原始单位。单位未知时留空，不按数值大小猜百
         if not batches:
             coverage.update(total_batches=1, completed_batches=int(coverage['complete']))
 
-        # For an upload, its visible identity takes priority over unrelated title
-        # textbox state or a model guess. Title-only requests retain user input.
-        visible_title = supported_pdf_title(pdf_input) if pdf_input is not None else None
-        if visible_title:
-            parsed["title"] = visible_title
-        elif paper_title and pdf_input is None:
+        # Title-only requests retain user input; uploaded PDFs rely on AI reading.
+        if paper_title and pdf_input is None:
             parsed["title"] = paper_title
         if pdf_input is not None:
             # Lexical declaration recognition is a ranking hint, not an

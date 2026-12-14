@@ -1,0 +1,38 @@
+{
+  "screened_utc": "2026-11-15T09:28:15.801316+00:00",
+  "title": "DropMessage: Unifying Random Dropping for Graph Neural Networks",
+  "pdf": "D:\\code\\AutoReproducer\\AutoReproducer\\.tmp\\acceptance_20261115\\dropmessage_2204.10037.pdf",
+  "pdf_sha256": "9c3a44fda4b8291057d43d80bcb431ed5bf1e65f162f66fce7b97685b17a1e4c",
+  "source_url": "https://arxiv.org/pdf/2204.10037",
+  "pages": 15,
+  "pdf_links": [],
+  "repository": "https://github.com/zjunet/DropMessage",
+  "pdf_source_evidence": "Page 1: code is available at: https://github.com/zjunet/DropMessage.",
+  "revision": "1b52da82daf52a426fb7364fea60eb90b38d0b8b",
+  "source_files": {
+    "pic/figure.png": "c252a94326f19fd28c169d044ed200b9edf3b8b74c9ae356d2dca34d693113f0",
+    "pic/formula1.jpg": "dc7f9fe7b4eaa373aa157c0376a1b0364f435393cef60e85522a8868c9cac993",
+    "pic/formula2.jpg": "b9bc2c40971cc32a08be2ea33fa96ee583f463bda73f940448957561f116a501",
+    "pic/formula3.jpg": "ed43def942429cb3f710e069b4de21374607117e2d283e157c4da10f282d8de3",
+    "pic/formula4.jpg": "e5881b5ebd9603e9bfc5cd9d2513ee972ae89c1d477b11d45fde63cfbf449bcd",
+    "README.md": "837b87a9ef6b22d6312a4df104b773fa78d9953d8c96938578f460492e1f0f3e",
+    "run.sh": "a2b9038f5c3fdf718350a36989678a981cb76e60431ca8678504423c6d7b7472",
+    "src/__init__.py": "54a996ce085c6ffb10399bddd34e75bd9db0005a070e7bfad2dc9e51934689d2",
+    "src/backbone.py": "bfe3190a4291adc444471c6aba3a12d90292dc55a8a90d8acd77a79b95817e91",
+    "src/layer.py": "816b4763e2a313024338eeed8db3121a8472a94b5d3b3e3330ec71def43c7c0c",
+    "src/utils.py": "f19b11f621675a5116a22ff305b6a744000c5afb0b1924666a194c38cf70c952",
+    "train.py": "05f969c8ea88b26817123b1bcafe6da473bd0bbc65c24f2dcec20615c1b7a8f3",
+    "train_flickr.py": "4cf76e71432ae7653519a934340f4015c0b17d7ca4285b747fe85eae159abbeb",
+    "train_ogb_arxiv.py": "67f67ddac367e9bade6f73a6620b13e709b2ee0b5eec20da10be8fe959a7eb78"
+  },
+  "native_cora_command": "python train.py -dr 0.9 -bb GCN -dm DropMessage -d Cora -r 2",
+  "command_source": "run.sh",
+  "epochs": 500,
+  "runs": 1,
+  "scope": "Static PDF and original source review only; no API planning, installs or author execution.",
+  "risks": [
+    "Original PyG 2.0 private API compatibility is untested.",
+    "One documented seed does not establish the paper multi-run statistic.",
+    "Exact CUDA/native dependency health is determined by the production runner."
+  ]
+}

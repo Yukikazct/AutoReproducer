@@ -12,8 +12,6 @@ from src import author_python, dependency_versions, discovered_repository_plan a
 from src.author_execution_plan import validate_author_execution_plan
 from src.author_runtime_dependencies import repair_requirement, run_with_dependency_repair
 from src.discovered_repository_reproduction import environment_for_plan
-from src.method_adapters import NeuralODEAdapter
-from src.method_profiles import method_profile
 
 
 HOST_BUILDS = [
@@ -251,33 +249,3 @@ def test_macos_cuda_is_rejected_before_preparing_or_repairing_dependencies(monke
         environment_for_plan(plan)
     with pytest.raises(ValueError, match='(?i)(macos.*cuda|cuda.*macos)'):
         repair_requirement("ModuleNotFoundError: No module named 'torch'", plan, {'file_inventory': {}})
-
-
-@pytest.mark.parametrize('platform_name,expected', [('darwin', '2.5.1'), ('linux', '2.5.1+cpu'), ('win32', '2.5.1+cpu')])
-def test_planning_prompt_advertises_host_native_builds(tmp_path, monkeypatch, platform_name, expected):
-    fixture, packet = graph_experiment(tmp_path)
-    set_host(monkeypatch, platform_name)
-    prompt = planner._prompt(packet, '')
-    assert '"torch":"' + expected + '"' in prompt
-    if platform_name == 'darwin':
-        assert '"torch":"2.5.1+cpu"' not in prompt
-        assert '"torch":"2.5.1+cu121"' not in prompt
-
-
-@pytest.mark.parametrize('platform_name,expected', [('darwin', '2.5.1'), ('linux', '2.5.1+cpu'), ('win32', '2.5.1+cpu')])
-def test_neural_ode_profile_and_import_provenance_agree(tmp_path, monkeypatch, platform_name, expected):
-    set_host(monkeypatch, platform_name)
-    profile = method_profile('neural_ode_spiral')
-    assert 'torch==' + expected in profile['environment']['requirements_txt'].splitlines()
-    deps = tmp_path / 'deps'
-    imported = {'torch': expected, 'cuda': None,
-                'modules': {'torch': str(deps / 'torch' / '__init__.py')},
-                'author_package': str(tmp_path / 'torchdiffeq' / '__init__.py')}
-    provenance = tmp_path / 'import_provenance.json'
-    provenance.write_text(json.dumps(imported), encoding='utf-8')
-    execution = {'environment': {'dependencies_path': str(deps)}}
-    NeuralODEAdapter().verify_environment(profile, execution, tmp_path)
-    imported['torch'] = '2.5.1+cpu' if platform_name == 'darwin' else '2.5.1'
-    provenance.write_text(json.dumps(imported), encoding='utf-8')
-    with pytest.raises(ValueError, match='Neural ODE'):
-        NeuralODEAdapter().verify_environment(profile, execution, tmp_path)

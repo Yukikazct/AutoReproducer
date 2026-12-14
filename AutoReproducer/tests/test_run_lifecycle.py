@@ -12,11 +12,9 @@ import pytest
 from filelock import FileLock
 
 from src.agents.code_executor import CodeExecutorAgent
-from src.dependency_cache import cache_guard
-from src.method_adapters import read_json, write_json
-from src.method_profiles import method_profile
-from src.method_reproduction import MethodReproduction
 from src.repository_runner import RepositoryRunner
+from src.dependency_cache import cache_guard
+from src.artifact_io import read_json, write_json
 from src.run_lifecycle import recover_run
 
 
@@ -106,8 +104,8 @@ import json,os,sys
 from pathlib import Path
 from unittest.mock import Mock
 from src.agents.code_executor import CodeExecutorAgent
-from src.dependency_cache import cache_guard
 from src.repository_runner import RepositoryRunner
+from src.dependency_cache import cache_guard
 from src.run_lifecycle import cancellation_signals
 executor=CodeExecutorAgent(None,logger=Mock())
 executor._exec_env=Mock(return_value=dict(os.environ))
@@ -224,31 +222,3 @@ def test_atomic_json_write_preserves_previous_value_on_serialization_failure(tmp
         write_json(path, {"metric": float("nan")})
     assert read_json(path) == {"status": "running"}
     assert list(tmp_path.iterdir()) == [path]
-
-
-def test_method_cancellation_writes_final_result_and_releases_owner_lock(tmp_path, monkeypatch):
-    from src import repository_reproduction
-    def export(root, profile, workspace, **kwargs):
-        workspace.mkdir()
-        return {"path": str(workspace), "url": "https://example.org/official", "files": {}}
-    monkeypatch.setattr(repository_reproduction, "export_repository", export)
-    adapter = Mock()
-    adapter.prepare_dataset.return_value = {}
-    adapter.materialize.return_value = {"files": {}}
-    adapter.public_sources.return_value = []
-    adapter.steps.return_value = [{"id": "train", "kind": "train", "argv": ["python", "-c", "print(1)"]}]
-    monkeypatch.setattr("src.method_reproduction.get_adapter", lambda p: adapter)
-    monkeypatch.setattr("src.agents.report_generator.ReportGeneratorAgent.run", lambda *a, **kw: {"report": "interrupted"})
-    logger = Mock(); logger.get_stats.return_value = {}
-    runner = Mock(); runner.run.side_effect = KeyboardInterrupt()
-    # Cancellation is re-raised once the evidence is on disk, so the caller sees the
-    # interrupt instead of a returned result; the run directory carries the outcome.
-    with pytest.raises(KeyboardInterrupt):
-        MethodReproduction(tmp_path, logger, runner=runner).run({"experiment_profile": "neural_ode_spiral"})
-    directory = next((tmp_path / "runs").glob("*/result.json")).parent
-    result = read_json(directory / "result.json")
-    assert result["state"] == "INTERRUPTED" and result["data"]["interrupted"]
-    assert read_json(directory / "result.json")["data"]["validation"]["status"] == "interrupted"
-    assert read_json(directory / "run_status.json")["status"] == "interrupted"
-    with FileLock(str(directory / ".run.lock"), timeout=0):
-        pass

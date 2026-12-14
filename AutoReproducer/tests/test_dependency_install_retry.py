@@ -686,3 +686,43 @@ def test_private_url_credentials_and_tokens_are_removed_from_new_diagnostics(mon
         assert secret not in persisted
     assert "packages.company.invalid" in persisted
     assert "from versions: none" in diagnostic
+
+
+def test_retry_attempts_reference_distinct_complete_pip_logs_after_scratch_cleanup(monkeypatch, tmp_path):
+    instance = executor()
+    commands = []
+    early = 'EARLY_PACKAGE_VERSION_1_2_3_BUILD_TRACEBACK\n'
+    verbose = early + 'generic resolver output\n' * 500 + NO_CANDIDATES
+
+    def invoke(command, **kwargs):
+        commands.append(command)
+        log = Path(command[command.index('--log') + 1])
+        log.write_text(verbose if len(commands) == 1 else 'second install completed\n', encoding='utf-8')
+        return subprocess.CompletedProcess(command, 1 if len(commands) == 1 else 0,
+                                            verbose if len(commands) == 1 else 'installed', '')
+
+    monkeypatch.setattr(instance, '_invoke_dependency_command', invoke)
+    assert prepare(instance, tmp_path) is None
+    attempts = instance.env_config['dependency_install_attempts']
+    assert len(commands) == len(attempts) == 2
+    first, second = [entry['install_log'] for entry in attempts]
+    assert first['installation_id'] != second['installation_id'] and first['path'] != second['path']
+    assert all(receipt['status'] == 'retained' and receipt['complete'] for receipt in (first, second))
+    assert Path(first['path']).read_text('utf-8') == verbose
+    assert early.strip() not in attempts[0]['diagnostic'] and len(attempts[0]['diagnostic']) <= 1600
+    assert all(Path(receipt['path']).is_relative_to(tmp_path / 'prepare' / 'dependency_install_logs')
+               for receipt in (first, second))
+    assert instance.env_config['dependency_install_logs'] == [first, second]
+    assert all(receipt['status'] == 'removed' and not Path(receipt['path']).exists()
+               for receipt in instance.env_config['dependency_temporary_files'])
+
+
+def test_mock_preparation_does_not_create_fictional_install_logs(monkeypatch, tmp_path):
+    instance = executor()
+    instance.mock_mode = True
+    install = Mock(side_effect=AssertionError('mock mode must not invoke pip'))
+    monkeypatch.setattr(instance, '_run_dependency_command', install)
+    assert prepare(instance, tmp_path) is None
+    install.assert_not_called()
+    assert not instance.env_config.get('dependency_install_logs')
+    assert not (tmp_path / 'prepare' / 'dependency_install_logs').exists()

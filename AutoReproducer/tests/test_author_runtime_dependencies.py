@@ -1,6 +1,8 @@
 """Missing imports trigger bounded retries; unrelated failures remain truthful."""
 from copy import deepcopy
 from pathlib import Path
+import subprocess
+import sys
 from unittest.mock import Mock
 
 import pytest
@@ -30,6 +32,67 @@ def test_readme_pin_is_preferred_and_native_package_aliases_keep_matching_pair()
     assert repair_requirement("ModuleNotFoundError: No module named 'einops'", plan(), packet)['requirement'] == 'einops==0.8.0'
     fix = repair_requirement("ModuleNotFoundError: No module named 'torchvision'", plan(), packet)
     assert fix['requirement'] == 'torchvision==' + compatibility_pins()['torchvision']
+
+
+def cli_missing_import(module='yaml', distribution='PyYAML'):
+    return ("usage: train.py [-h] [--config CONFIG]\n"
+            f"train.py: error: Could not import {module}. "
+            f"It can be installed by running 'pip install {distribution}'\n")
+
+
+@pytest.mark.parametrize('module,distribution,expected', [
+    ('yaml', 'PyYAML', 'pyyaml==' + compatibility_pins()['pyyaml']),
+    ('cv2', 'opencv-python', 'opencv-python'),
+    ('external_engine', 'External-Engine', 'external-engine'),
+])
+def test_terminal_cli_missing_import_uses_existing_distribution_identity(module, distribution, expected):
+    fix = repair_requirement(cli_missing_import(module, distribution), plan(), {'file_inventory': {}})
+    assert fix['module'] == module
+    assert fix['requirement'] == expected
+    assert fix['source'] == 'actual_cli_missing_module_error'
+
+
+@pytest.mark.parametrize('diagnostic', [
+    cli_missing_import(distribution='unrelated-package'),
+    cli_missing_import(distribution='PyYAML --extra-index-url https://example.invalid'),
+    cli_missing_import(distribution='PyYAML==9.9'),
+    cli_missing_import(distribution='https://example.invalid/dependency.whl'),
+    cli_missing_import().replace("'pip install PyYAML'", "'pip install PyYAML; echo done'"),
+    cli_missing_import().replace("'pip install PyYAML'", "'pip install PyYAML\""),
+    cli_missing_import() + 'ValueError: invalid dataset\n',
+    cli_missing_import() + 'Continuing without optional config loader\n',
+    'Example: "' + cli_missing_import().strip() + '"\n',
+    "ModuleNotFoundError: No module named 'einops'\ntrain.py: error: invalid dataset\n",
+])
+def test_cli_install_advice_must_be_complete_terminal_and_consistent(diagnostic):
+    assert repair_requirement(diagnostic, plan(), {'file_inventory': {}}) is None
+
+
+def test_terminal_cli_import_takes_precedence_over_an_earlier_caught_import_error():
+    diagnostic = "ModuleNotFoundError: No module named 'einops'\n" + cli_missing_import()
+    assert repair_requirement(diagnostic, plan(), {'file_inventory': {}})['module'] == 'yaml'
+
+
+@pytest.mark.parametrize('module,distribution,requirements,inventory', [
+    ('os', 'os', [], {}),
+    ('author_model', 'author-model', [], {'lib/author_model.py': {}}),
+    ('yaml', 'PyYAML', ['PyYAML==5.4.1', 'PyYAML==6.0.2'], {}),
+    ('yaml', 'PyYAML', ['PyYAML @ https://example.invalid/dependency.whl'], {}),
+])
+def test_cli_import_retains_stdlib_repository_and_declaration_guards(
+        module, distribution, requirements, inventory):
+    current_plan = plan()
+    current_plan['requirements']['author'] = requirements
+    assert repair_requirement(cli_missing_import(module, distribution), current_plan,
+                              {'file_inventory': inventory}) is None
+
+
+def test_cli_import_retains_an_unambiguous_author_requirement():
+    current_plan = plan()
+    current_plan['requirements']['author'] = ['external-engine==2.4']
+    fix = repair_requirement(cli_missing_import('external_engine', 'External-Engine'), current_plan,
+                             {'file_inventory': {}})
+    assert fix['requirement'] == 'external-engine==2.4'
 
 
 def test_unknown_imports_use_author_declarations_or_wait_for_actual_error(tmp_path):
@@ -95,6 +158,28 @@ def test_two_missing_modules_install_and_retry_same_author_argv_without_ending_t
     assert environment['requirements_txt'] == frozen_requirement
 
 
+def test_real_argument_parser_failure_retries_the_original_command_after_a_missing_import(tmp_path):
+    # Generate actual parser stderr and exit status, including its usage line;
+    # the dependency retry must handle this without rewriting the author argv.
+    script = ("import argparse\nargparse.ArgumentParser(prog='train.py').error("
+              '"Could not import yaml. It can be installed by running \'pip install PyYAML\'")')
+    process = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, check=False)
+    assert process.returncode == 2 and process.stderr.startswith('usage: train.py')
+    runner = FailingRunner(["ModuleNotFoundError: No module named 'configargparse'", process.stderr, ''])
+    steps = [{'argv': ['python', 'train.py', '--config', 'author.yml', '--epochs', '200'], 'timeout_s': None}]
+    data = {}
+    analyze = Mock(return_value=None)
+    result = run_with_dependency_repair(runner, tmp_path, steps, {}, plan(), {'file_inventory': {}},
+                                       tmp_path, data, lambda e: None, lambda: None, analyze_failure=analyze)
+    assert result['success'] and len(runner.calls) == 3
+    assert all(call[0] == steps for call in runner.calls)
+    assert 'configargparse' in runner.calls[1][1]['requirements_txt'].splitlines()
+    assert 'pyyaml==' + compatibility_pins()['pyyaml'] in runner.calls[2][1]['requirements_txt'].splitlines()
+    assert [item['module'] for item in data['dependency_repair_attempts']] == ['configargparse', 'yaml']
+    assert data['dependency_repair_attempts'][1]['source'] == 'actual_cli_missing_module_error'
+    analyze.assert_not_called()
+
+
 def test_repeated_missing_module_does_not_retry_forever_or_report_success(tmp_path):
     runner = FailingRunner(["ModuleNotFoundError: No module named 'einops'"] * 2)
     result = run_with_dependency_repair(runner, tmp_path, [], {}, plan(), {'file_inventory': {}},
@@ -155,3 +240,33 @@ def test_more_than_three_distinct_missing_modules_can_be_repaired(tmp_path):
     result = run_with_dependency_repair(runner, tmp_path, [], {}, plan(), {'file_inventory': {}},
                                        tmp_path, {}, lambda e: None, lambda: None)
     assert result['success'] is True and len(runner.calls) == 6
+
+
+@pytest.mark.parametrize('diagnostic', [
+    "Log excerpt: train.py: error: Could not import yaml. It can be installed by running 'pip install PyYAML'\n",
+    "usage: Log excerpt: train.py [-h]\nLog excerpt: train.py: error: Could not import yaml. It can be installed by running 'pip install PyYAML'\n",
+    cli_missing_import().replace('train.py: error:', '\"train.py: error:'),
+    cli_missing_import().replace('train.py: error:', '[INFO] train.py: error:'),
+    cli_missing_import().split('\n', 1)[1],
+    cli_missing_import().replace('usage: train.py', 'usage: other.py'),
+    cli_missing_import().replace('usage: train.py', 'usage: train.py-other'),
+    cli_missing_import().replace('train.py: error:', 'other.py: error:'),
+    cli_missing_import().replace('yaml.', 'yaml.removed_api.'),
+    "usage: train.py [-h]\nusage: other.py [-h]\n" + cli_missing_import().split('\n', 1)[1],
+])
+def test_cli_repair_requires_matching_last_usage_and_root_import(diagnostic):
+    assert repair_requirement(diagnostic, plan(), {'file_inventory': {}}) is None
+
+
+@pytest.mark.parametrize('program', ['train.py', 'python -m train', r'C:\author repo\train.py', '中文目录/train.py'])
+@pytest.mark.parametrize('newline', ['\n', '\r\n'])
+def test_matching_literal_program_preserves_supported_paths(program, newline):
+    diagnostic = cli_missing_import().replace('train.py', program).replace('\n', newline)
+    assert repair_requirement(diagnostic, plan(), {'file_inventory': {}})['requirement'] == 'pyyaml==6.0.2'
+
+
+def test_cli_namespace_is_kept_local_with_matching_usage():
+    current_plan = plan()
+    current_plan['requirements']['repository_namespaces'] = [{'name': 'author_engine'}]
+    assert repair_requirement(cli_missing_import('author_engine', 'author-engine'), current_plan,
+                              {'file_inventory': {}}) is None

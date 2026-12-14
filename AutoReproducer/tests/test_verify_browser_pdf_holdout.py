@@ -74,9 +74,9 @@ V6_HEADER = ['指标', '论文参考', '实际值', '单位（参考 / 实际）
 
 
 def v6_report(rows, matched=None):
-    reference = ('仅供参考，尚不可验收' if matched is None else
-                 '已有核验指标达到参考规则' if matched else '已有核验指标未全部达到参考规则')
-    independent = '未进行增强独立核验（可选）' if matched is None else '协议与独立指标复算已核验'
+    reference = ('仅有论文参考值' if matched is None else
+                 '实测指标达到论文参考值' if matched else '实测指标未达到论文参考值')
+    independent = ('未进行独立复算' if matched is None else '协议与独立指标复算已核验')
     conclusion = ('# Report\n- **是否达到参考**: ' + reference + '\n- **论文参考比较**: ' + reference +
                   '\n- **独立核验状态**: ' + independent + '\n- **独立核验**: ' + independent + '\n')
     escaped = [[re.sub(r'([\\`*_{}\[\]()<>!|])', r'\\\1', cell) for cell in row] for row in rows]
@@ -349,7 +349,6 @@ class Page:
             "模型名称": Field("custom.model+version"),
             "API Key": Field(),
             "Mock 演示模式（无需 API）": Field(checked=True),
-            "Docker 沙箱执行（暂未开放）": Field(checked=False),
             "增强独立核验（可选）：重载模型并复算指标": Field(),
             "AI 自动修复：失败后修复并重试": Field(checked=True),
             "智能调查与排障": Field(checked=True),
@@ -359,8 +358,7 @@ class Page:
             "实验数据集（可选）": Field(),
             "论文表号（可选）": Field(),
         }
-        for label in ("Mock 演示模式（无需 API）", "Docker 沙箱执行（暂未开放）"):
-            self.fields[label].visible = lambda: self.panel_open["运行环境"]
+        self.fields["Mock 演示模式（无需 API）"].visible = lambda: self.panel_open["运行环境"]
         for label in ("API 地址（OpenAI 兼容）", "模型名称", "API Key"):
             self.fields[label].visible = lambda: self.panel_open["LLM API 配置"]
         self.expanded, self.tested, self.waited = [], False, False
@@ -416,7 +414,6 @@ def test_configuration_uses_current_labels_and_page_provider(overrides):
     }
     assert page.fields["API Key"].presses == ["Enter"]
     assert not page.fields["Mock 演示模式（无需 API）"].checked
-    assert not page.fields["Docker 沙箱执行（暂未开放）"].checked
 
 
 @pytest.mark.parametrize('environment_open', [False, True])
@@ -480,12 +477,9 @@ def test_browser_is_portable_and_accepts_explicit_configuration():
                            "--browser-executable", "a", "--browser-channel", "chrome"])
 
 
-@pytest.mark.parametrize('strict', [False, True])
-def test_pdf_mode_controls_are_set_explicitly_and_exclude_source_repair(strict):
+def test_pdf_mode_controls_are_set_explicitly_and_exclude_source_repair():
     page = Page()
-    page.fields['增强独立核验（可选）：重载模型并复算指标'].checked = not strict
-    audit.configure_execution_mode(page, strict)
-    assert page.fields['增强独立核验（可选）：重载模型并复算指标'].checked is strict
+    audit.configure_execution_mode(page, False)
     assert page.fields['AI 自动修复：失败后修复并重试'].checked is False
     assert page.fields['智能调查与排障'].checked is False
 
@@ -738,13 +732,12 @@ def test_terminal_page_uses_completed_default_workflow_for_reference_only_pair()
     audit.verify_terminal_page(TerminalPage(), validation, result_data=data)
     assert '作者实验与论文指标比较已完成' in labels
     assert '已将作者实际输出与论文指标比较；数值是否达标及设置差异见报告。' in labels
-    assert '所选仓库代码已运行完成，命令已正常退出。' not in labels
     assert validation['paper_metrics_verified'] is False and validation['is_reproduced'] is None
 
 
 @pytest.mark.parametrize('verdict,label', [
-    ('reproduced', 'AI 判断复现成功'), ('partially_reproduced', 'AI 判断部分复现'),
-    ('not_reproduced', 'AI 判断尚未复现'), ('insufficient_evidence', 'AI 判断证据不足')])
+    ('reproduced', 'AI 评估：复现成功'), ('partially_reproduced', 'AI 评估：部分复现'),
+    ('not_reproduced', 'AI 评估：未复现'), ('insufficient_evidence', 'AI 评估：证据不足')])
 def test_ordinary_ai_assessment_preserves_execution_and_independent_boundaries(completed_run, verdict, label):
     from src.reproduction_assessment import apply_reproduction_assessment
     result, _, _ = completed_run
@@ -764,7 +757,6 @@ def test_ordinary_ai_assessment_preserves_execution_and_independent_boundaries(c
 
     audit.verify_terminal_page(TerminalPage(), validation)
     assert any(re.escape(label) in text for text in labels)
-    assert '增强独立核验为可选项，本次未完成该项。' in labels
     assert labels[-1] == '任务完成'
     validation['paper_metrics_verified'] = True
     with pytest.raises(AssertionError):
@@ -817,8 +809,8 @@ def test_consistent_downloads_cannot_override_formal_strict_metrics(strict_compl
         cells[indices[wrong]] = 'tampered'
     report = v6_report([cells], matched)
     if wrong == 'status':
-        report = report.replace('已有核验指标达到参考规则' if matched else '已有核验指标未全部达到参考规则',
-                                '已有核验指标未全部达到参考规则' if matched else '已有核验指标达到参考规则')
+        report = report.replace('实测指标达到论文参考值' if matched else '实测指标未达到论文参考值',
+                                '实测指标未达到论文参考值' if matched else '实测指标达到论文参考值')
     elif wrong == 'independent':
         report = report.replace('协议与独立指标复算已核验', '独立核验尚未完成')
     elif wrong == 'fenced_table':
@@ -878,7 +870,7 @@ def test_v6_table_preserves_zero_missing_nested_counts_and_escaped_names():
          'reference': {'value': 0.5, 'unit': 'scalar'}, 'actual': {'value': None}},
     ]}}
     rows = [['error_rate | final', '0.0', '0.0', 'fraction / fraction', 'test / test',
-             '3 / 3', '0.0 fraction', '仅供参考'],
+             '3 / 3', '0.0 fraction', '数值对照'],
             ['loss', '0.5', '未取得', 'scalar / 未记录', '未记录 / 未记录',
              '未记录 / 未记录', '未取得', '不可比较']]
     assert audit.verify_comparison_report(v6_report(rows), validation) == [V6_HEADER, *rows]
@@ -907,7 +899,7 @@ def test_reference_values_can_remain_visible_without_an_inapplicable_difference(
     else:
         expected = audit.verify_comparison_report(report, validation)
         assert expected[1][1:3] == ['82.5', '0.84']
-        assert expected[1][6:] == ['未取得', '仅供参考']
+        assert expected[1][6:] == ['未取得', '数值对照']
         if kind == 'different_metrics':
             assert expected[1][0] == '论文 f1_macro / 实际 accuracy'
 
@@ -968,7 +960,7 @@ def test_reference_only_download_retains_delta_and_does_not_claim_acceptance(com
     validation = result['data']['validation']
     validation.update(compared_result()['data']['validation'])
     cells = ['accuracy', '83.3', '0.8328', 'percent / fraction', 'test / test',
-             '10 / 10', '-0.02 个百分点', '仅供参考']
+             '10 / 10', '-0.02 个百分点', '数值对照']
     indices = {'actual': 2, 'reference': 1, 'unit': 3, 'split': 4, 'runs': 5,
                'metric': 0, 'difference': 6, 'comparability': 7}
     if wrong in indices:
@@ -982,9 +974,9 @@ def test_reference_only_download_retains_delta_and_does_not_claim_acceptance(com
         validation['author_claim_comparison']['comparisons'][0]['difference'] = 4
         report = report.replace('-0.02 个百分点', '4 个百分点')
     elif wrong == 'reference_conclusion':
-        report = report.replace('仅供参考，尚不可验收', '已配对指标达到参考规则')
+        report = report.replace('仅有论文参考值', '已配对指标达到参考规则')
     elif wrong == 'independent_conclusion':
-        report = report.replace('未进行增强独立核验（可选）', '协议与独立指标复算已核验')
+        report = report.replace('未进行独立复算', '协议与独立指标复算已核验')
     save_report(result, report)
     if wrong:
         with pytest.raises(AssertionError):
@@ -1039,15 +1031,15 @@ def test_browser_report_download_and_reload_preserve_each_mode_conclusion(
     else:
         validation.update(compared_result()['data']['validation'])
         cells = ['accuracy', '83.3', '0.8328', 'percent / fraction', 'test / test',
-                 '10 / 10', '-0.02 个百分点', '仅供参考']
+                 '10 / 10', '-0.02 个百分点', '数值对照']
     indices = {'wrong_actual': 2, 'wrong_reference': 1, 'wrong_unit': 3, 'wrong_metric': 0,
                'wrong_difference': 6, 'wrong_comparability': 7}
     if failure in indices:
         cells[indices[failure]] = 'tampered'
     report = v6_report([cells], matched)
     if failure == 'wrong_conclusion':
-        state = ('仅供参考，尚不可验收' if not strict else
-                 '已有核验指标达到参考规则' if matched else '已有核验指标未全部达到参考规则')
+        state = ('仅有论文参考值' if not strict else
+                 '实测指标达到论文参考值' if matched else '实测指标未达到论文参考值')
         report = report.replace(state, 'tampered conclusion')
     save_report(result, report)
     report_path = Path(result['report_path'])

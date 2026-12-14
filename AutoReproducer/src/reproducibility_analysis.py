@@ -455,7 +455,7 @@ def _training_matches_evaluation(contract, capture, measured, summary, runs):
 
 def _strict_measurements(data, validation):
     """Use only the training and evaluation receipts for this frozen selection."""
-    from src.repository_reproduction import spec_digest
+    from src.repository_sources import spec_digest
 
     plan = _map(data.get('grounded_repository_plan'))
     protocol = _map(plan.get('experiment_protocol'))
@@ -580,7 +580,7 @@ def _preset_records(data, validation):
     spec_hash = data.get('spec_sha256')
     if not spec_hash or not profile.get('id'):
         return {}, []
-    from src.repository_reproduction import spec_digest
+    from src.repository_sources import spec_digest
     if spec_digest(profile) != spec_hash:
         return {}, []
     paper = _map(profile.get('paper'))

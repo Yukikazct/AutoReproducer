@@ -17,7 +17,7 @@ from threading import RLock
 
 from src.author_claim_comparison import _redact_evidence
 from src.intelligent_recovery_request import normalize_intelligent_recovery_request
-from src.method_adapters import write_json
+from src.artifact_io import write_json
 from src.task_recovery import TaskRecoveryLedger, fingerprint
 
 

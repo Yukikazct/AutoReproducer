@@ -100,6 +100,7 @@ def _safe_install_diagnostic(value) -> str:
 
     URLs may carry secrets in userinfo, query strings, or path segments. Keep
     only their scheme/host (except the fixed public package-index URLs).
+    Quoted credential values keep their delimiters for JSON/source evidence.
     """
     text = str(value or "")
 
@@ -114,45 +115,35 @@ def _safe_install_diagnostic(value) -> str:
         except ValueError:
             return "[URL removed]"
 
-    text = re.sub(r"https?://[^\s<>\"']+", safe_url, text, flags=re.I)
+    # pip also logs VCS/direct references, including git+ssh and file URLs.
+    text = re.sub(r"[a-z][a-z0-9+.-]*://[^\s<>\"']+", safe_url, text, flags=re.I)
+    text = re.sub(r"\b[\w.+-]+@[\w.-]+:[^\s<>\"']+", "[SSH reference removed]", text)
+
+    def redact_value(match):
+        prefix, raw = match.groups()
+        if raw[:1] in {'"', "'"}:
+            quote = raw[0]
+            return prefix + quote + '[REDACTED]' + quote
+        if re.search(r'''["']\s*:\s*$''', prefix):
+            # Valid JSON also permits a number, boolean or null as a secret.
+            return prefix + '"[REDACTED]"'
+        return prefix + '[REDACTED]'
+
     text = re.sub(
-        r"(?i)(\b(?:authorization|(?:access[_-]?)?token|password|api[_-]?key)\s*[:=]\s*)"
-        r"(?:Bearer\s+|Basic\s+)?[^\s,;]+", r"\1[REDACTED]", text)
+        r'''(?i)(\b(?:[A-Za-z0-9]+[_-])*(?:authorization|(?:access[_-]?)?token|password|api[_-]?key)["']?\s*[:=]\s*)'''
+        r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|'''
+        r'''(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?=\s*[,}\]])|'''
+        r'''(?:Bearer|Basic)\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;]+)|[^\s,;]+)''',
+        redact_value, text)
+    text = re.sub(r'''(?i)\b(?:Bearer|Basic)\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;"']+)''', "[REDACTED authorization]", text)
+    text = re.sub(r"\bsk-[A-Za-z0-9_-]{12,}", "[REDACTED]", text)
     return text
 
 
-def _public_release_python_bound(name, version):
-    """Require every non-yanked artifact in the named PyPI release to agree."""
-    from http.client import HTTPException
-    from packaging.specifiers import SpecifierSet
-    from packaging.utils import canonicalize_name
-    from urllib.parse import quote
-    from urllib.request import urlopen
-
-    url = f'https://pypi.org/pypi/{quote(name, safe="")}/{quote(version, safe="")}/json'
-    try:
-        with urlopen(url, timeout=5) as response:
-            raw = response.read(1024 * 1024 + 1)
-        if len(raw) > 1024 * 1024:
-            return None
-        release = json.loads(raw)
-        info = release['info']
-        if canonicalize_name(info['name']) != name or info['version'] != version:
-            return None
-        bounds = {str(SpecifierSet(file.get('requires_python') or ''))
-                  for file in release['urls'] if not file.get('yanked')}
-        if len(bounds) == 1:
-            return bounds.pop() or None
-    except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError):
-        pass
-    return None
-
-
-def _requested_python_conflict(detail: str, requirements: str, *, release_lookup=None) -> dict | None:
+def _requested_python_conflict(detail: str, requirements: str) -> dict | None:
     """Only trust Requires-Python evidence for an actually requested exact pin."""
     from packaging.requirements import InvalidRequirement, Requirement
     from packaging.utils import canonicalize_name
-    from packaging.specifiers import InvalidSpecifier, SpecifierSet
 
     requested = {}
     for raw in (requirements or '').splitlines():
@@ -165,22 +156,15 @@ def _requested_python_conflict(detail: str, requirements: str, *, release_lookup
         if len(exact) == 1:
             requested[canonicalize_name(item.name)] = exact[0]
     for match in re.finditer(
-            r"(?i)Package\s+['\"]?([\w.-]+)['\"]?(?:\s*==\s*([\w.+!-]+))?"
-            r"\s+requires a different Python[^\n]*", detail or ''):
+            r"(?i)Package\s+['\"]?([\w.-]+)['\"]?\s+(?:==\s*([\w.+!-]+)\s+)?"
+            r"requires a different Python[^\n]*", detail or ''):
         name = canonicalize_name(match.group(1))
         if name in requested and (not match.group(2) or match.group(2) == requested[name]):
             bound = re.search(r"(?i)not in\s+['\"]([^'\"]+)['\"]", match.group(0))
-            try:
-                if bound and str(SpecifierSet(bound.group(1))):
-                    return {'package': name, 'version': requested[name],
-                            'evidence': f'pip named {name} in its interpreter rejection',
-                            'requires_python': bound.group(1)}
-            except InvalidSpecifier:
-                pass
-    # Pip aggregates skipped versions across all packages, including transitive
-    # dependencies. A matching version number cannot identify the package.
-    if release_lookup is None:
-        return None
+            return {'package': name, 'version': requested[name], 'evidence': match.group(0)[:500],
+                    'requires_python': bound.group(1) if bound else None}
+    # pip lists many skipped releases. A skipped version is relevant only when
+    # it is the exact version pinned by the author or compatibility resolver.
     for name, version in requested.items():
         escaped = re.escape(version)
         missing = re.search(r'(?i)No matching distribution found for\s+'
@@ -189,13 +173,9 @@ def _requested_python_conflict(detail: str, requirements: str, *, release_lookup
         bound = re.search(r'(?i)(?:^|[;\s,])' + escaped
                           + r'\s+Requires-Python\s*([^;\n]+)', detail or '')
         if missing and bound:
-            confirmed = release_lookup(name, version)
-            try:
-                if confirmed and SpecifierSet(confirmed) == SpecifierSet(bound.group(1).strip()):
-                    return {'package': name, 'version': version, 'requires_python': confirmed,
-                            'evidence': f'PyPI {name}=={version} artifact metadata and pip Requires-Python'}
-            except InvalidSpecifier:
-                pass
+            return {'package': name, 'version': version,
+                    'evidence': 'requested version ' + version + ' Requires-Python',
+                    'requires_python': bound.group(1).strip()}
     return None
 
 
@@ -2084,11 +2064,42 @@ class CodeExecutorAgent(BaseAgent):
                     except (KeyboardInterrupt, SystemExit):
                         status = 'cancelled'
                         raise
+                    except subprocess.TimeoutExpired:
+                        status = 'timeout'
+                        raise
                     finally:
-                        monitor.finish(status)
-                        self._dependency_install_monitor = previous
+                        try:
+                            monitor.finish(status)
+                        finally:
+                            # Retain pip's verbose build context before the
+                            # enclosing scratch owner removes the log.
+                            try:
+                                self._retain_dependency_install_log(work, status)
+                            except BaseException:
+                                # Archival must not replace the install result,
+                                # timeout, cancellation or scratch cleanup.
+                                pass
+                            self._dependency_install_monitor = previous
                 return self._invoke_dependency_command(command, timeout=timeout, env=env)
         return self._invoke_dependency_command(command, timeout=timeout, env=env)
+
+    def _retain_dependency_install_log(self, work, status):
+        from src.dependency_install_evidence import archive_install_log
+        root = getattr(self, '_dependency_install_evidence_root', None)
+        if root is None:
+            # Standalone supplemental installs have no retained preparation
+            # directory. Keep their logs outside the ephemeral heal workdir.
+            root = self._dependency_lock_root() / '.pip-install-evidence'
+        installation_id = work.name.removeprefix('install-')
+        try:
+            receipt = archive_install_log(work, root, installation_id, status,
+                                          redact=_safe_install_diagnostic)
+        except BaseException:
+            receipt = {'status': 'failed', 'installation_id': installation_id,
+                       'installation_status': status, 'reason': 'archive_unavailable',
+                       'complete': False, 'truncated': False}
+        self.env_config = getattr(self, 'env_config', None) or {}
+        self.env_config.setdefault('dependency_install_logs', []).append(receipt)
 
     def _record_pip_cleanup(self, receipt):
         self.env_config = getattr(self, 'env_config', None) or {}
@@ -2140,11 +2151,6 @@ class CodeExecutorAgent(BaseAgent):
                             in MODULE_TO_PYPI.items()}
             # Multiple aliases exist for BeautifulSoup; use its public module.
             import_names["beautifulsoup4"] = "bs4"
-            observed_imports = {}
-            for module in env_config.get("dependency_health_imports", []):
-                if isinstance(module, str) and module.isidentifier():
-                    package = canonicalize_name(python_package_for(module))
-                    observed_imports.setdefault(package, []).append(module)
             parsed = []
             for raw in requirements.splitlines():
                 line = raw.strip()
@@ -2156,13 +2162,9 @@ class CodeExecutorAgent(BaseAgent):
                     continue
                 requirement = Requirement(line)
                 name = canonicalize_name(requirement.name)
-                modules = list(observed_imports.get(name, []))
-                if name in import_names:
-                    modules.append(import_names[name])
-                for module in dict.fromkeys(modules or [requirement.name.replace("-", "_")]):
-                    parsed.append({"name": name, "specifier": str(requirement.specifier),
-                                   "marker": str(requirement.marker) if requirement.marker else "",
-                                   "module": module, "distribution_spelling_only": not modules})
+                parsed.append({"name": name, "specifier": str(requirement.specifier),
+                               "marker": str(requirement.marker) if requirement.marker else "",
+                               "module": import_names.get(name, requirement.name.replace("-", "_"))})
             env = self._pip_env()
             env["MPLBACKEND"] = "Agg"
             env["PYTHONNOUSERSITE"] = "1"
@@ -2421,6 +2423,8 @@ class CodeExecutorAgent(BaseAgent):
         mock_mode=True 时跳过真实安装（mock 演示不触网、不装大包）。
         """
         env_config = getattr(self, "env_config", None) or {}
+        if install_kind == 'reqs':
+            self._dependency_install_evidence_root = Path(workdir) / 'dependency_install_logs'
         reqs = (requirements_override if requirements_override is not None else
                 env_config.get("requirements_txt") or "").strip()
         if not reqs:
@@ -2591,6 +2595,7 @@ class CodeExecutorAgent(BaseAgent):
                     timeout_s = LOCAL_CPU_PIP_TIMEOUT
                 self.log("install_deps", "RUNNING",
                          f"第 {attempt} 轮依赖安装（安装进程总时限 {timeout_s}s）: {_safe_install_diagnostic(index)}")
+                log_start = len(env_config.get('dependency_install_logs', []))
                 try:
                     res = (subprocess.CompletedProcess(cmd, 0, 'All resolved wheels reused', '')
                            if layer and not layer['installed_packages'] else
@@ -2610,11 +2615,6 @@ class CodeExecutorAgent(BaseAgent):
                 except Exception as exc:
                     detail = f"依赖安装异常: {exc}"
                 safe_detail = _safe_install_diagnostic(detail)[-1600:]
-                python_conflict = None
-                if exit_code and not timed_out:
-                    lookup = (_public_release_python_bound if index.rstrip('/') == _OFFICIAL_PIP_INDEX
-                              and _allow_official_pip_fallback(reqs) else None)
-                    python_conflict = _requested_python_conflict(detail, reqs, release_lookup=lookup)
                 health_error, health_failure_kind = None, None
                 if exit_code == 0:
                     if layer:
@@ -2633,12 +2633,11 @@ class CodeExecutorAgent(BaseAgent):
                                  "success": exit_code == 0 and not health_error, "exit_code": exit_code,
                                  "timed_out": timed_out, "timeout_s": timeout_s, "diagnostic": safe_detail,
                                  "health_diagnostic": health_error or "",
-                                 **({"python_conflict": python_conflict} if python_conflict else {}),
                                  "failure_kind": health_failure_kind or _install_failure_kind(health_error or detail, timed_out, reqs)
                                      if exit_code != 0 or health_error else None})
-                if python_conflict:
-                    attempts[-1]['failure_kind'] = 'python_incompatible'
-                    break
+                install_logs = env_config.get('dependency_install_logs', [])
+                if len(install_logs) > log_start:
+                    attempts[-1]['install_log'] = install_logs[log_start]
                 if health_error:
                     if health_failure_kind == 'native_abi_incompatible':
                         break

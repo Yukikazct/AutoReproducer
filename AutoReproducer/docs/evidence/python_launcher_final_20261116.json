@@ -1,0 +1,578 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T05:02:29.991337+00:00",
+  "source_sha256": "fbf9de06a97c57bbe274a616c7785cdd815dbaddc4e5f776254efc7adce734de",
+  "product_files": 213,
+  "changes": {
+    "single_python_launcher": {
+      "file": "src/author_python_launcher.py",
+      "problem": "A wrapper can ignore a Python child failure and exit0; a bare child may also resolve another interpreter and inherit an incompatible prepared dependency graph.",
+      "behavior": [
+        "Read pinned source with a bounded closed AST grammar. Recognize only a provable single original Python invocation in a supported standard-library-only wrapper, without importing or executing author source.",
+        "Reject that bare wrapper proposal and provide the original child argv, cwd, source location and hashes as navigation for the existing bounded model replanning.",
+        "Require the planner to preserve original launcher arguments and repetitions. Both README literal and source inference fallbacks retain the guard and do not silently downgrade to child defaults.",
+        "Unknown imports, calls, scope/alias behavior, unsupported shell semantics, or multiple original child launches remain on the existing path; no original batch is shortened."
+      ],
+      "model_child_arguments_generically_proven_equivalent": false,
+      "all_delegated_processes_supported": false,
+      "author_source_rewritten": false,
+      "author_source_executed_by_static_analysis": false
+    },
+    "dataset_selector_paths": {
+      "file": "src/author_experiment_selection.py",
+      "problem": "A native --dataset or --dataset_name directory can be mistaken for a conflicting dataset label.",
+      "behavior": [
+        "Keep path-shaped selector values unverified instead of guessing a label from their basename or treating the full path as a known conflict.",
+        "A model-authored ordinary execution plan can retain this unknown selection with its existing warning; explicit label conflicts remain rejected.",
+        "Deterministic fallbacks still require a statically matched explicit dataset selection and reject unverified selectors."
+      ],
+      "runtime_dataset_identity_verified": false,
+      "basename_used_as_dataset_identity": false
+    }
+  },
+  "regression": {
+    "passed": 512,
+    "skipped": 12,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_seconds_pytest_log": 46.94,
+    "xml_suite_seconds": 46.799,
+    "warnings": 1,
+    "warning_note": "Existing PyPDF2 deprecation warning.",
+    "test_files": [
+      "tests/test_author_python_launcher.py",
+      "tests/test_author_execution_plan.py",
+      "tests/test_author_command_inference.py",
+      "tests/test_author_command_guide_planning.py",
+      "tests/test_author_command_templates.py",
+      "tests/test_author_command_validation.py",
+      "tests/test_author_command_reachability.py",
+      "tests/test_author_command_source_review.py",
+      "tests/test_author_entrypoint_recovery.py",
+      "tests/test_author_experiment_selection.py",
+      "tests/test_discovered_repository_plan.py",
+      "tests/test_repository_candidate_fallback.py"
+    ],
+    "exit_code": 0,
+    "source_and_test_bytes_unchanged": true,
+    "source_sha256_before": "fbf9de06a97c57bbe274a616c7785cdd815dbaddc4e5f776254efc7adce734de",
+    "source_sha256_after": "fbf9de06a97c57bbe274a616c7785cdd815dbaddc4e5f776254efc7adce734de",
+    "test_sha256": {
+      "tests/test_author_python_launcher.py": "9d7a046e9a6cc5f6765262874871f3b85a83c0254cf1a76d29a63a7623355b20",
+      "tests/test_author_execution_plan.py": "e906155f53925df762ea985dc30617d120da402702b2de1231234fe01a5ff9f7",
+      "tests/test_author_command_inference.py": "78d61a8b17faf54eb2d4f23e8f49735166f87ef3bbd4ec45792927c24d1ab6e2",
+      "tests/test_author_command_guide_planning.py": "b2005137acf03a2e68650be1a3c5f948917ca91cb3ee837816d90a574c069079",
+      "tests/test_author_command_templates.py": "928697de619f9bab195815263e0afdcf5d9521c65c759589a03286017db39786",
+      "tests/test_author_command_validation.py": "8efc3086ddbe0cb71ff406152bd3e9e4c18ed4d1ad18f5d75d57deafbc70f2dd",
+      "tests/test_author_command_reachability.py": "3397c063a7acd04de8a50230ee945f3d7d517a45cdcdba391bb4264a357cbc3f",
+      "tests/test_author_command_source_review.py": "6802da0079400e2d87631753f700c3de8d51ef285e1caaad6811d328db481019",
+      "tests/test_author_entrypoint_recovery.py": "27d522e57f9896a48e0ad82ea52b7ea5463a0cc26c8c88505933a9b686d23854",
+      "tests/test_author_experiment_selection.py": "3bcc05ed7cbb18807d757adb0eecb3fa9c31d926920fcb860dd1f99de45c592d",
+      "tests/test_discovered_repository_plan.py": "9f17edb6b4b720408c328405456a12b496016fab0374f199f78f221eff70e8b9",
+      "tests/test_repository_candidate_fallback.py": "d22461756066d4c51e4db9028d73ba70524cc84d87fb491763a8cf2b9581c10d"
+    },
+    "skipped_cases": [
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[print(\"import only\")\\n-True]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise RuntimeError(\"author failed\")\\n-False]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise SystemExit(0)\\n-True]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise SystemExit(1)\\n-False]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_process_completion_keeps_unobserved_training_and_failed_exits_distinct[raise SystemExit(\"error\")\\n-False]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_full_service_observes_original_training_and_never_claims_paper_reproduction[False-False]",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_full_service_observes_original_training_and_never_claims_paper_reproduction[True-False]",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_full_service_observes_original_training_and_never_claims_paper_reproduction[False-True]",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_repository_root_namespace_executes_unchanged_local_author_modules[from signals.author_model import SignalModel]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_repository_root_namespace_executes_unchanged_local_author_modules[from signals import author_model\\nSignalModel = author_model.SignalModel]",
+        "message": "Native runtime test needs CPU torch; set AUTOREPRO_TEST_CPU_DEPS to an existing verified cache"
+      },
+      {
+        "name": "test_code_execution_without_full_data_provenance_stays_explicitly_unverified",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      },
+      {
+        "name": "test_full_service_extracts_original_data_before_actual_training",
+        "message": "Native fixture requires a dedicated torch 2.5.1+cpu / NumPy 1.26.4 cache; set AUTOREPRO_TEST_CPU_DEPS outside application data/"
+      }
+    ],
+    "native_cpu_runtime_tests_verified": false,
+    "scope": "Twelve affected test files only. Twelve existing cases require a dedicated CPU Torch cache and were skipped; no native compatibility or current full-suite pass is claimed. Earlier overlapping generations and peer probes are not added to512."
+  },
+  "independent_peer_probes": {
+    "version": 2,
+    "scope": "independent_invented_source_launcher_and_dataset_gate_probes",
+    "probe_count": 52,
+    "passed": 52,
+    "failed": 0,
+    "source_sha256_before": {
+      "src/author_python_launcher.py": "9fe00489503f6c116e98e474a157a11d6395c422bfbb94683da735bc9cd259a2",
+      "src/author_execution_plan.py": "c500a8ded3076ee5d59d1ecfca0789b19f3a2bc7e1d619ccc549e5b8bc3a82c1",
+      "src/author_experiment_selection.py": "13e001de2683e708b16ecc1450546cdf316d3c80040b454ed822d2b875a45de9"
+    },
+    "source_sha256_after": {
+      "src/author_python_launcher.py": "9fe00489503f6c116e98e474a157a11d6395c422bfbb94683da735bc9cd259a2",
+      "src/author_execution_plan.py": "c500a8ded3076ee5d59d1ecfca0789b19f3a2bc7e1d619ccc549e5b8bc3a82c1",
+      "src/author_experiment_selection.py": "13e001de2683e708b16ecc1450546cdf316d3c80040b454ed822d2b875a45de9"
+    },
+    "source_unchanged": true,
+    "preserved_v1_sha256_before": {
+      "python_launcher_peer_probe_20261116.py": "e5716a367e743577054ed8ade20a183568a305866790404f2e80bd43058c5a4e",
+      "python_launcher_peer_probe_20261116.json": "9e71960c00d36701da73791d7c60c83bc82886e51325d1d09b9048e2afdad409"
+    },
+    "preserved_v1_sha256_after": {
+      "python_launcher_peer_probe_20261116.py": "e5716a367e743577054ed8ade20a183568a305866790404f2e80bd43058c5a4e",
+      "python_launcher_peer_probe_20261116.json": "9e71960c00d36701da73791d7c60c83bc82886e51325d1d09b9048e2afdad409"
+    },
+    "v1_unchanged": true,
+    "probe_script": ".tmp/acceptance_20261116/python_launcher_peer_probe_20261116_v2.py",
+    "probe_script_sha256": "4fe63b2a54ab6f85dda4d72d7fe87725f05fff57f1d99be1584353354ca80bf8",
+    "author_source_executions": 0,
+    "model_calls": 0,
+    "dataset_gate_probe_note": "Pinned parser source and entrypoint resolver are supplied in memory; no author file is written, imported, or executed. Dataset CLI parsing, request binding, and deterministic fallback gates are real product functions.",
+    "interpretation": "Only static analysis and gate boundary evidence. No training or reproduction claim."
+  },
+  "independent_peer_probe_cases": [
+    {
+      "name": "literal",
+      "passed": true
+    },
+    {
+      "name": "alias",
+      "passed": true
+    },
+    {
+      "name": "listchild",
+      "passed": true
+    },
+    {
+      "name": "interpreter",
+      "passed": true
+    },
+    {
+      "name": "imported_train",
+      "passed": true
+    },
+    {
+      "name": "imported_named_other",
+      "passed": true
+    },
+    {
+      "name": "native_three",
+      "passed": true
+    },
+    {
+      "name": "deadbranch",
+      "passed": true
+    },
+    {
+      "name": "nested_closure",
+      "passed": true
+    },
+    {
+      "name": "local_os_unbound",
+      "passed": true
+    },
+    {
+      "name": "local_builtin_unbound",
+      "passed": true
+    },
+    {
+      "name": "dead_local_builtin",
+      "passed": true
+    },
+    {
+      "name": "stored_live_items",
+      "passed": true
+    },
+    {
+      "name": "mutate_items",
+      "passed": true
+    },
+    {
+      "name": "copy_shallow",
+      "passed": true
+    },
+    {
+      "name": "module_repr",
+      "passed": true
+    },
+    {
+      "name": "builtins_map",
+      "passed": true
+    },
+    {
+      "name": "shell_comment",
+      "passed": true
+    },
+    {
+      "name": "shell_glob",
+      "passed": true
+    },
+    {
+      "name": "shell_backslash",
+      "passed": true
+    },
+    {
+      "name": "subprocess_string",
+      "passed": true
+    },
+    {
+      "name": "popen_check",
+      "passed": true
+    },
+    {
+      "name": "popen_capture",
+      "passed": true
+    },
+    {
+      "name": "monkeypatch",
+      "passed": true
+    },
+    {
+      "name": "local_stdlib",
+      "passed": true
+    },
+    {
+      "name": "module_file_unique",
+      "passed": true
+    },
+    {
+      "name": "package_main_unique",
+      "passed": true
+    },
+    {
+      "name": "ambiguous_module_and_package",
+      "passed": true
+    },
+    {
+      "name": "dataset_posix_default",
+      "passed": true
+    },
+    {
+      "name": "dataset_posix_argv",
+      "passed": true
+    },
+    {
+      "name": "dataset_windows_default",
+      "passed": true
+    },
+    {
+      "name": "dataset_windows_argv",
+      "passed": true
+    },
+    {
+      "name": "dataset_file_default",
+      "passed": true
+    },
+    {
+      "name": "dataset_file_argv",
+      "passed": true
+    },
+    {
+      "name": "dataset_bare_Cora_matches",
+      "passed": true
+    },
+    {
+      "name": "dataset_ETTm1_conflicts_with_ECG",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_posix_default",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_posix_argv",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_windows_default",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_windows_argv",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_file_default",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_file_argv",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_bare_Cora_matches",
+      "passed": true
+    },
+    {
+      "name": "dataset_name_ETTm1_conflicts_with_ECG",
+      "passed": true
+    },
+    {
+      "name": "data_posix_default",
+      "passed": true
+    },
+    {
+      "name": "data_posix_argv",
+      "passed": true
+    },
+    {
+      "name": "data_windows_default",
+      "passed": true
+    },
+    {
+      "name": "data_windows_argv",
+      "passed": true
+    },
+    {
+      "name": "data_file_default",
+      "passed": true
+    },
+    {
+      "name": "data_file_argv",
+      "passed": true
+    },
+    {
+      "name": "data_bare_Cora_matches",
+      "passed": true
+    },
+    {
+      "name": "data_ETTm1_conflicts_with_ECG",
+      "passed": true
+    }
+  ],
+  "historical_peer_probe_v1": {
+    "path": ".tmp/acceptance_20261116/python_launcher_peer_probe_20261116.json",
+    "passed": 25,
+    "source_launcher_sha256": "875c7c6477032bc2b038426b43a701590e9508315f800a934065c16f4680a65f",
+    "scope": "Earlier launcher generation only, preserved unchanged; it is not validation of the final9fe launcher or13e dataset-path change."
+  },
+  "saved_original_cgnn_plan_replay": {
+    "artifact": {
+      "path": ".tmp/acceptance_20261116/python_launcher_cgnn_savedplan_replay_20261116.json",
+      "sha256": "e614ff19b04cb0c2b09c3b9647450b11647d6bbd56201421166d9c57ddd0c4ea",
+      "bytes": 14999
+    },
+    "independent_eligible": false,
+    "original_wrapper_proposal_rejected": true,
+    "literal_readme_fallback_rejected": true,
+    "available_sources_fallback_rejected": true,
+    "source_derived_child_accepted_in_memory_only": true,
+    "original_child_argv": [
+      "python",
+      "train.py",
+      "--dataset",
+      "../data/cora",
+      "--hidden_dim",
+      "16",
+      "--input_dropout",
+      "0.5",
+      "--dropout",
+      "0",
+      "--optimizer",
+      "rmsprop",
+      "--lr",
+      "0.0047",
+      "--decay",
+      "0.0005",
+      "--self_link_weight",
+      "0.555",
+      "--alpha",
+      "0.918",
+      "--epoch",
+      "400",
+      "--time",
+      "12.1",
+      "--seed",
+      "1"
+    ],
+    "child_argv_tokens": 26,
+    "original_cwd": "src",
+    "original_epochs": 400,
+    "original_seed": 1,
+    "experiment_selection": {
+      "request": {
+        "method": "CGNN",
+        "dataset": "Cora"
+      },
+      "dataset_status": "unverified",
+      "method_status": "unverified",
+      "steps": [
+        {
+          "step": "cgnn_cora",
+          "entrypoint": "src/train.py",
+          "status": "unverified",
+          "reason": "The dataset selector contains a path, not a verified dataset label.",
+          "source_path": "src/train.py",
+          "source_sha256": "ee18841547a4c4a2e0ceb75e2e94928ddd1673204e1b2035ed5859c821051e4f"
+        }
+      ],
+      "runtime_dataset_identity_verified": false
+    },
+    "protected_original_files_unchanged": 20,
+    "production_proposal_modified": false,
+    "author_code_executed": false,
+    "model_calls": 0,
+    "training_updates": 0,
+    "original_result_or_metrics_rewritten": false,
+    "scope": "Read-only validation of source-derived values. This does not execute or inject a production child command, rerun training, or change the prior COMPLETED/zero-training/unavailable result."
+  },
+  "next_browser_regression_at_documentation_time": {
+    "port": 8527,
+    "tag": "cgnn_launcher_regression_web_20261116",
+    "status": "service_started_pending_browser_result",
+    "independent_eligible": false,
+    "full_native_training_verified": false,
+    "browser_acceptance_passed": false,
+    "scope": "The dedicated8527service was reported started by the coordinating agent. Submission, training and terminal browser evidence are pending and must be established separately; this repair record claims no actual author training or browser acceptance.",
+    "planned_data_root": "data/recovery/4bca22b409204239ae44f67b2e6c23f1",
+    "browser_submission_independently_verified": false
+  },
+  "limits": [
+    "The static guard is deliberately incomplete; unknown or multiple-child wrappers retain the original route. It is not general subprocess-tree completion validation.",
+    "Source-derived launch evidence guides model replanning; there is no generic proof that all later model-proposed child arguments are equivalent to a wrapper.",
+    "Dataset path values and runtime dataset identity remain unverified, with ordinary-plan warnings and conservative deterministic fallback behavior.",
+    "Tests, invented-source probes and saved-plan replay are not author training, browser acceptance, fresh-paper acceptance or scientific reproduction.",
+    "CGNN remains an existing regression sample and its original parent success, child import failure and empty metrics/comparison remain unchanged."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/python_launcher_verified_20261116/regression_receipt.json",
+      "sha256": "a599ad03ce98a1324dfd34b0fb9cbd57bc05fceb1168fd7afc24c74498ed4dfe",
+      "bytes": 53309
+    },
+    {
+      "path": ".tmp/acceptance_20261115/python_launcher_verified_20261116/regression.xml",
+      "sha256": "2f61e61dbe127cf97da1fa2876ce30a923cf7f49f6715f44b7f45a75b6713a5a",
+      "bytes": 96603
+    },
+    {
+      "path": ".tmp/acceptance_20261115/python_launcher_verified_20261116/regression.log",
+      "sha256": "813b2f7cf20763f5b022e60dfdb0d69e73bddbea4181ea81a6d9c4a95664d70c",
+      "bytes": 1100
+    },
+    {
+      "path": ".tmp/acceptance_20261115/python_launcher_verified_20261116/started.json",
+      "sha256": "f07ad020c8ba4ee04d12e3ae2a6425ba6d9e08585ff14ff5acb4ca6959a29de9",
+      "bytes": 25085
+    },
+    {
+      "path": ".tmp/acceptance_20261115/python_launcher_verified_20261116/command.ps1",
+      "sha256": "56d2d769cf8e407464433f6dd6b56bb0d212bfb7406c7a7adc957e99e022a926",
+      "bytes": 186
+    },
+    {
+      "path": ".tmp/acceptance_20261115/python_launcher_regression_20261116.py",
+      "sha256": "3af89cb4746ff972d482e182fc3167228d49a36d653660826d144d478dd757ba",
+      "bytes": 4237
+    },
+    {
+      "path": ".tmp/acceptance_20261116/python_launcher_cgnn_savedplan_replay_20261116.json",
+      "sha256": "e614ff19b04cb0c2b09c3b9647450b11647d6bbd56201421166d9c57ddd0c4ea",
+      "bytes": 14999
+    },
+    {
+      "path": ".tmp/acceptance_20261116/python_launcher_cgnn_savedplan_replay_20261116.py",
+      "sha256": "90823c7beddc5aae145b564f7b83a6ed307b11409221145a0ce0b5298866c37c",
+      "bytes": 6070
+    },
+    {
+      "path": ".tmp/acceptance_20261116/python_launcher_peer_probe_20261116_v2.json",
+      "sha256": "6b5dc5821d2c4edd61f439597c8def6c11861de5988e3414ecbe04b54aa19994",
+      "bytes": 38749
+    },
+    {
+      "path": ".tmp/acceptance_20261116/python_launcher_peer_probe_20261116_v2.py",
+      "sha256": "4fe63b2a54ab6f85dda4d72d7fe87725f05fff57f1d99be1584353354ca80bf8",
+      "bytes": 9067
+    },
+    {
+      "path": ".tmp/acceptance_20261116/python_launcher_peer_probe_20261116.json",
+      "sha256": "9e71960c00d36701da73791d7c60c83bc82886e51325d1d09b9048e2afdad409",
+      "bytes": 12786
+    },
+    {
+      "path": ".tmp/acceptance_20261116/python_launcher_peer_probe_20261116.py",
+      "sha256": "e5716a367e743577054ed8ade20a183568a305866790404f2e80bd43058c5a4e",
+      "bytes": 5524
+    },
+    {
+      "path": "docs/evidence/cgnn_regression_20261116.json",
+      "sha256": "f950926445b785d63208373bd51ab04ca0aa59c816d52309d7d4203d0d0b49d0",
+      "bytes": 25092
+    },
+    {
+      "path": ".tmp/acceptance_20261116/write_python_launcher_final_evidence_20261116.py",
+      "sha256": "613e99dcf9c3ab5645a411a2777ca54a67fbc5c1a4dcc61d6bc730b2716a16c0",
+      "bytes": 15509
+    },
+    {
+      "path": "src/author_python_launcher.py",
+      "sha256": "9fe00489503f6c116e98e474a157a11d6395c422bfbb94683da735bc9cd259a2",
+      "bytes": 17089
+    },
+    {
+      "path": "src/author_execution_plan.py",
+      "sha256": "c500a8ded3076ee5d59d1ecfca0789b19f3a2bc7e1d619ccc549e5b8bc3a82c1",
+      "bytes": 68388
+    },
+    {
+      "path": "src/author_experiment_selection.py",
+      "sha256": "13e001de2683e708b16ecc1450546cdf316d3c80040b454ed822d2b875a45de9",
+      "bytes": 14313
+    },
+    {
+      "path": "tests/test_author_python_launcher.py",
+      "sha256": "9d7a046e9a6cc5f6765262874871f3b85a83c0254cf1a76d29a63a7623355b20",
+      "bytes": 6507
+    },
+    {
+      "path": "tests/test_author_execution_plan.py",
+      "sha256": "e906155f53925df762ea985dc30617d120da402702b2de1231234fe01a5ff9f7",
+      "bytes": 41294
+    },
+    {
+      "path": "tests/test_author_experiment_selection.py",
+      "sha256": "3bcc05ed7cbb18807d757adb0eecb3fa9c31d926920fcb860dd1f99de45c592d",
+      "bytes": 25335
+    },
+    {
+      "path": "data/runtime/cgnn_launcher_regression_20261116_source_freeze.json",
+      "sha256": "9642a3d5a4a781d1062b2a5736623bae354e1d40d380cf7fe5c04ad3c0cc50e6",
+      "bytes": 32990
+    }
+  ],
+  "product_freeze": {
+    "path": "data/runtime/cgnn_launcher_regression_20261116_source_freeze.json",
+    "sha256": "9642a3d5a4a781d1062b2a5736623bae354e1d40d380cf7fe5c04ad3c0cc50e6",
+    "bytes": 32990
+  },
+  "registry_digest_at_freeze": "df16341bc6de312bc59d8d09f92883c0e12bfe5e9c3cfc3fd668462f0f84a319",
+  "status_updated_utc": "2026-11-16T05:04:05.263015+00:00"
+}

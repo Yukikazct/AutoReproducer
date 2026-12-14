@@ -194,7 +194,7 @@ def report_metric_lines(metrics):
         return ['本次实际指标或论文参考尚未取得。']
     lines = ['| 指标 | 论文参考 | 实际值 | 单位（参考 / 实际） | 划分（参考 / 实际） | 次数（参考 / 实际） | 差值 | 可比较性 |',
              '|---|---|---|---|---|---|---|---|']
-    labels = {'comparable': '可比较', 'reference_only': '仅供参考',
+    labels = {'comparable': '可比较', 'reference_only': '数值对照',
               'not_comparable': '不可比较', 'unrecorded': '未记录'}
     for row in metrics:
         difference = _cell(row.get('difference'), '未取得')

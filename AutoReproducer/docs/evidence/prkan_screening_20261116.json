@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "screening_date": "2026-11-16",
+  "registered_at": "2026-11-16T15:48:54.332482+08:00",
+  "scope": "static_only_no_author_import_install_training_model_planning_or_product_changes",
+  "title": "PRKAN: Parameter-Reduced Kolmogorov-Arnold Networks",
+  "aliases": [
+    "PRKAN"
+  ],
+  "source_id": "arxiv:2501.07032v4",
+  "recommendation": "Fresh ordinary CUDA author execution candidate on full MNIST. Production planning must independently select an evidenced original complete command. No acceptance or runtime success claimed.",
+  "provenance": {
+    "pdf_url": "https://arxiv.org/pdf/2501.07032",
+    "pdf_version": "2501.07032v4; first page dated February 12, 2025",
+    "pdf_path": "test_papers/prkan_unused_20261116.pdf",
+    "pdf_sha256": "2c3fa27d6e7ec8b798652effa512a7f6ad877c5beea07ef623341148a4eff2f7",
+    "pdf_bytes": 611247,
+    "pdf_pages": 24,
+    "repository_url": "https://github.com/hoangthangta/All-KAN",
+    "redirected_repository_url": "https://github.com/hoangthangta/PRKAN",
+    "revision": "0ea4b4e91e428dc5e95a802fa896b6343d66d7cf",
+    "binding": "PDF page 1 explicitly links All-KAN. README lists this exact PRKAN title and arXiv ID and explicitly states PRKAN code is in this repository. FC-KAN and BSRBF-KAN are separate papers.",
+    "source_path": ".tmp/acceptance_20261116/prkan_readonly_20261116",
+    "source_files": {
+      "file_io.py": {
+        "sha256": "84320da7f5f7015656fce02aadef1d739cbea6c05e053dacc6362db7f947afce",
+        "bytes": 9824
+      },
+      "models/__init__.py": {
+        "sha256": "f6505c74a35877f061b2ca781f8fc95e3d3248c8348d42832f3c1b3b0b178873",
+        "bytes": 1173
+      },
+      "models/af_kan.py": {
+        "sha256": "2215151cf14d836ba3d43bd82d174c6b75cb7f3694c0252ea504ca5865f4165b",
+        "bytes": 17142
+      },
+      "models/bsrbf_kan.py": {
+        "sha256": "d0878e1d0d35abd421fb6b29a91d0ff916f4543d32cb54af8de970ec545c1924",
+        "bytes": 5178
+      },
+      "models/cheby_kan.py": {
+        "sha256": "d1df7e8f9c89ba2905f2f3bef3955dd5ac7ad033db2b5e146968c45dd46a8a97",
+        "bytes": 2808
+      },
+      "models/dbg_kan.py": {
+        "sha256": "13cbe331eeefbf2327f28b498f8d23fabe48477f85a99621fbc7d5bb69470d54",
+        "bytes": 6990
+      },
+      "models/efficient_kan.py": {
+        "sha256": "90258be533691b95fbd5bd23852f9327633ea0e81a5d23d6c197dfd89574a026",
+        "bytes": 16017
+      },
+      "models/fast_kan.py": {
+        "sha256": "f8bf61715fadf00c45dfaab383914d00223116eb1907157b0cca1f2991975f1c",
+        "bytes": 7416
+      },
+      "models/faster_kan.py": {
+        "sha256": "6524d9acc5b6f2f8c2cf01a8fb8eed358977d34b966d9a0576b74d5c76b8d100",
+        "bytes": 20917
+      },
+      "models/fc_kan.py": {
+        "sha256": "6b55bfe4ad0b4cd5bf3830209e72de60ec8f24e3d71f330b5ad1233960d5a884",
+        "bytes": 17297
+      },
+      "models/fourier_kan.py": {
+        "sha256": "cb384949473c7c1527263bd1a0b74493d314d04d18da85416d8664b4d4fc2eab",
+        "bytes": 4653
+      },
+      "models/functions.py": {
+        "sha256": "97f976ea0227afcc57fc251c24488a247c5e02eef818265b605a706e55c23b24",
+        "bytes": 2710
+      },
+      "models/gottlieb_kan.py": {
+        "sha256": "ea66d7ab591275f53cbdd6953feb24aa03ac60e12ca9423b4b525dff6c5f2088",
+        "bytes": 3661
+      },
+      "models/knots_kan.py": {
+        "sha256": "fbcfbd0f67588c707c0f01333b814ed9d1dbfd321d83be84d888a01330a78320",
+        "bytes": 8411
+      },
+      "models/mlp.py": {
+        "sha256": "ccf919a50a5f89256d09b91595c6685eb31de6dcc4137fb0fcf365f7a736f59a",
+        "bytes": 2703
+      },
+      "models/mlp_attention.py": {
+        "sha256": "44ca82899918039afde4905d464b32c9b1fb3da946c3f9a1186fc71e4bceb7df",
+        "bytes": 3125
+      },
+      "models/prkan.py": {
+        "sha256": "52ac52b18b23f759926cc5994bd8dc00acff3517146e0b78a826bec104b9e73a",
+        "bytes": 13532
+      },
+      "models/rational_kan.py": {
+        "sha256": "fc4efa48c26b3eb4599e6d5866399328cf5266e53a6582ccc874efc8c7ad399b",
+        "bytes": 4795
+      },
+      "models/rbf_kan.py": {
+        "sha256": "75817fc132cbf2d61dbcb675a955848c174bcb1170e6f7c958972cae3899fa5f",
+        "bytes": 3750
+      },
+      "models/relu_kan.py": {
+        "sha256": "5a2af2f162e37310657a3dfaf7bff130442f10b84fe3c40bdc0ef9e29611059d",
+        "bytes": 4001
+      },
+      "models/sech_kan.py": {
+        "sha256": "e5eb30d979cd7cf41f2387e28580774cd6253b31f556c5b4fd56924b22f12441",
+        "bytes": 15355
+      },
+      "models/skan.py": {
+        "sha256": "24e698494011e2c524fa4762ca2706ed44d3b3686a432ece92f12bbc7ad0a371",
+        "bytes": 2776
+      },
+      "models/wav_kan.py": {
+        "sha256": "c68f3b89d3be6bceb370bcf386616c6531b794bb7aac5a1a997c11018cc93560",
+        "bytes": 3108
+      },
+      "README.md": {
+        "sha256": "294af88bc38be9760f73717e6dc66a1b794a63d5b92729555c32f281a4fb5440",
+        "bytes": 19018
+      },
+      "requirements.txt": {
+        "sha256": "c5b1252bb38aa74ac809ebba1271cb259adac43da7c0fe462f9dd4649fb47fdd",
+        "bytes": 97
+      },
+      "run.py": {
+        "sha256": "dcae7bbe032e510886289aba99ed7f88f6185dbe26dd6fbf87fe8da2d2377ad6",
+        "bytes": 31794
+      },
+      "run_ff.py": {
+        "sha256": "38249afd3fc6b24e7c24d2172b0c0058b1b29f7ef257d007e888b3bc6e846078",
+        "bytes": 15465
+      },
+      "run_navier.py": {
+        "sha256": "e6ceb66125bf63a8bc0c1d09a7615ba41ac76157ad4713effaafff8e4b228f18",
+        "bytes": 27389
+      },
+      "run_shallow_water.py": {
+        "sha256": "ee12bdadc77ad8122b7964bf7f797c56699031b4d14deb1a59cab40525e76598",
+        "bytes": 26944
+      },
+      "schedulers.py": {
+        "sha256": "6ceb77c2f4a4a851b5e3ddfbbef76cf59e4a9f1c5e5bc060c73641989914d608",
+        "bytes": 2035
+      },
+      "storage.py": {
+        "sha256": "cc71722cc1ea641e07680f6c6e93b56c9f6da5a73dceff2dac79601f8feccc6e",
+        "bytes": 2014
+      },
+      "utils.py": {
+        "sha256": "0f662052087172d43294f870425661a288a0c16f94ad6e13b6e6503998f25265",
+        "bytes": 6125
+      }
+    }
+  },
+  "registry_dedup": {
+    "papers_count_before": 79,
+    "registry_raw_sha256_before": "342e4b83f2f9b0cba8e1862552c2ca20d91fd2f721ff3d025065f090bc5a0da3",
+    "registry_canonical_sha256_before": "20e3cdf9ba59fa751ec2e78a2c68de4baf9f8e645568f55dda14c98ed0e39138",
+    "known_identity_or_execution_match": false,
+    "available_history_roots_searched": [
+      "docs",
+      "data/runtime",
+      "data/recovery",
+      "reports",
+      "examples",
+      "test_papers",
+      "src",
+      "tests",
+      "scripts"
+    ],
+    "text_matches": "Available PRKAN/arXiv/All-KAN matches were references or copied README/source within FC-KAN and BSRBF-KAN records; no PRKAN author execution record observed.",
+    "qualification": "Absence of available records cannot prove absence of every unrecorded historical execution."
+  },
+  "selected_original_command": {
+    "source": "README.md line 180, complete PRKAN attention example",
+    "source_quote": "python run.py --mode \"train\" --model_name \"prkan\" --epochs 25 --batch_size 64 --layers \"784,64,10\" --ds_name \"mnist\" --note \"full_0\" --n_part 0 --func \"rbf\" --base_activation \"silu\" --methods \"attention\" --norm_type \"layer\" --norm_pos 2;",
+    "cwd": ".",
+    "argv": [
+      "python",
+      "run.py",
+      "--mode",
+      "train",
+      "--model_name",
+      "prkan",
+      "--epochs",
+      "25",
+      "--batch_size",
+      "64",
+      "--layers",
+      "784,64,10",
+      "--ds_name",
+      "mnist",
+      "--note",
+      "full_0",
+      "--n_part",
+      "0",
+      "--func",
+      "rbf",
+      "--base_activation",
+      "silu",
+      "--methods",
+      "attention",
+      "--norm_type",
+      "layer",
+      "--norm_pos",
+      "2"
+    ],
+    "shell_terminator": "The trailing semicolon terminates the original shell example; it is not an argv token.",
+    "not_injected": true,
+    "production_selection_pending": true
+  },
+  "native_protocol": {
+    "epochs": 25,
+    "single_command_runs": 1,
+    "batch_size": 64,
+    "layers": [
+      784,
+      64,
+      10
+    ],
+    "n_examples": 0,
+    "n_part": 0,
+    "func": "rbf",
+    "base_activation": "silu",
+    "methods": "attention",
+    "norm_type": "layer",
+    "norm_pos": 2,
+    "grid_size": 5,
+    "spline_order": 3,
+    "num_grids": 8,
+    "optimizer": "AdamW",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "scheduler": "ExponentialLR",
+    "gamma": 0.8,
+    "seed_default": 42,
+    "device": "cuda",
+    "cuda_required_by_current_original_source": true,
+    "cuda_evidence": {
+      "path": "run.py",
+      "lines": [
+        309,
+        311,
+        312,
+        314,
+        315
+      ],
+      "quote": "torch.cuda.reset_peak_memory_stats(device)\nforward_start = torch.cuda.Event(enable_timing=True)\nforward_end = torch.cuda.Event(enable_timing=True)\nbackward_start = torch.cuda.Event(enable_timing=True)\nbackward_end = torch.cuda.Event(enable_timing=True)",
+      "reason": "These calls are unconditional even with profile_epoch=0. The advertised cuda-to-CPU fallback does not make this revision CPU executable. Retain original CUDA default; actual CUDA availability and native compatibility remain unprobed."
+    }
+  },
+  "data": {
+    "loader": "Native torchvision.datasets.MNIST root=./data,train=True/False,download=True",
+    "train_examples": 60000,
+    "evaluation_examples": 10000,
+    "transforms": "ToTensor then Normalize((0.5,),(0.5,))",
+    "shuffle": false,
+    "manual_staging": false,
+    "formal_provenance": "Not established. Internal torchvision download is the original data path; no compiled native provenance or data download is claimed by this static review."
+  },
+  "outputs": {
+    "directory": "Original run.py and storage.py create output parents with Path(...).mkdir(parents=True,exist_ok=True).",
+    "metrics": "Original each-epoch stdout prints Train Accuracy, Val Accuracy, F1, Precision and Recall to six decimals.",
+    "checkpoint": "The best checkpoint is saved during training but the same path is overwritten by the final model after training. No independent selected-checkpoint reload is established."
+  },
+  "paper_reference": {
+    "page": 13,
+    "table": "Table 2",
+    "dataset": "MNIST",
+    "method": "PRKAN-attn",
+    "normalization": "layer",
+    "normalization_position": 2,
+    "train_accuracy_percent": 99.81,
+    "train_accuracy_std": 0.09,
+    "validation_accuracy_percent": 97.46,
+    "validation_accuracy_std": 0.06,
+    "macro_f1_percent": 97.42,
+    "macro_f1_std": 0.06,
+    "paper_runs": 5,
+    "paper_epochs": 25,
+    "protocol_page": 12,
+    "table_row_risk": "This layer-normalized configuration is the seventh MNIST result row, while the first is PRKAN-attn/batch at97.29%. Existing adjacent-first-row group proof may reject row7. No table-proof bypass or candidate-specific product repair performed.",
+    "prose_source": {
+      "page": 13,
+      "quote": "With layer normalization, although MLPs maintain the highest performance in terms of F1 and accuracy values,\nPRKAN-attn models deliver highly competitive results, surpassing other PRKAN variants and trailing only behind\nMLPs in accuracy and F1 scores. In more detail, on MNIST, PRKAN-attn achieves a validation accuracy of 97.46%,\ntrailing MLP by a margin of less than 0.26%.",
+      "value_percent": 97.46,
+      "scope": "Independent prose explicitly binds layer normalization, MNIST, PRKAN-attn and validation accuracy97.46%. This is a potential source for production-selected comparison, not an injected proposal. The model must independently select and validate source/context evidence."
+    },
+    "comparison_scope": "The original complete example is one run; the paper reports five-run means. A validated comparison is ordinary reference_only at most, not scientific strict acceptance."
+  },
+  "dependencies": {
+    "original_requirements": [
+      "numpy==1.26.4",
+      "numpyencoder==0.3.0",
+      "torch==2.3.0+cu118",
+      "torchvision==0.18.0+cu118",
+      "tqdm==4.66.4"
+    ],
+    "known_declared_nonreviewed_pin": "numpyencoder==0.3.0",
+    "undeclared_deferred_imports": [
+      "ptflops",
+      "prettytable",
+      "fvcore",
+      "transformers"
+    ],
+    "recovery_assessment": "author_execution_only defers these four imports. Existing actual missing-module recovery maps each import to the same PyPI distribution name and can install after a genuine error; estimated four shared repairs within max8. No package was installed and actual repair success is unverified.",
+    "reviewed_imports": [
+      "torch",
+      "torchvision",
+      "numpy",
+      "scipy",
+      "requests",
+      "pillow",
+      "scikit-learn",
+      "matplotlib",
+      "tqdm"
+    ],
+    "native_extensions": "No torch_sparse, torch_scatter or custom native extension observed in static import closure."
+  },
+  "known_risks": [
+    "Unconditional CUDA profiling setup makes this source revision unsuitable for CPU execution despite fallback code.",
+    "Original torch2.3.0+cu118/torchvision0.18.0+cu118 need existing general CUDA compatibility policy; no GPU execution probe performed.",
+    "Table2row7 grouped-table evidence may remain unavailable; page13 prose is a potential alternative only if independently selected and validated.",
+    "Preserve attention/layer/norm_pos2 and full25epochs. Do not substitute batch normalization, other methods, shortened training or subsets.",
+    "Paper5run mean versus original1run remains reference_only; native validation is train=False MNIST and accuracy is mean of per-batch means.",
+    "No author import, dependency installation, model planning, data staging, unpickling, training or browser task performed during screening or registration."
+  ],
+  "product_source_at_registration": {
+    "source_sha256": "055d8d67f336620ee4f38791b7c0a250906098735f8fd7f29d744fbc550bf162",
+    "file_count": 214,
+    "unchanged": true
+  }
+}

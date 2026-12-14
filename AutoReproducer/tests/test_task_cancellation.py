@@ -192,7 +192,7 @@ def test_hung_pdf_parser_runs_in_owned_worker_and_can_be_stopped(tmp_path, monke
         "    ctypes.windll.kernel32.Sleep(60000) if os.name == 'nt' else ctypes.CDLL(None).sleep(60)\n"
         "    raise AssertionError('parser should have been stopped')\n"
         "pdf_input.resolve_pdf_request=blocked\n"
-        "runpy.run_module('frontend.preset_worker',run_name='__main__')\n", encoding='utf-8')
+        "runpy.run_module('frontend.pipeline_worker',run_name='__main__')\n", encoding='utf-8')
     original = runtime.run_owned_process
     def execute(argv, **kwargs):
         program = "import sys,runpy;sys.path.insert(0,sys.argv[1]);runpy.run_path(sys.argv[2],run_name='__main__')"

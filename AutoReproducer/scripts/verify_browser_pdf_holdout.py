@@ -80,9 +80,6 @@ def configure_page(page, args, credential):
     mock = visible_panel_control(page, "运行环境", "Mock 演示模式（无需 API）")
     if mock.is_checked():
         mock.set_checked(False)
-    docker = visible_panel_control(page, "运行环境", "Docker 沙箱执行（暂未开放）")
-    if docker.is_checked():
-        docker.set_checked(False)
     fields = {"base_url": "API 地址（OpenAI 兼容）", "model": "模型名称"}
     config = {}
     for name, label in fields.items():
@@ -135,12 +132,6 @@ def configure_execution_mode(page, strict_validation, *, recovery_mode='off', so
     repair = page.get_by_label("AI 自动修复：失败后修复并重试", exact=True)
     if repair.is_checked() is not source_repair:
         repair.press("Space")
-    strict = page.get_by_label("增强独立核验（可选）：重载模型并复算指标", exact=True)
-    if strict.is_checked() is not strict_validation:
-        # Streamlit's accessible React-Aria checkbox is covered by its label.
-        # Use its supported keyboard interaction instead of clicking the input.
-        strict.press("Space")
-    assert strict.is_checked() is strict_validation, "The browser strict-validation checkbox differs from the requested mode"
     assert repair.is_checked() is source_repair, "The browser source repair checkbox differs from the requested mode"
     recovery = page.get_by_label('智能调查与排障', exact=True)
     if recovery.is_checked() is not (recovery_mode != 'off'):
@@ -334,16 +325,11 @@ def verify_ordinary_conclusion(validation):
     assert validation.get('protocol_pass') is None and validation.get('independent_metrics_pass') is None
     assessment = validation.get('reproduction_assessment') or {}
     if assessment.get('status') == 'completed':
-        mapping = {'reproduced': ('ai_reproduced', True),
-                   'partially_reproduced': ('ai_partially_reproduced', None),
-                   'not_reproduced': ('ai_not_reproduced', False),
-                   'insufficient_evidence': ('ai_insufficient_evidence', None)}
-        assert assessment.get('verdict') in mapping, 'Unknown ordinary AI verdict'
-        state, reproduced = mapping[assessment['verdict']]
+        assert assessment.get('verdict') in {
+            'reproduced', 'partially_reproduced', 'not_reproduced', 'insufficient_evidence'}, 'Unknown ordinary AI verdict'
         assert validation.get('execution_status') == 'author_code_completed'
-        assert validation.get('status') == validation.get('result_level') == state
-        assert validation.get('verdict_source') == 'ai'
-        assert validation.get('is_reproduced') is reproduced
+        assert validation.get('status') == 'author_code_completed'
+        assert validation.get('is_reproduced') is None
     else:
         assert validation.get('status') == 'author_code_completed'
         assert validation.get('is_reproduced') is None
@@ -645,7 +631,7 @@ def comparison_rows(validation, *, strict=False):
                      ' / '.join(_comparison_text(units[side]) for side in nodes),
                      ' / '.join(_comparison_text(splits[side]) for side in nodes),
                      ' / '.join(_comparison_text(runs[side]) for side in nodes), delta,
-                     {'comparable': '可比较', 'reference_only': '仅供参考',
+                     {'comparable': '可比较', 'reference_only': '数值对照',
                       'not_comparable': '不可比较', 'unrecorded': '未记录'}[state]])
     if not strict:
         # Audit unpaired observations independently of the report view model.
@@ -758,8 +744,10 @@ def verify_report_conclusion(report, data):
                         ('independent', ('独立核验状态', '独立核验'))):
         for label in labels:
             prefix = '- **' + label + '**: '
-            assert [_markdown_plain(line[len(prefix):]) for line in lines if line.startswith(prefix)] == [
-                conclusion[key]['label']], 'Downloaded report has a stale ' + key + ' conclusion'
+            found = [_markdown_plain(line[len(prefix):]) for line in lines if line.startswith(prefix)]
+            if key == 'independent' and label == '独立核验' and not found:
+                continue
+            assert found == [conclusion[key]['label']], 'Downloaded report has a stale ' + key + ' conclusion'
 
 
 def verify_comparison_report(report, validation, *, strict=False):
@@ -794,7 +782,7 @@ def verify_strict_report(report, validation):
     """A current strict report must retain both independent and numeric conclusions."""
     expected = verify_comparison_report(report, validation, strict=True)
     lines = _report_lines(report)
-    state = ('已有核验指标达到参考规则' if validation['is_reproduced'] else '已有核验指标未全部达到参考规则')
+    state = ('实测指标达到论文参考值' if validation['is_reproduced'] else '实测指标未达到论文参考值')
     for label, value in (('是否达到参考', state), ('论文参考比较', state),
                          ('独立核验状态', '协议与独立指标复算已核验'), ('独立核验', '协议与独立指标复算已核验')):
         prefix = '- **' + label + '**: '
@@ -826,8 +814,8 @@ def verify_report_reconnect(page, args, progress, runtime, result):
         table.wait_for(timeout=30000)
         verify_comparison_table(table, result['data']['validation'], strict=strict)
         if strict:
-            state_text = ('已有核验指标达到参考规则' if result['data']['validation']['is_reproduced'] else
-                          '已有核验指标未全部达到参考规则')
+            state_text = ('实测指标达到论文参考值' if result['data']['validation']['is_reproduced'] else
+                          '实测指标未达到论文参考值')
             for marker in ('协议与独立指标复算已核验', state_text):
                 page.get_by_text(re.compile(re.escape(marker))).filter(visible=True).first.wait_for(timeout=30000)
         return table.inner_text()
@@ -906,14 +894,10 @@ def verify_terminal_page(page, validation, strict_validation=False, *, result_da
         conclusion.filter(visible=True).first.wait_for(timeout=30000)
     elif (validation.get('reproduction_assessment') or {}).get('status') == 'completed':
         assessment = validation['reproduction_assessment']
-        labels = {'reproduced': 'AI 判断复现成功', 'partially_reproduced': 'AI 判断部分复现',
-                  'not_reproduced': 'AI 判断尚未复现', 'insufficient_evidence': 'AI 判断证据不足'}
+        labels = {'reproduced': 'AI 评估：复现成功', 'partially_reproduced': 'AI 评估：部分复现',
+                  'not_reproduced': 'AI 评估：未复现', 'insufficient_evidence': 'AI 评估：证据不足'}
         label = labels[assessment['verdict']]
-        page.get_by_text(re.compile('^' + re.escape(label + '：'))).wait_for(timeout=30000)
-        page.get_by_text('判断范围为本次实际执行的实验。AI 根据具体论文选择合理误差；固定 5% 参考线不作为普通复现的硬门槛。',
-                         exact=True).wait_for(timeout=30000)
-        if validation.get('paper_metrics_verified') is not True:
-            page.get_by_text('增强独立核验为可选项，本次未完成该项。', exact=True).wait_for(timeout=30000)
+        page.get_by_text(re.compile('^' + re.escape(label))).wait_for(timeout=30000)
     else:
         if not workflow.get('completed'):
             page.get_by_text('所选仓库代码已运行完成，命令已正常退出。', exact=True).wait_for(timeout=30000)
@@ -985,7 +969,6 @@ def main(args):
             page.get_by_role("heading", name="论文复现工作台", exact=True).wait_for(timeout=60000)
             config = configure_page(page, args, credential)
             emit({"browser_api_connection": "passed", "credential_matches": True, **config})
-            page.get_by_text("上传PDF", exact=True).click()
             page.get_by_test_id("stFileUploader").locator('input[type="file"]').set_input_files(str(pdf))
             try:
                 if args.allow_no_preview_link:

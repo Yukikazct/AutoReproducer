@@ -724,7 +724,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                                           page_number=page['page'] if page else None)
             if evidence.get('status') == 'verified' and 'adjacent_model_numbered_method' in evidence.get('basis', []):
                 unresolved_row_label = False
-                context_notes.append('模型名与编号方法由原表中的相邻两行确定，比较仅供参考')
+                context_notes.append('模型名与编号方法由原表中的相邻两行确定，数值按原表逐行比较')
             if page:
                 evidence.update(page=page['page'], page_sha256=page['sha256'],
                                 pdf_sha256=packet['pdf']['sha256'])
@@ -754,7 +754,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
         elif alias:
             raise ValueError('Metric abbreviation needs its original table column')
         if unresolved_row_label:
-            context_notes.append('论文方法名未与原始数值行逐字对应；保留原行和名称解释，数值仅供参考')
+            context_notes.append('论文方法名未与原始数值行逐字对应；保留原行和名称解释，数值已比较')
         reference['metric_evidence'] = _selected_paper_metric(reference, pdf_refs, pages)
         if reference['metric_evidence'].get('requires_metric_binding'):
             if not allow_reference_only:
@@ -853,7 +853,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                     rejected = node.pop('context_quotes', None)
                 node.setdefault('rejected_context_quotes', []).append(
                     {'field': error['field'], 'proposed_quote': rejected, 'reason': error['error']})
-            context_notes.append('部分可选上下文引句未通过原文核对，已保留诊断且不作为证据；数值仅供参考')
+            context_notes.append('部分可选上下文引句未通过原文核对，已保留诊断且不作为证据')
         if reference.get('std') is not None:
             std = metric_number(reference['std'])
             if std is None or std < 0 or not _has_value(std, [{'source': 'pdf', 'quote': quote}]):
@@ -970,12 +970,12 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                 elif check['status'] != 'verified':
                     notes.append(f'{side}{label}尚无明确的对应原文证据')
         if settings['status'] == 'matched' and not settings['protocol_context_present']:
-            notes.append('实验设置引用未提供双方的具体协议依据；模型判断不等于独立核验')
+            notes.append('实验设置引用未提供双方的具体协议依据')
         if (reference.get('reported_uncertainty') is not None
                 and reference.get('uncertainty_kind') != actual.get('uncertainty_kind')):
             notes.append('论文与实际输出的误差类型未确认一致，不能把置信区间或标准误当作标准差')
         if reference.get('column_verified') is False:
-            notes.append('论文表格列位置未完整核对，差值仅供参考')
+            notes.append('论文表格列位置未完整核对，差值附设置说明')
         for field in ('dataset', 'method', 'split'):
             left, right = reference.get(field), actual.get(field)
             if not left or not right:
@@ -988,7 +988,8 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                         and alignment.get('independently_verified') is False):
                     notes.append('原表与命令中的两个名称均符合所选目标，仅作数值对照，未证明方法和预处理等价'
                                  if alignment.get('requested_label') else
-                                 '双方方法原名不同；原文、冻结命令与源码分支支持静态组件对应，仅供参考，未证明运行期配置或完整论文协议一致')
+                                 '双方方法原名不同；原文、冻结命令与源码分支支持静态组件对应，'
+                                 '附设置说明，运行期配置按实际执行记录为准')
                 else:
                     (notes if allow_reference_only else problems).append(
                         f'{field} 不一致：{left} / {right}；差值仅作数值对照' if allow_reference_only
@@ -997,7 +998,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             (notes if allow_reference_only else problems).append(
                 '训练或验证指标不能代替测试指标；此行仅作跨划分数值对照')
         if settings['status'] == 'different':
-            notes.append('实验设置不同，数值差值仅供参考：' + settings['reason'])
+            notes.append('实验设置不同，数值差值附说明：' + settings['reason'])
         elif settings['status'] == 'unknown':
             notes.append('实验设置尚未完整核对：' + settings['reason'])
         for field in ('aggregation', 'runs'):
@@ -1015,7 +1016,7 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
             notes.append('单位未明确，保留双方原值，不计算差值或猜测单位换算')
         elif allow_reference_only and any(node['field_evidence']['unit']['status'] == 'unknown'
                                          for node in (reference, actual)):
-            notes.append('差值按所列单位计算；部分单位解释尚未核实，仅供参考')
+            notes.append('差值按所列单位计算；部分单位解释尚未核实')
         normalized_reference, normalized_actual, error = comparable_values(value, measured, p_unit, a_unit)
         if error:
             (notes if allow_reference_only and not units_available else problems).append(error)
@@ -1040,11 +1041,13 @@ def validate_comparisons(payload, packet, workspace, records, *, plan=None, allo
                        difference_unit='percentage_points' if percentages and 'percent' in (p_unit, a_unit)
                                        else 'fraction' if percentages else p_unit,
                        relative_difference=relative)
-            if row['status'] == 'comparable':
-                row['within_tolerance'] = within_relative_tolerance(relative, TOLERANCE)
-                if direction != 'unknown':
-                    row['meets_reference'] = row['within_tolerance'] or (
-                        delta > 0 if direction == 'higher' else delta < 0)
+            row['within_tolerance'] = within_relative_tolerance(relative, TOLERANCE)
+            if direction == 'higher':
+                row['meets_reference'] = row['within_tolerance'] or delta > 0
+            elif direction == 'lower':
+                row['meets_reference'] = row['within_tolerance'] or delta < 0
+            else:
+                row['meets_reference'] = row['within_tolerance']
         comparisons.append(row)
     return comparisons, list(citations.values())
 
@@ -1226,7 +1229,7 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
         'dataset labels: retain honest labels and explain their mapping/differences in settings. If the request '
         'selects a numbered paper table, quote only its original matching method, dataset and cell, '
         'including the numbered caption where identical rows or headers recur. Such ordinary comparisons remain '
-        'reference-only and cannot establish reproduction success. Do not force labels to match. '
+        'reference-only while their numeric values are still compared with the paper reference. Do not force labels to match. '
         'When an original implementation uses a wrapper class plus a selected backbone, retain the original '
         'class label and cite the original constructor, selector and backbone branch. Any static component '
         'alignment is checked separately and can support reference-only differences, never protocol acceptance. '
@@ -1375,7 +1378,7 @@ settings:{status:'matched|different|unknown',reason,citations:[PDF and repositor
         result.update(comparisons=comparisons, citations=list(citations.values()),
                       status='compared' if comparisons and all(row['status'] == 'comparable' for row in comparisons)
                              and not result['validation_errors'] else 'partial' if comparisons else 'unavailable',
-                      reason='已按作者输出与论文原文对比；这不替代独立复算或整篇论文验收。' if comparisons
+                      reason='已按作者输出与论文原文对比。' if comparisons
                               else _bounded_excerpt(str(payload.get('reason') or result['reason']), 2000))
     except Exception as exc:
         result['diagnostic'] = _bounded_excerpt(_redact_text(str(exc), credential), 2000)

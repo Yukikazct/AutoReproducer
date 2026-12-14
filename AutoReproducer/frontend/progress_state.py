@@ -1,10 +1,11 @@
 """Progress state and explicit completion gates (stdlib only)."""
 import json
 import math
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
-PROGRESS_VIEW_VERSION = 5
+PROGRESS_VIEW_VERSION = 6
 INSTALLATION_HISTORY_LIMIT = 40
 INSTALLATION_LIMIT = 10
 
@@ -31,13 +32,24 @@ def completion_rule(identifier):
     return COMPLETION_RULES.get(identifier, "负责人已返回本阶段结果，全部所属执行已退出并清理")
 
 
+def task_duration_seconds(snapshot):
+    """Measure across worker boundaries, including preparation and final cleanup."""
+    try:
+        start = datetime.fromisoformat(snapshot["started_at"])
+        end = (datetime.now(start.tzinfo) if snapshot["running"]
+               else datetime.fromisoformat(snapshot["finished_at"]))
+        return round((end - start).total_seconds(), 1) if end >= start else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def read_progress_snapshot(path: str, *, include_pending_result: bool = False) -> Dict[str, Any]:
     """读取并聚合进度文件为前端渲染视图（不可用时返回空视图）。"""
     p = Path(path)
     view: Dict[str, Any] = {
         "state": "INIT", "agent_status": {}, "logs": [],
         "result": None, "done": False, "error": None,
-        "running": True, "updated_at": "",
+        "running": True, "started_at": "", "finished_at": "", "updated_at": "",
         "execution_output": "", "repository_step": "",
         "execution_context": {}, "repository_step_label": "",
         "active_executions": [],
@@ -296,6 +308,8 @@ def read_progress_snapshot(path: str, *, include_pending_result: bool = False) -
         except json.JSONDecodeError:
             continue
         etype = ev.get("type")
+        if not view["started_at"]:
+            view["started_at"] = ev.get("at", "")
         event_sequence += 1
         if etype == "agent_message":
             message = ev.get('message')
@@ -496,6 +510,8 @@ def read_progress_snapshot(path: str, *, include_pending_result: bool = False) -
             finalize(terminal_request)
             terminal_request = None
         view["updated_at"] = ev.get("at", view["updated_at"])
+        if not view["running"] and not view["finished_at"]:
+            view["finished_at"] = view["updated_at"]
     view["pipeline_stages"] = [stages[identifier] for identifier in stage_order]
     view["dependency_installations"] = list(installations.values())
     if not view["running"]:

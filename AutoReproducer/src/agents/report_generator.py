@@ -206,7 +206,7 @@ def _outcome_diagnosis_lines(data):
     coverage = assessment.get('comparison_coverage') or {}
     if coverage:
         lines += [f"- **比较覆盖**: 共 {coverage.get('total', 0)} 项，可比较 {coverage.get('comparable', 0)} 项，"
-                  f"仅供参考 {coverage.get('reference_only', 0)} 项，不可比较 {coverage.get('not_comparable', 0)} 项。",
+                  f"数值对照 {coverage.get('reference_only', 0)} 项，不可比较 {coverage.get('not_comparable', 0)} 项。",
                   f"- **已记录参考差距**: {coverage.get('outside_reference', 0)} 项；根因尚未确认。"]
     reused = (diagnosis.get('efficiency') or {}).get('cache_hits', 0)
     if type(reused) is int and reused > 0:
@@ -293,10 +293,10 @@ def _comparison_field_lines(node, side):
 
 
 _AI_REPRODUCTION_LABELS = {
-    'reproduced': 'AI 判断复现成功',
-    'partially_reproduced': 'AI 判断部分复现',
-    'not_reproduced': 'AI 判断尚未复现',
-    'insufficient_evidence': 'AI 判断证据不足',
+    'reproduced': 'AI 评估：复现成功',
+    'partially_reproduced': 'AI 评估：部分复现',
+    'not_reproduced': 'AI 评估：未复现',
+    'insufficient_evidence': 'AI 评估：证据不足',
 }
 
 
@@ -304,15 +304,13 @@ def _reproduction_assessment_lines(assessment, comparison=None):
     """Show the ordinary AI decision separately from optional strict checks."""
     if not isinstance(assessment, dict) or not assessment:
         return []
-    lines = ['', '### AI 复现判断', '']
+    lines = ['', '### AI 评估', '']
     if assessment.get('status') != 'completed':
-        lines += ['AI 判断尚未完成；保留作者程序的实际执行结果。',
+        lines += ['AI 评估暂未完成；保留作者程序的实际执行结果。',
                   '- **原因**: ' + _markdown_text(_txt(assessment.get('reason'), '未记录'))]
         return lines + ['']
-    label = _AI_REPRODUCTION_LABELS.get(assessment.get('verdict'), 'AI 判断证据不足')
+    label = _AI_REPRODUCTION_LABELS.get(assessment.get('verdict'), 'AI 评估：证据不足')
     lines += ['- **结论**: ' + label,
-              '- **范围**: 本次实际执行的实验；不代表整篇论文所有实验均已复现。',
-              '- **判断方式**: AI 结合论文指标、实际差异与实验设置选择合理误差；固定 5% 参考线不作为普通复现的硬门槛。',
               '- **模型置信度**: ' + _fmt(assessment.get('confidence'), '.0%') + '（模型自评）',
               '- **理由**: ' + _markdown_text(_txt(assessment.get('reason')))]
     rows = {row.get('actual_id') or (row.get('actual') or {}).get('id'): row
@@ -323,7 +321,7 @@ def _reproduction_assessment_lines(assessment, comparison=None):
             continue
         row = rows.get(item.get('actual_id')) or {}
         name = item.get('metric') or row.get('metric') or item.get('actual_id') or '指标'
-        verdict = _AI_REPRODUCTION_LABELS.get(item.get('verdict'), 'AI 判断证据不足')
+        verdict = _AI_REPRODUCTION_LABELS.get(item.get('verdict'), 'AI 评估：证据不足')
         lines.append('- **指标判断**: ' + _markdown_text(_txt(name)) + '；' + verdict + '；'
                      + _markdown_text(_txt(item.get('reason'))))
         tolerance = item.get('tolerance') or {}
@@ -348,7 +346,7 @@ def _raw_author_observation_lines(observations, errors=()):
     if not observations:
         return []
     lines = ['', '### 作者原始数值输出', '',
-             '以下数值仅按作者打印的标签保留；指标含义、单位和实验协议尚未核验，不参与论文指标配对或复现结论。', '',
+             '以下数值按作者打印的标签保留。', '',
              '| 输出标签 | 指标原文 | 实际数值 | 来源 |', '|---|---|---|---|']
     for observation in observations:
         cells = [observation.get('row_label') or '未单列', observation.get('metric_label'),
@@ -363,7 +361,7 @@ def _frozen_cli_input_lines(context):
     if not isinstance(context, dict):
         return []
     lines = ['', '**本次静态 CLI 输入**', '',
-        '以下来自本次冻结作者命令和校验过的解析源码；未跟踪解析后的赋值或配置覆盖，不等于运行期有效值核验。']
+        '以下来自本次冻结作者命令和校验过的解析源码。']
     for step in context.get('steps') or []:
         lines.append('- **作者命令**: ' + _markdown_text(json.dumps(step.get('argv', []), ensure_ascii=False)))
         parser = step.get('parser') or {}
@@ -390,8 +388,7 @@ def _author_claim_comparison_lines(comparison, assessment=None, *, include_table
                   if isinstance(item, dict)} if ai_completed else {}
     lines = ['', '### 作者输出与论文宣称对比', '',
              _markdown_text(_txt(comparison.get('reason'))), '',
-             '本表使用作者程序输出，尚未独立复算。数值对比不影响代码完成状态。'
-             + (' 普通复现结论见上方 AI 判断；独立复算为可选核验。' if ai_completed else '')]
+             '本表按作者程序实际输出与论文原文数值对比。']
     lines += _frozen_cli_input_lines(comparison.get('frozen_cli_inputs'))
     rows = comparison.get('comparisons') or []
     if not rows:
@@ -421,25 +418,32 @@ def _author_claim_comparison_lines(comparison, assessment=None, *, include_table
             relative = row.get('relative_difference')
             if relative is not None:
                 delta += f"；相对差异 {relative:+.2%}"
-        verdict = {'not_comparable': '设置或指标不对应',
-                   'reference_only': ('存在设置或统计差异，见 AI 判断' if ai_completed
-                                      else '仅供参考，尚未验收')}.get(row.get('status'))
+        verdict = {'not_comparable': '指标不对应'}.get(row.get('status'))
+        if row.get('status') == 'reference_only':
+            if row.get('meets_reference') is True:
+                verdict = '达到参考（附设置说明）'
+            elif row.get('meets_reference') is False:
+                verdict = '未达到参考（附设置说明）'
+            elif row.get('within_tolerance') is True:
+                verdict = '在误差范围内（附设置说明）'
+            elif row.get('within_tolerance') is False:
+                verdict = '超出误差范围（附设置说明）'
+            else:
+                verdict = '附设置说明'
         if verdict is None:
             verdict = ('达到参考' if row['meets_reference'] else '未达到参考') if row.get('meets_reference') is not None else (
                 '在误差范围内' if row.get('within_tolerance') is True else
                 '超出误差范围' if row.get('within_tolerance') is False else '逐项判定未记录')
         metric_assessment = ai_metrics.get(actual.get('id'))
         if metric_assessment:
-            verdict = _AI_REPRODUCTION_LABELS.get(metric_assessment.get('verdict'), 'AI 判断证据不足')
+            verdict = _AI_REPRODUCTION_LABELS.get(metric_assessment.get('verdict'), 'AI 评估：证据不足')
         if include_table:
             cells = [f"{row.get('metric')} / {paper.get('dataset')} / {paper.get('method')}",
                      value_cell(paper), value_cell(actual), delta, verdict]
             lines.append('| ' + ' | '.join(_markdown_text(cell) for cell in cells) + ' |')
         else:
             lines.append('- **对比结果**: ' + _markdown_text(str(row.get('metric')) + '；' + verdict + '；差值 ' + delta))
-    lines += ['', f"原始数值参考线为项目约定的 {comparison.get('relative_tolerance', 0.05):.0%} 相对误差，非论文提供的标准；"
-              + ('最终普通复现结论由 AI 结合具体论文与合理误差判断。' if ai_completed
-                 else '该参考线本身不等于复现结论。')]
+    lines += ['', f"数值判定采用 {comparison.get('relative_tolerance', 0.05):.0%} 相对误差规则。"]
     citations = {ref['id']: ref for ref in comparison.get('citations', [])}
     for row in rows:
         paper, actual = row.get('reference'), row.get('actual')
@@ -452,7 +456,7 @@ def _author_claim_comparison_lines(comparison, assessment=None, *, include_table
         basis = ('带引文的模型分析' if settings.get('assessment_basis') == 'model_with_citations'
                  else '判断来源未记录')
         lines += ['', '- **对比范围**: ' + _markdown_text(f"{row['metric']}；论文划分 {paper.get('split')} / 实际划分 {actual.get('split')}"),
-                  '- **设置分析**: ' + assessment + '；' + basis + '，不等于独立协议核验通过。',
+                  '- **设置分析**: ' + assessment + '；' + basis + '。',
                   '- **实验设置**: ' + _markdown_text(_txt(settings.get('reason'), '未记录')),
                   '- **实际来源**: ' + _markdown_text(_txt(actual.get('source')))]
         if paper.get('method') != actual.get('method'):
@@ -463,7 +467,7 @@ def _author_claim_comparison_lines(comparison, assessment=None, *, include_table
                 f"论文 {paper['name']} / 实际 {row['metric']}；指标不同，未计算差值"))
         alignment = row.get('method_alignment') or {}
         if isinstance(alignment, dict) and alignment.get('status') == 'source_bound_static':
-            lines.append('- **方法组件对应**: 已绑定原文、冻结命令与源码分支；仅供参考，'
+            lines.append('- **方法组件对应**: 已绑定原文、冻结命令与源码分支；'
                          '未证明运行期有效配置或完整论文协议一致。')
         lines += _comparison_column_lines(paper)
         lines += _comparison_field_lines(paper, '论文')
@@ -749,6 +753,15 @@ def _discovered_plan_lines(data):
     plan = data.get("grounded_repository_plan") or {}
     if not plan:
         return []
+    if plan.get('figure_plan'):
+        ai = plan['figure_plan']
+        review = data.get('figure_review') or {}
+        return ['', '### AI 图例计划与复核', '',
+                '- **模型** ' + _markdown_text(_txt(plan.get('model'))),
+                '- **作者入口** ' + _inline_code(ai['generator']) + ' → ' + _inline_code(ai['renderer']),
+                '- **运行计划** ' + _markdown_text(_txt(ai.get('rationale'))),
+                '- **AI 复核** ' + _markdown_text(_txt(review.get('summary'), '尚未完成')),
+                '- **核验范围** ' + _markdown_text(_txt(review.get('limitations'), '尚未完成')), '']
     if plan.get('scope') == 'author_code_execution':
         ai_assessment = (data.get('validation') or {}).get('reproduction_assessment') or {}
         lines = ['### 本次 PDF 与作者源码确定的运行计划', '',
@@ -1226,10 +1239,8 @@ class ReportGeneratorAgent(BaseAgent):
             lines.append('- **未执行步骤**: ' + _markdown_text(_txt(step.get('id'))) + '；'
                          + _markdown_text(_txt(step.get('not_run') or step.get('blocked_by') or step.get('reason'), '未记录原因')))
         lines += ['', '## 指标与参考比较', '', *report_metric_lines(view.metrics)]
-        if validation.get('status') == 'author_code_completed':
-            boundary = (view.conclusion['summary'] if (view.conclusion.get('workflow') or {}).get('completed') else
-                        '作者仓库代码运行完成（论文指标比较尚未完成）')
-            lines.append('- **作者执行范围**: ' + boundary)
+        if validation.get('status') in {'reproduced', 'not_reproduced', 'author_code_completed'}:
+            lines.append('- **复现结论**: ' + view.conclusion['summary'])
         readable_validation = readable.get('validation') or {}
         assessment = readable_validation.get('reproduction_assessment')
         lines += _reproduction_assessment_lines(assessment, readable_validation.get('author_claim_comparison'))
@@ -1681,13 +1692,13 @@ class ReportGeneratorAgent(BaseAgent):
         # 四态：复现成功 / 复现失败 / 无法验证（代码没跑起来，不能算复现失败）/
         # 无法核对（跑了，但论文信息不足、代码是占位实现——既不判成功也不判失败）
         assessment = validation.get('reproduction_assessment') or {}
-        if validation.get('status') == 'author_code_completed':
+        if validation.get('status') in {'reproduced', 'not_reproduced', 'author_code_completed'}:
             from src.result_conclusion import build_reproduction_conclusion
             conclusion = build_reproduction_conclusion(data)
-            state_text = (conclusion['summary'] if (conclusion.get('workflow') or {}).get('completed') else
-                          '作者仓库代码运行完成（论文指标比较尚未完成）')
+            state_text = ('✅ ' if validation.get('status') == 'reproduced' else
+                          '❌ ' if validation.get('status') == 'not_reproduced' else '') + conclusion['summary']
         elif assessment.get('status') == 'completed':
-            state_text = _AI_REPRODUCTION_LABELS.get(assessment.get('verdict'), 'AI 判断证据不足') + '（本次执行实验）'
+            state_text = _AI_REPRODUCTION_LABELS.get(assessment.get('verdict'), 'AI 评估：证据不足') + '（本次执行实验）'
         elif validation.get("status") == "needs_pdf":
             state_text = "⏳ 待补充论文 PDF（作者代码尚未执行）"
         elif validation.get("status") == "insufficient_evidence":

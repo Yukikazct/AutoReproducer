@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-16T02:49:49.091609+00:00",
+  "paper": "HyperGCN: A New Method of Training Graph Convolutional Networks on Hypergraphs",
+  "paper_id": "hypergcn-a-new-method-of-training-graph-convolutional-networks-on-hypergraphs",
+  "selected_pdf_sha256": "1aa43c364a73b9b3e533369b1ea43da221dda8b314ded9b31fbe4092637944af",
+  "official_repository": "https://github.com/malllabiisc/HyperGCN",
+  "revision": "de049387d8d8c9fe6ebab83cb4b49cacfd4ed534",
+  "frozen_source_sha256": "79d04154bb37504bfb8d5c86197c100bd9f8c0ecfc15a8fbf48675c3071bb18c",
+  "post_terminal_before_repair_frozen_files_verified": 212,
+  "fresh_browser_acceptance_passed": false,
+  "scientific_reproduction_passed": false,
+  "original_attempt": {
+    "tag": "hypergcn_final_web_20261115",
+    "data_root": "data/recovery/ea7e427997344c16a92bfd8398220afa",
+    "run_id": "repository_38065702b7574d5db8cd8d3c8ba42b03",
+    "outcome": "interrupted_during_dependency_installation_then_orphaned",
+    "original_training_started": false,
+    "optimizer_updates": 0,
+    "final_result_present": false,
+    "final_cleanup_receipt_present": false,
+    "cleanup_release_confirmed": false,
+    "observed_owner_snapshot": {
+      "active": false,
+      "orphaned": true,
+      "record_state": "running"
+    },
+    "note": "The owner disappeared after the overnight interruption. No final cleanup receipt proves release. The original owner/control record was preserved and is excluded from the retry cleanup claim."
+  },
+  "retry": {
+    "tag": "hypergcn_retry_web_20261116",
+    "data_root": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a",
+    "run_id": "repository_93165d30d25546edb2dfa8bf78c2fc41",
+    "model": "deepseek-chat",
+    "state": "ERROR",
+    "validation_status": "execution_failed",
+    "first_author_invocation_failure": "ModuleNotFoundError: No module named 'configargparse'",
+    "automatic_dependency_repair": {
+      "attempts": 1,
+      "package": "configargparse",
+      "source": "actual_missing_module_error",
+      "author_source_modified": false
+    },
+    "second_author_invocation_failure": "hypergcn.py: error: Could not import yaml. It can be installed by running 'pip install PyYAML'",
+    "final_exit_code": 2,
+    "original_training_started": false,
+    "training_completed": false,
+    "epochs_completed": 0,
+    "optimizer_updates": 0,
+    "training_zero_basis": "Both invocations failed at entrypoint import/argument parsing before data loading, model initialization or the original model.train call; completed author observer artifact absent.",
+    "actual_device": null,
+    "plan": {
+      "original_readme_argv": [
+        "python",
+        "hypergcn.py",
+        "--mediators",
+        "True",
+        "--split",
+        "1",
+        "--data",
+        "coauthorship",
+        "--dataset",
+        "dblp"
+      ],
+      "production_planner_argv": [
+        "python",
+        "hypergcn.py",
+        "--mediators",
+        "True",
+        "--split",
+        "1",
+        "--data",
+        "coauthorship",
+        "--dataset",
+        "dblp",
+        "--cuda",
+        "False"
+      ],
+      "native_runs": 1,
+      "native_epoch_cap": 200,
+      "seed": 5,
+      "depth": 2,
+      "dropout": 0.5,
+      "learning_rate": 0.01,
+      "weight_decay": 0.0005,
+      "yaml_gpu": 0,
+      "cuda_false_semantics": "Original type=bool treats the nonempty string False as true. No runtime device was observed because argument parsing failed before data loading/model initialization.",
+      "manual_command_injection": false,
+      "manual_dataset_staging": false
+    },
+    "integrity": {
+      "author_source_files_rehashed_unchanged": 78,
+      "source_packet_text_hash_bindings_verified": 8,
+      "selected_original_dblp_inputs_rehashed": 4,
+      "bundled_input_sha256": {
+        "data/coauthorship/dblp/hypergraph.pickle": "a8dbbed2041a8c1b836cbc29986ca777128eb9d75f2e006da899a801971f3278",
+        "data/coauthorship/dblp/features.pickle": "7d48e64c921fe380402066553a5a1b84c919388b2b6b5efe73a6719f3f394998",
+        "data/coauthorship/dblp/labels.pickle": "8c95becadfa803f4dcfa56d535758619622a5f80ed18b481ab854754cd5927c8",
+        "data/coauthorship/dblp/splits/1.pickle": "d24ed6070f615eb35912bc33a7d1b0271c5e26bf60a89b73df735590ca33fef1"
+      },
+      "experiment_spec_and_observer_match": true,
+      "source_repair_status": "not_applicable"
+    },
+    "paper_comparison_completed": false,
+    "is_reproduced": null,
+    "saved_report_and_structured_records_consistent": true,
+    "cleanup": {
+      "passed": true,
+      "checks_passed": 18,
+      "status": "released",
+      "errors": [],
+      "remaining": [],
+      "remaining_dependency_files": [],
+      "remaining_training_roots": [],
+      "scope": "Retry task only; does not prove cleanup of the earlier orphan."
+    },
+    "browser_delivery": {
+      "acceptance_passed": false,
+      "markdown_download_verified": false,
+      "zip_download_verified": false,
+      "refresh_reconnect_verified": false,
+      "reason": "Browser verifier stopped at execution failure before the delivery/reconnect audit."
+    },
+    "idle_service_stopped_after_task_final": true
+  },
+  "audit": {
+    "checks_passed": 8,
+    "path": ".tmp/acceptance_20261115/hypergcn_retry_audit_verified_20261116.json",
+    "sha256": "932cce4ddfddde356824b2932973e4c620fc0669db40228f3f626c597564f39e",
+    "author_code_or_model_calls_started_by_audit": false,
+    "tool_correction": "Normalize Windows extended path prefix before recording repository-relative artifact references; compare decoded log/result stderr with Windows CRLF normalization and independently validate the execution-supervisor phase trailer (which is not part of result.stderr). Raw log SHA is retained. Earlier audits were preserved; their path/trailer errors were audit-tool issues, not author execution changes."
+  },
+  "limits": [
+    "The native README selects DBLP split 1. The paper Table 4 reference is test error 24.09 +/- 2.0 percent over 100 splits. A single native run cannot establish the paper aggregate.",
+    "No original training completed, no numerical metric pairing or independent checkpoint reload was performed, and no scientific reproduction verdict was produced.",
+    "The unsupported argparse dependency diagnostic exposes a generic missing-package recovery gap. HyperGCN is retired to regression before that product repair; later reruns cannot count as a fresh independent holdout.",
+    "The 79d source freeze was verified after retry termination and before the next authorized generic repair. A later product source hash difference is not attributed to this historical trial."
+  ],
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/audit_hypergcn_retry_20261116.py",
+      "sha256": "b084f528f46c4c5689638e83c8ec60a6d2df4fead16e5b980b76547d7e739993",
+      "bytes": 12637
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_before_dependency_repair_freeze_verified_20261116.json",
+      "sha256": "9da14780534531ad88d0d043d0de40aa4d8095e89d6821ed65de59fcb58c8157",
+      "bytes": 299
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_original_owner_status_20261116.json",
+      "sha256": "814843d75821a3f0a8ae1c30130576f4970586c99a4f2cc8e07b75ed9f3a0513",
+      "bytes": 603
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_retry_audit_20261116.json",
+      "sha256": "bc3f4e3f9df54b00b3c23cf0b27b573e3c2df8b9e865c48f044bf56d742a000e",
+      "bytes": 13421
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_retry_audit_corrected_20261116.json",
+      "sha256": "051520df428c7416918dbe6ff0ebbf0ca395ce7cc143deff015e44f633f84975",
+      "bytes": 14414
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_retry_audit_final_20261116.json",
+      "sha256": "e20efdd73870bbb4f9de458e58395d2a2a7f7fd18a6b05da05d5cd1be68333f5",
+      "bytes": 14607
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_retry_audit_verified_20261116.json",
+      "sha256": "932cce4ddfddde356824b2932973e4c620fc0669db40228f3f626c597564f39e",
+      "bytes": 15365
+    },
+    {
+      "path": ".tmp/acceptance_20261115/hypergcn_retry_service_cleanup_20261116.json",
+      "sha256": "d80c51de4a3175435ec0f00c827351c79636a5bca37a92979a761e9b156a5394",
+      "bytes": 236
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/reports/HyperGCN_A_New_Method_of_Trai_20261116_102504.md",
+      "sha256": "a109ec526460354101454adf45cfd13b788607324030f47b3bf17e9962b144a3",
+      "bytes": 9482
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/.autorepro_repository_runs/3f38d8486d8542f5aa3148726dbb5c2b/train_hypergcn_dblp.stderr.log",
+      "sha256": "47685a77b783f817d90ba5cfe484aad7c422f380ba33de2b012abf5464716ace",
+      "bytes": 534
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/.autorepro_repository_runs/96fa2988f37446e3bb6f89ab943224ae/train_hypergcn_dblp.stderr.log",
+      "sha256": "a7362b7c74c2b49c3c098f579b2e4562a966e81cfc1d927d488b75971457aeaf",
+      "bytes": 2097
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/dataset.json",
+      "sha256": "c71225a3ae42864f4c61278dc751b97732379ff08503512f013c242ada40c4e6",
+      "bytes": 901
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/dependency_repairs.json",
+      "sha256": "d069a33c63eac2d7bb8913285a4615cccbc061806fa5e307a0df6eff53daed9d",
+      "bytes": 2647
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/execution.json",
+      "sha256": "d9601bd8a7f583c98bb85956015886730bf4fd1f9c6a98e1492f4522a2068703",
+      "bytes": 35354
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/experiment_spec.json",
+      "sha256": "6346e16f75d149a107a6bbeea61cd6f2bf5f37d7d81af43daabb1ab593b1fe99",
+      "bytes": 45045
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/repo/_autorepro_capture/config.json",
+      "sha256": "784cf3a75d614209acf0e2e44983eda9a1908e6a76a3ba71df1ad2c8f8a1960e",
+      "bytes": 9707
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/repository.json",
+      "sha256": "bf88f49fce6412ebdef8a0fc5a133483dccde7f9d69de38c55755b4eb517cf8f",
+      "bytes": 9409
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/source_packet.json",
+      "sha256": "4d01c130c1c0ea980f23b34d4860307f4107b58925121f70b51b2b61ea17a49a",
+      "bytes": 91167
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runs/repository_93165d30d25546edb2dfa8bf78c2fc41/source_repair.json",
+      "sha256": "99c01eeca4cadfaf17f4056e7c93efa56cf341e73e10eff2c8e04de4817efd37",
+      "bytes": 1127
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runtime/hypergcn_retry_web_20261116_cleanup.json",
+      "sha256": "5741dd1561e133b57916e5170131f322cfb7e01cf9f84f8f4b0ac779d49c9f7b",
+      "bytes": 5452
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runtime/hypergcn_retry_web_20261116_failure.json",
+      "sha256": "30ab71067a6773fe9e7b18c959edeb94dca676c076a49add02ae2713259757f0",
+      "bytes": 528
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runtime/hypergcn_retry_web_20261116_full_result.json",
+      "sha256": "91774794eced49357bcae72fd82946050aac7778f4bc93e07cd71750ade820eb",
+      "bytes": 1387032
+    },
+    {
+      "path": "data/recovery/0fc4cfe1033d44a88e08f17edda6a91a/runtime/hypergcn_retry_web_20261116_terminal_observation.json",
+      "sha256": "c5709b01eec9d20c083ec394a2a03e8c579205a8018aee28410e4da948c9b0c4",
+      "bytes": 152
+    },
+    {
+      "path": "data/recovery/ea7e427997344c16a92bfd8398220afa/runs/repository_38065702b7574d5db8cd8d3c8ba42b03/run_status.json",
+      "sha256": "e8e5bd4b0645656cd23933d45ec67cad4ae892ef9ea8afb00dbd43be75a0c31f",
+      "bytes": 80
+    },
+    {
+      "path": "data/recovery/ea7e427997344c16a92bfd8398220afa/runtime/progress_1794751486072.jsonl",
+      "sha256": "3f8464bda172738ff8c097e061642b9b25c2f051fd263ce3c35466b13ea43bb5",
+      "bytes": 147812
+    },
+    {
+      "path": "data/runtime/hypergcn_final_20261115_source_freeze.json",
+      "sha256": "3dbca92aa9aa191f2330f52d507f604f3eb23cce4ea7b572c9ab936d0dda31de",
+      "bytes": 33823
+    },
+    {
+      "path": "docs/evidence/hypergcn_screening_20261115.json",
+      "sha256": "a54f9298ed63dbdf783ae464101084749a8d67fab941fb16ac7090b1fc461acd",
+      "bytes": 32729
+    }
+  ]
+}

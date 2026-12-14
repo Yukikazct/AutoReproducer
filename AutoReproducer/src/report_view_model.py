@@ -334,6 +334,42 @@ def _contributions(data):
     return rows
 
 
+def _source_repair_answer(data, conclusion):
+    """Describe the separate compatibility transaction using its actual rerun.
+
+    Compatibility repair also works with intelligent investigation disabled.
+    Its attempts must not be added to that ledger's counts: an enabled ledger
+    can already contain the same physical action.
+    """
+    repair = _map(data.get('source_repair'))
+    if repair.get('requested') is not True:
+        return None
+    attempts = _rows(repair.get('attempts'))
+    executions = [_map(attempt.get('execution')) for attempt in attempts]
+    reruns = sum(execution.get('executed') is True
+                 or _map(execution.get('final')).get('executed') is True
+                 for execution in executions)
+    latest = attempts[-1] if attempts else {}
+    candidate = _map(latest.get('execution'))
+    # A saved "succeeded" label or an accepted patch is not a rerun receipt.
+    candidate_complete = False
+    if candidate.get('executed') is True or _map(candidate.get('final')).get('executed') is True:
+        candidate_complete = build_reproduction_conclusion({'execution': candidate})['execution']['status'] == 'completed'
+    status = repair.get('status')
+    verified = (status == 'succeeded' and latest.get('status') == 'succeeded'
+                and candidate_complete and conclusion['execution']['status'] == 'completed')
+    state = ('原命令重跑完成，兼容修复已验证' if verified else
+             '完成证据不足' if status == 'succeeded' else
+             {'failed': '未解决执行失败', 'exhausted': '修复次数已用尽',
+              'rejected': '补丁未获接受', 'stopped': '已停止', 'interrupted': '已中断',
+              'cleanup_unconfirmed': '进程清理未确认', 'rollback_failed': '回滚失败',
+              'not_needed': '本次无需修复', 'not_applicable': '本次不适用',
+              'not_attempted': '尚未执行修复',
+              'unavailable': '修复暂不可用', 'resource_limit': '达到资源限制',
+              'pending': '等待修复', 'running': '正在修复'}.get(status, '尚无完成记录'))
+    return f'兼容性源码修复：{state}；已记录 {len(attempts)} 轮补丁尝试、{reruns} 轮实际重跑。'
+
+
 @dataclass
 class ReportViewModel:
     version: int
@@ -365,6 +401,10 @@ class ReportViewModel:
         recorded = isinstance(data.get('intelligent_recovery'), dict)
         repair = ('未记录' if not recorded else '本次未启用智能恢复' if recovery.get('enabled') is False else
                   f'实际执行 {executed} 项恢复动作，其中 {verified} 项已验证效果；论文指标单独核验。')
+        source_repair = _source_repair_answer(data, conclusion)
+        if source_repair:
+            repair = repair + ' ' + source_repair if recorded else source_repair
+            recorded = True
         pending = [row.get('check') for row in conclusion['next_steps'] if row.get('check')]
         pending += [str(row['problem']) for row in _rows(recovery.get('unresolved_issues'))
                     if row.get('status') != 'resolved' and row.get('problem')]

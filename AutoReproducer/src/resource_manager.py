@@ -248,7 +248,7 @@ class ResourceManager:
             info["detail"] = "git 不可用，跳过代码下载"
             return info
         try:
-            from src.repository_reproduction import export_repository, resolve_repository_revision
+            from src.repository_sources import export_repository, resolve_repository_revision
 
             repo_dir = (Path(target).absolute() if target else workspace_path(
                 self.data_root, Path("repos") / paper_id /

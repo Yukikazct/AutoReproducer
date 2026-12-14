@@ -562,7 +562,7 @@ class TestResourceFinderFusion:
 
 class TestFetchCodePin:
     def _fake_snapshot(self, tmp_path, monkeypatch):
-        from src import repository_reproduction as reproduction
+        from src import repository_sources as reproduction
 
         resolved = "a" * 40
         requests = []
@@ -599,7 +599,7 @@ class TestFetchCodePin:
         assert payload["archive_sha256"] == "b" * 64
 
     def test_pin_failure_returns_no_usable_source(self, tmp_path, monkeypatch):
-        from src import repository_reproduction as reproduction
+        from src import repository_sources as reproduction
         self._fake_snapshot(tmp_path, monkeypatch)
 
         def fail(*args, **kwargs):

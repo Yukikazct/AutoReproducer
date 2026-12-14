@@ -13,8 +13,8 @@ import pytest
 from discovered_fixtures import PlannedLLM, make_experiment
 from src.discovered_repository_plan import build_evidence_packet, propose_plan
 from src.discovered_repository_runtime import materialize_capture, validate_capture, verify_capture
-from src.method_adapters import read_json, write_json
-from src.repository_reproduction import spec_digest
+from src.artifact_io import read_json, write_json
+from src.repository_sources import spec_digest
 
 
 @pytest.fixture

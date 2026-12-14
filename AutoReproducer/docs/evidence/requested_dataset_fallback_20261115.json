@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "source_sha256": "e2b7a42a287a4c949db8934c7428c2da0cc2e1660fe3caa60d2aaa306b1c6545",
+  "problem": "After invalid model planning, a default literal or inferred author command could ignore an explicitly requested dataset.",
+  "behavior": "Fallback needs an original matching static CLI dataset selection. Known conflicts and unknown selections are rejected. No flags or author training settings are generated or changed.",
+  "generic_data_option": "Recognize original scalar data selectors; preserve dataset/dataset_name precedence. Path values and literal help declaring a path/directory/file keep unknown and do not become dataset labels.",
+  "regression": {
+    "passed": 317,
+    "skipped": 13,
+    "failures": 0,
+    "errors": 0,
+    "source_unchanged": true,
+    "tests": [
+      "tests/test_author_execution_plan.py",
+      "tests/test_author_command_inference.py",
+      "tests/test_author_command_source_review.py",
+      "tests/test_author_command_guide_planning.py",
+      "tests/test_author_entrypoint_recovery.py",
+      "tests/test_author_empty_arguments.py",
+      "tests/test_author_plan_collaboration.py",
+      "tests/test_author_experiment_selection.py"
+    ],
+    "suite": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "13",
+      "tests": "330",
+      "time": "35.881",
+      "timestamp": "2026-11-15T21:54:37.095640+08:00",
+      "hostname": "Yukikazct"
+    },
+    "skip_limit": "Dedicated native CPU/Torch caches were unavailable; skipped native checks are not marked passed."
+  },
+  "real_saved_source_replay": [
+    {
+      "requested_dataset": "ECG",
+      "status": "blocked",
+      "diagnostic": "README/launchers contain no supported literal Python entrypoint. Author command dataset differs from the user request: ETTm1 (requested ECG). Select a matching original invocation; do not change its training settings.; Fallback author command cannot establish the requested dataset from original source: ECG. Select an evidenced matching original invocation; do not change its defaults or training settings."
+    },
+    {
+      "requested_dataset": "ETTm1",
+      "status": "matched_original_default",
+      "argv": [
+        "python",
+        "run_longExp.py"
+      ]
+    },
+    {
+      "requested_dataset": null,
+      "status": "original_fallback_preserved",
+      "argv": [
+        "python",
+        "run_longExp.py"
+      ]
+    }
+  ],
+  "scope": "Static planning repair and regression. FreTS is retired; no new scientific or unused-paper browser acceptance is claimed.",
+  "evidence": [
+    {
+      "path": ".tmp/acceptance_20261115/selection_verified/regression_receipt.json",
+      "sha256": "ebf467922bd411275dede1e2f4976fd8ed64ad1e90e3dd4dd03950482dc8761b",
+      "bytes": 52084
+    },
+    {
+      "path": ".tmp/acceptance_20261115/selection_verified/regression.xml",
+      "sha256": "9a52743d8fc273f98529f30517f5cfcc88c012c542ecadc15880c269eeba7339",
+      "bytes": 60148
+    },
+    {
+      "path": ".tmp/acceptance_20261115/selection_verified/regression.log",
+      "sha256": "144eea1a04e7ad0401f4ecc4c3ca8c989b07e648d327c3b1336c9bdce767f6b2",
+      "bytes": 857
+    },
+    {
+      "path": ".tmp/acceptance_20261115/selection_verified/command.ps1",
+      "sha256": "95617a6623daae5a69547d472cf4ba04ee857ef1783d9d1c1be4f349c8cbffe1",
+      "bytes": 171
+    },
+    {
+      "path": ".tmp/acceptance_20261115/selection_regression.py",
+      "sha256": "95c37f4e4e0d96caf1e236a38d1ff4ccf8540123e4bd3962493cd0b4e7ab673e",
+      "bytes": 4029
+    },
+    {
+      "path": ".tmp/acceptance_20261115/frets_selection_replay_final.json",
+      "sha256": "4b1275bc0ce39a4e2d364c49f3a57752a61749af1d2f2ba9c5b4ce733bba165b",
+      "bytes": 1257
+    },
+    {
+      "path": "data/runtime/selection_final_20261115_source_freeze.json",
+      "sha256": "ecb5f24be2570b2db5d181586757f576581c00c08309f1b9b8e3d55f8ffa0e90",
+      "bytes": 32587
+    }
+  ]
+}
