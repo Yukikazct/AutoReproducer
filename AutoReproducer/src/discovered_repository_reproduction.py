@@ -456,6 +456,13 @@ class DiscoveredRepositoryReproduction:
             'auto': request.get('source_repair_auto', False),
             'editable': request['source_repair_editable'], 'max_rounds': 2,
             'status': 'pending' if request['source_repair'] else 'not_requested'}
+        # 缺口与评分分析需要冻结的评分配置；未传权重时使用报告声明的规则 v1（30/40/30、容差 5%）。
+        from src.reproducibility_analysis import analysis_config
+        try:
+            data['reproducibility_analysis_config'] = analysis_config(request.get('reproducibility_weights'))
+        except ValueError as exc:
+            data['reproducibility_analysis_config'] = analysis_config()
+            data['reproducibility_analysis_config_error'] = str(exc)
         for key in ('reading_coverage', 'reading_batches', 'reading_originals'):
             if key in request:
                 data[key] = deepcopy(request[key])
@@ -534,6 +541,15 @@ class DiscoveredRepositoryReproduction:
                 write_json(run_dir / "experiment_spec.json", {"spec": candidate_plan, "sha256": data["spec_sha256"]})
                 data["paper_info"]["metrics"] = {item["name"]: item["reference"] for item in candidate_plan["metrics"]}
                 data["paper_info"]["required_metrics"] = [item["name"] for item in candidate_plan["metrics"]]
+                # 资源评估只做静态粗预估（解析源码/命令 + 本机容量），在安装与训练前给出
+                # 最少算力/耗时与本机可行性建议；缺少探针按“待确认”呈现，不阻断执行。
+                try:
+                    from src.resource_assessment import assess_resources, normalize_resource_request
+                    data['resource_assessment'] = assess_resources(
+                        normalize_resource_request(request), spec_sha256=data['spec_sha256'],
+                        plan=candidate_plan, packet=candidate_packet, workspace=workspace)
+                except Exception as exc:
+                    data['resource_assessment_error'] = str(exc) or type(exc).__name__
                 candidate_environment = environment_for_plan(candidate_plan)
                 from src.planning_recovery import validate_plan_consistency
                 data['plan_consistency'] = validate_plan_consistency(
@@ -568,6 +584,17 @@ class DiscoveredRepositoryReproduction:
                 from src.outcome_recovery_runtime import recover_outcome
                 recover_outcome(self, request, data, candidate_plan, candidate_packet, candidate_snapshot,
                                 workspace, run_dir, emit, event)
+                # 资源评估改用本次真实运行回执：耗时和内存峰值都来自实际执行的
+                # 作者命令（含进程树采样），不再只给静态推算。
+                try:
+                    from src.resource_assessment import apply_measured_execution
+                    if data.get('resource_assessment'):
+                        apply_measured_execution(data['resource_assessment'],
+                                                 data.get('execution') or {}, plan=candidate_plan)
+                        write_json(run_dir / 'resource_measurement.json',
+                                   data['resource_assessment'])
+                except Exception as exc:
+                    data['resource_measurement_error'] = str(exc) or type(exc).__name__
 
             index = 0
             while index < len(unique) and index < 3:

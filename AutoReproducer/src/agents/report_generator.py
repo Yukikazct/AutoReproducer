@@ -1695,8 +1695,13 @@ class ReportGeneratorAgent(BaseAgent):
         if validation.get('status') in {'reproduced', 'not_reproduced', 'author_code_completed'}:
             from src.result_conclusion import build_reproduction_conclusion
             conclusion = build_reproduction_conclusion(data)
-            state_text = ('✅ ' if validation.get('status') == 'reproduced' else
-                          '❌ ' if validation.get('status') == 'not_reproduced' else '') + conclusion['summary']
+            # 状态行必须自己点明数值判定；conclusion['summary'] 只说明作者代码
+            # 跑完并达到参考值，单看会读成执行级别结论。
+            verdict = (('✅ 选定论文实验数值复现通过' if execution.get('mode') == 'repository'
+                        else '✅ 论文数值核验通过') + '：'
+                       if validation.get('status') == 'reproduced' else
+                       '❌ ' if validation.get('status') == 'not_reproduced' else '')
+            state_text = verdict + conclusion['summary']
         elif assessment.get('status') == 'completed':
             state_text = _AI_REPRODUCTION_LABELS.get(assessment.get('verdict'), 'AI 评估：证据不足') + '（本次执行实验）'
         elif validation.get("status") == "needs_pdf":

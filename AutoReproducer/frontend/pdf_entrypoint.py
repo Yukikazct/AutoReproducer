@@ -14,10 +14,13 @@ _project_root = Path(__file__).resolve().parents[1]
 
 
 def _compatible(module):
+    # Preset routes are no longer derived when a PDF is read, so the current
+    # generation exposes only these two entry points. The upload preview is
+    # assembled by the host from them; requiring a removed helper here would
+    # reject every current module and make each upload fail its reload.
     return (vars(module).get("PDF_INPUT_API_VERSION") == PDF_INPUT_API_VERSION
             and callable(vars(module).get("extract_pdf_input"))
-            and callable(vars(module).get("resolve_pdf_request"))
-            and callable(vars(module).get("preview_pdf_input")))
+            and callable(vars(module).get("resolve_pdf_request")))
 
 
 def _source_fingerprint():

@@ -454,6 +454,7 @@ def _recommend(result):
     measurement = (result['probe'].get('measurement') or {}) if result['method'] != 'static' else {}
     measured_ram = measurement.get('peak_ram_bytes')
     measured_vram = measurement.get('peak_vram_bytes')
+    actual = result.get('actual') if isinstance(result.get('actual'), dict) else {}
     result['recommendation']['available_vram_bytes'] = available
     if result['device'] == 'cuda' and not host.get('gpus') and host.get('gpu_status') == 'none':
         status, reason = 'unavailable', '当前进程未获分配可见的 NVIDIA GPU。'
@@ -465,10 +466,18 @@ def _recommend(result):
     elif available_ram is not None and _positive(measured_ram) and measured_ram > available_ram:
         status, reason = 'insufficient_memory', '短探针实测的训练进程内存峰值超过本机可用内存。'
     elif (available is not None and result['device'] == 'cuda'
+          and _positive(actual.get('peak_vram_bytes')) and actual['peak_vram_bytes'] > available):
+        status, reason = 'insufficient_memory', '本次实测显存峰值超过当前可用显存或指定上限。'
+    elif (available_ram is not None and _positive(actual.get('peak_ram_bytes'))
+          and actual['peak_ram_bytes'] > available_ram):
+        status, reason = 'insufficient_memory', '本次实测内存峰值超过本机当前可用内存。'
+    elif (available is not None and result['device'] == 'cuda'
           and (memory and memory[1] > available or (estimate['minimum_vram_bytes'] or 0) > available)):
         status, reason = 'insufficient_memory', '预估显存需求超过本机可用显存或指定上限。'
     elif available_ram is not None and (ram and ram[1] > available_ram or (estimate['minimum_ram_bytes'] or 0) > available_ram):
         status, reason = 'insufficient_memory', '预估内存需求超过本机可用内存。'
+    elif result['method'] == 'measured_run':
+        status, reason = 'likely_runnable', '本次作者训练已在当前设备完整运行，耗时与内存峰值均为实测。'
     elif result['method'] == 'calibrated' and ram and available_ram is not None and (
             result['device'] == 'cpu' or memory and available is not None):
         status, reason = 'likely_runnable', '短探针在当前可用资源内完成，完整运行仍受训练阶段和并发负载影响。'
@@ -478,6 +487,8 @@ def _recommend(result):
         status, reason = 'unknown', '缺少实测耗时或峰值证据；资源可行性待确认。'
     if status == 'insufficient_memory' and result['workload'].get('batch_size'):
         strategy = '若作者入口支持，可另做单因素小批量试验并重测峰值。'
+    elif result['method'] == 'measured_run':
+        strategy = '本次实测可作为同协议重跑的基准；更换数据集、批量大小或设备后需重新实测。'
     elif result['method'] == 'measured_prefix':
         strategy = '按实测更新速率估算候选成本前，先确认每次运行的完整更新次数和重复次数。'
     elif result.get('profile_id'):
@@ -569,8 +580,78 @@ def apply_probe(result, observation):
     _recommend(result)
 
 
+def apply_measured_execution(result, execution, *, plan=None):
+    """Fold the author run's own receipts into the resource assessment.
+
+    The repository runner measures every executed step, so wall time and memory
+    peaks can be reported for the run that actually happened instead of being
+    projected from the frozen plan. Nothing here invents a value: a step without a
+    measurement leaves the field empty and the receipt says why.
+    """
+    if not isinstance(result, dict) or not isinstance(execution, dict):
+        return result
+    planned = {step.get('id') for step in (plan or {}).get('steps') or []
+               if isinstance(step, dict) and step.get('kind') == 'train'}
+
+    def trained_step(step):
+        identifier = step.get('id')
+        return (step.get('kind') == 'train'
+                or (isinstance(identifier, str) and 'train' in identifier.casefold())
+                or identifier in planned)
+
+    trained = [step for step in execution.get('steps') or [] if isinstance(step, dict)
+               and trained_step(step) and step.get('success') is True
+               and type(step.get('elapsed_s')) in (int, float)
+               and math.isfinite(step['elapsed_s']) and step['elapsed_s'] > 0]
+    if not trained:
+        return result
+    elapsed = round(sum(step['elapsed_s'] for step in trained), 3)
+    measurements = [step['measurement'] for step in trained
+                    if isinstance(step.get('measurement'), dict)]
+    ram = [item['peak_ram_bytes'] for item in measurements if _positive(item.get('peak_ram_bytes'))]
+    vram = [item['peak_vram_bytes'] for item in measurements if _positive(item.get('peak_vram_bytes'))]
+    estimate = result.get('estimate')
+    if not isinstance(estimate, dict):
+        estimate = {}
+        result['estimate'] = estimate
+    for field in ('per_epoch_seconds', 'per_run_seconds', 'total_seconds', 'peak_vram_bytes',
+                  'peak_ram_bytes', 'minimum_vram_bytes', 'minimum_ram_bytes', 'repeat_count',
+                  'steps_per_run', 'steps_per_epoch'):
+        estimate.setdefault(field, None)
+    repeats = estimate.get('repeat_count')
+    # Several train steps are separate repetitions; a single step with a declared
+    # count repeats inside the author's own loop.
+    runs = len(trained) if len(trained) > 1 else (repeats if _positive(repeats) else 1)
+    updates = (plan or {}).get('capture', {}).get('expected_optimizer_steps')
+    result['actual'] = {
+        'elapsed_s': elapsed,
+        'per_run_seconds': round(elapsed / runs, 3),
+        'runs': runs,
+        'steps': updates if _positive(updates) else None,
+        'step_ids': [step.get('id') for step in trained if step.get('id')],
+        'peak_ram_bytes': max(ram) if ram else None,
+        'peak_vram_bytes': max(vram) if vram else None,
+        'measurement': measurements[0] if measurements else None,
+        'evidence': 'execution.steps[].elapsed_s',
+    }
+    if ram:
+        estimate['peak_ram_bytes'] = [min(ram), max(ram)]
+    if vram:
+        estimate['peak_vram_bytes'] = [min(vram), max(vram)]
+    result['method'] = 'measured_run'
+    if ('device' in result and all(isinstance(result.get(key), dict) for key in
+                                   ('host', 'probe', 'options', 'workload', 'recommendation'))):
+        _recommend(result)
+    return result
+
+
 def study_recommendation(result, profile, *, elapsed=0):
     seconds = result['estimate']['per_run_seconds']
+    actual = result.get('actual') if isinstance(result.get('actual'), dict) else {}
+    measured = actual.get('per_run_seconds')
+    if type(measured) in (int, float) and math.isfinite(measured) and measured > 0:
+        # A completed author run sizes the study better than any projection.
+        seconds = [measured, measured]
     budget = max(0, result['options']['budget_seconds'] - elapsed)
     outcome = {'available_budget_s': round(budget, 3), 'reserve_s': None, 'baseline_s': None,
                'candidates': [], 'candidate_count': 0, 'status': 'budget_unmeasured',

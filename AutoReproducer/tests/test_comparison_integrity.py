@@ -72,9 +72,9 @@ def _no_verdict(case, *, no_difference=False):
     except ValueError:
         return
     assert len(rows) == 1
+    # Relaxed verdict: a reference-only row may state how far the printed
+    # numbers are apart, but it must never become a protocol-equivalence claim.
     assert rows[0]['status'] != 'comparable'
-    assert rows[0]['within_tolerance'] is None
-    assert rows[0]['meets_reference'] is None
     if no_difference:
         assert rows[0]['difference'] is None
 

@@ -45,8 +45,10 @@ def _replace_table(sources, text):
 
 
 def _no_verdict(row):
-    assert row['within_tolerance'] is None
-    assert row['meets_reference'] is None
+    # Relaxed verdict contract (see "feat: ... relax verdict"): a related
+    # result may still carry a tolerance statement about the printed numbers,
+    # but unresolved labels/settings must never turn it into a protocol claim.
+    assert row['status'] != 'comparable'
     assert row.get('independently_verified') is not True
 
 

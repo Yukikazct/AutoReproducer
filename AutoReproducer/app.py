@@ -44,6 +44,7 @@ from frontend import progress_state
 if getattr(progress_state, "PROGRESS_VIEW_VERSION", 0) != 6:
     progress_state = importlib.reload(progress_state)
 from frontend.report_renderer import render_report, report_downloads
+from frontend.assessment_panels import render_assessment_panels
 from src.report_revisions import (can_regenerate_report, needs_report_upgrade,
                                   regenerate_report, resolve_report_revision)
 from frontend.llm_config import (
@@ -59,7 +60,7 @@ if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 5:
     repository_entrypoint = importlib.reload(repository_entrypoint)
 
 # Only refresh the small loader. Older active pipeline modules keep their globals.
-if pipeline_entrypoint.BACKEND_API_VERSION != 13:
+if pipeline_entrypoint.BACKEND_API_VERSION != 17:
     pipeline_entrypoint = importlib.reload(pipeline_entrypoint)
 
 _pipeline_backend = pipeline_entrypoint.load_backend_pipeline()
@@ -71,6 +72,7 @@ from frontend.history_manager import (
     cleanup_runtime,
     delete_deps_cache,
     cleanup_deps_cache,
+    count_open_resource_operations,
     dependency_maintenance_status,
     list_resource_events,
     format_size,
@@ -936,6 +938,9 @@ with tab2:
         # 面板在真实浏览器里代码不可见，改回原生 Markdown 渲染。
         result = st.session_state.result
         report_path = result.get("report_path") or result["data"].get("report_path")
+        # 五项评估的网页可视化先于正文展示；与下载报告同源于 ReportViewModel。
+        if render_assessment_panels(result, st_module=st):
+            st.markdown("---")
         render_report(report, report_path, st_module=st)
         report_downloads(result, key="current_report", st_module=st,
                          data_root=get_project_data_dir())
@@ -1051,9 +1056,9 @@ def render_history():
         st.caption("存储占用为上次统计结果；安装或训练后可点击刷新更新。")
         events = list_resource_events(limit=100)
         inventory = snapshot["inventory"]
-        running = [e for e in events if e.get("state") == "running"]
-        if running:
-            st.warning(f"当前有 {len(running)} 个资源操作进行中")
+        open_operations = count_open_resource_operations(limit=100)
+        if open_operations:
+            st.warning(f"当前有 {open_operations} 个操作尚无结束记录")
         else:
             st.caption("当前没有正在记录的下载或依赖安装操作")
         if inventory:

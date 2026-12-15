@@ -1,4 +1,6 @@
 """Assessment text must show only the evidence a run actually collected."""
+import pytest
+
 from src.assessment_report import assessment_lines
 from src.reproducibility_analysis import analysis_config, build_analysis, metric_scope
 
@@ -184,3 +186,72 @@ def test_web_preview_hides_block_markers_that_downloads_retain():
     visible = report_display_text(report)
     assert 'autoreproducer-assessment' not in visible
     assert '## 可复现性评分' in visible
+
+
+def _reference_only_run():
+    """One run that matches the paper's number but was never verified comparable."""
+    comparisons = [{'metric': 'accuracy', 'status': 'reference_only', 'difference': 0.0,
+                    'relative_difference': 0.0, 'difference_unit': 'percentage_points',
+                    'reference': {'value': 81.0, 'unit': 'percent', 'split': 'test'},
+                    'actual': {'id': 'm1', 'value': 81.0, 'unit': 'percent', 'split': 'test'}}]
+    return comparisons, [_record('m1', 'cora', 81.0)]
+
+
+def test_score_section_states_why_each_check_stays_unscored():
+    comparisons, records = _reference_only_run()
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': _analysis(
+        comparisons, records, status='completed')}))
+    # A whole dimension without evidence still names the check that stayed unscored.
+    assert '指标偏差　权重 40，本维度暂无评分证据' in text
+    assert ('accuracy（cora · 测试集） · 待核对（权重 40）：已记录差值 0 个百分点、'
+            '相对偏差 +0.00%；按 5% 容差直接判定会通过，但可比性为“仅参考差值”，故不计分') in text
+    # A partly scored dimension explains the one check that stayed unscored.
+    assert '原始作者命令完整退出 · 待核对（权重 15）' in text
+    assert '本次运行未在这些记录里留下可判定的结论' in text
+    # The section also names the records that would turn the gap into a score.
+    assert '证据覆盖率 15% 对应 4 个待核对检查项' in text
+    assert '补齐运行设备的论文取值或本次运行记录' in text
+    assert '补齐数值精度的论文取值或本次运行记录' in text
+    assert '使“仅参考差值”的行转为可比较' in text
+
+
+def test_metric_header_puts_a_fraction_output_on_the_paper_scale():
+    comparisons, records = _reference_only_run()
+    comparisons[0]['actual'] = {'id': 'm1', 'value': .81, 'unit': 'fraction', 'split': 'test'}
+    line = '\n'.join(assessment_lines({'reproducibility_analysis': _analysis(
+        comparisons, [{**_record('m1', 'cora', .81), 'unit': 'fraction'}])}))
+    # 81.0 against 0.81 reads like a 100× error until the record's unit is quoted.
+    assert '论文 81.0 / 本次 0.81（按小数记录，折合 81%）' in line
+    assert '实测减论文 +0 个百分点' in line
+
+
+def test_completed_run_quotes_measured_time_and_peaks_instead_of_a_projection():
+    from src.resource_assessment import apply_measured_execution
+
+    resources = {'estimate': {'repeat_count': 2, 'peak_ram_bytes': None, 'peak_vram_bytes': None},
+                 'host': {'logical_cpus': 8, 'available_ram_bytes': 32 * 1024**3, 'gpus': []},
+                 'device': 'cpu', 'probe': {'status': 'not_requested'}, 'workload': {},
+                 'method': 'static', 'options': {}, 'recommendation': {}}
+    execution = {'steps': [{'id': 'train', 'kind': 'train', 'success': True, 'elapsed_s': 42.5,
+                            'measurement': {'status': 'measured', 'peak_ram_bytes': 512 * 1024**2,
+                                            'peak_vram_bytes': None}}]}
+    apply_measured_execution(resources, execution,
+                             plan={'capture': {'expected_optimizer_steps': 400}})
+    text = '\n'.join(assessment_lines({'resource_assessment': resources}))
+    assert '本次完整运行实测耗时 42.50 秒' in text and '共 400 步' in text
+    assert '覆盖 2 次重复，单次约 21.25 秒' in text
+    assert '进程峰值内存 512.00 MiB' in text and '本次在 CPU 上执行，显存不适用' in text
+    assert '总耗时 待估' not in text and '待定' not in text
+    assert resources['method'] == 'measured_run'
+    assert resources['actual']['per_run_seconds'] == pytest.approx(21.25)
+
+
+def test_a_run_without_receipts_does_not_claim_measured_costs():
+    from src.resource_assessment import apply_measured_execution
+
+    resources = {'estimate': {'per_run_seconds': None, 'total_seconds': None},
+                 'host': {}, 'device': 'cpu', 'probe': {'status': 'not_requested'},
+                 'workload': {}, 'method': 'static', 'options': {}, 'recommendation': {}}
+    execution = {'steps': [{'id': 'train', 'kind': 'train', 'success': False, 'elapsed_s': 3.0}]}
+    apply_measured_execution(resources, execution)
+    assert 'actual' not in resources and resources['method'] == 'static'
