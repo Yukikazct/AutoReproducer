@@ -184,8 +184,11 @@ def _processed_matches(observation, expected):
         tensor = tensors.get(name)
         checks[name] = None
         if tensor is not None:
+            digests = [expected[name + '_sha256']]
+            if name == 'feat' and 'feat_svml_sha256' in expected:
+                digests.append(expected['feat_svml_sha256'])
             checks[name] = (isinstance(tensor, dict) and tensor.get('dtype') == dtype
-                            and tensor.get('shape') == shape and tensor.get('sha256') == expected[name + '_sha256'])
+                            and tensor.get('shape') == shape and tensor.get('sha256') in digests)
     for field in ('num_nodes', 'num_features', 'num_classes', 'num_edges'):
         value = observation.get(field)
         checks[field] = value == expected[field] if type(value) is int else None
@@ -240,7 +243,10 @@ def audit_dgl_benchmark(source):
             topology_results.extend(checks[field] for field in ('num_nodes', 'num_edges', 'edge_index'))
             for field, matches in checks.items():
                 if matches is False:
-                    processed_mismatches.append({'observation_index': index, 'field': field})
+                    mismatch = {'observation_index': index, 'field': field}
+                    if field in ('feat', 'label') and isinstance(tensors.get(field), dict):
+                        mismatch['observed_sha256'] = tensors[field].get('sha256')
+                    processed_mismatches.append(mismatch)
         masks_match = False if mask_mismatches else True if masks_observed else None
         tensors_match = _combined_match(tensor_results)
         topology_match = _combined_match(topology_results)

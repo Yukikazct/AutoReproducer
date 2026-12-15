@@ -90,11 +90,7 @@ jobs:
           --junitxml=native-tests.xml
       - name: Run DGL native selection
         if: matrix.family == 'dgl'
-        run: |
-          # DGL normalizes Cora with float32 np.power. NumPy 1.26's Linux
-          # AVX-512 SVML path can round differently from the pinned scalar digest.
-          if ($IsLinux) { $env:NPY_DISABLE_CPU_FEATURES = 'AVX512_SKX' }
-          python -m pytest -q -ra tests/test_dgl_runtime_dataset_evidence.py --junitxml=native-tests.xml
+        run: python -m pytest -q -ra tests/test_dgl_runtime_dataset_evidence.py --junitxml=native-tests.xml
       - name: Reject skipped or empty native selection
         run: python scripts/verify_native_runtime.py --junit native-tests.xml
       - name: Preserve native evidence

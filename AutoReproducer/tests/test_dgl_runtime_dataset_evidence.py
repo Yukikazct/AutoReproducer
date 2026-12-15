@@ -176,6 +176,25 @@ def test_old_native_receipt_preserves_partial_evidence_and_transforms_are_explai
     assert '固定基准逐边拓扑**: 未知' in report and '取样时执行的变换' in report and '边方向' in report
 
 
+def test_cora_accepts_only_pinned_feature_matrices_and_checks_shape_and_dtype():
+    from src.runtime_dataset_reference import audit_dgl_benchmark, REFERENCE
+
+    record = json.loads((Path(__file__).parents[1] / 'docs/evidence/dgl_cora_observation_20261016.json')
+                        .read_text(encoding='utf-8'))['observation']
+    source = {'kind': 'author_runtime', 'verified': True, 'loader': record['declaration'], 'observations': [record]}
+    tensor = record['tensor_evidence']['feat']
+    digest = REFERENCE['cora']['feat_svml_sha256']
+    assert tensor['sha256'] != digest
+    tensor['sha256'] = digest
+    assert audit_dgl_benchmark(source)['processed_tensors_match'] is True
+    for change in ({'sha256': '0' + digest[1:]}, {'dtype': 'torch.float64'}, {'shape': [1433, 2708]}):
+        record['tensor_evidence']['feat'] = {**tensor, **change}
+        result = audit_dgl_benchmark(source)
+        assert result['status'] == 'mismatch'
+        assert result['processed_tensors_match'] is False
+        assert result['processed_mismatches'][0]['field'] == 'feat'
+
+
 def test_native_cache_with_altered_training_inputs_preserves_the_source_but_fails_benchmark(tmp_path, native_cora):
     import shutil
 
