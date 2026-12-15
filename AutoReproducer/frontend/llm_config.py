@@ -14,7 +14,7 @@ import os
 from src.llm.llm_client import LLMClient
 
 DEFAULT_BASE_URL = "https://api.deepseek.com"
-DEFAULT_MODEL = "deepseek-chat"
+DEFAULT_MODEL = "deepseek-flash"
 
 CONNECT_TEST_TIMEOUT = 20  # 连接测试用较短超时，避免长时间挂起
 

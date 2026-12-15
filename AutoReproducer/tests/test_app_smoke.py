@@ -42,7 +42,9 @@ def test_mock_mode_panel_renders():
     assert link.disabled is True
 
 
-def test_real_mode_is_default_and_enables_inputs_and_button():
+def test_real_mode_is_default_and_enables_inputs_and_button(monkeypatch):
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.setattr("src.local_llm_settings.load_local_llm_settings", lambda: None)
     at = _app()
     at.run()
     assert at.sidebar.toggle[0].value is False
@@ -52,10 +54,11 @@ def test_real_mode_is_default_and_enables_inputs_and_button():
     assert inputs["API 地址（OpenAI 兼容）"].disabled is False
     assert inputs["API Key"].disabled is False
     assert inputs["模型名称"].disabled is False
+    assert inputs["模型名称"].value == "deepseek-flash"
     # 生效配置摘要（默认回退值）
     captions = " ".join(c.value for c in at.sidebar.caption)
     assert "当前生效" in captions
-    assert "deepseek-chat" in captions
+    assert "deepseek-flash" in captions
     # 连接测试按钮可用
     btns = at.sidebar.button
     link = next(b for b in btns if "测试 AI 连接" in b.label)

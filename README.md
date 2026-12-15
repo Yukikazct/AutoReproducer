@@ -1,371 +1,125 @@
 # AutoReproducer
 
-面向 **Windows 桌面浏览器**的论文复现实验工作台。使用 Streamlit 提供界面，由多 Agent 组织论文阅读、代码定位、环境准备和执行，并保存命令、日志、指标与报告。
+**AutoReproducer 是面向机器学习论文的自动复现系统。** 用户上传论文 PDF，系统查找作者公开的代码，在本地运行选定实验，将实测指标与论文表格逐项比较，并生成可供复核的实验报告。
 
-当前入口是**上传论文 PDF 运行作者代码**，由 LLM API 规划作者仓库与命令并比较论文指标；也提供无需 API 的 Mock 演示。
+项目的研究目标是减少复现实验中的手工操作，并让研究者能够从报告中的每项结果追溯到论文原文、代码版本和运行日志。
 
-> **当前能力范围**：真实运行显示“代码运行完成”时，表示作者代码正常结束、所属进程完成清理。运行后会把作者实际输出与论文指标比较；**作者代码运行完成且实测指标达到论文参考值即判定复现成功**。当前网页任务使用本地受控进程。模块与实际调用链见[当前架构](AutoReproducer/docs/current_architecture.md)。
+## 复现方法
 
-[快速开始](#快速开始) · [模型配置](#模型配置) · [使用流程](#使用流程) · [依赖与文件管理](#依赖与文件管理) · [开发与测试](#开发与测试) · [更多文档](#更多文档)
+系统采用多智能体协作架构。负责论文阅读、代码检索、实验规划和故障分析的智能体默认调用同一个大语言模型 **DeepSeek Flash**（`deepseek-flash`）。论文中的实验模型由作者代码在本地训练和评估。
+
+| 阶段 | 处理方法 | 保存的记录 |
+| --- | --- | --- |
+| 论文解析 | 提取正文和表格，识别方法、数据集、评价指标与代码链接 | 论文页码、原文及 Markdown |
+| 实验规划 | 固定作者仓库版本，结合使用说明、源码和参数定义确定运行命令 | 代码版本、依赖清单、命令及参数 |
+| 本地执行 | 在独立 Python 环境中运行作者代码，遇到兼容性错误时在副本中修复并重试 | 运行日志、修复补丁、实测指标 |
+| 结果比较 | 大语言模型定位论文中的对应数值，程序核对引文、换算单位并计算差值 | 指标对照表、实验设置差异、复现结论 |
+
+**复现判定**　作者代码正常结束后，系统逐项比较实验指标。实测结果优于论文参考值或相对误差不超过 **5%**，该项即达标。系统完成至少一项有效比较且各项均达标时，判定所选实验复现成功。
+
+## 实验结果
+
+2026 年 12 月，项目组在 Cora 引文网络上复现了三项节点分类实验。下表列出测试准确率，差值为实测值减去论文参考值。
+
+| 实验方法 | 论文参考值 | 实测值 | 差值（百分点） | 实验记录 |
+| --- | ---: | ---: | ---: | --- |
+| [SGC](https://arxiv.org/abs/1902.07153) | 表 2 · 81.0% | 81.00%（单次） | 0.00 | [2026-12-14](AutoReproducer/docs/evidence/sgc_cora_20261214.json) |
+| [GCN + ValidUtil](https://arxiv.org/abs/2205.14403) | 表 2 · 85.8% | 85.61%（10 次均值） | −0.19 | [2026-12-12](AutoReproducer/docs/evidence/igb_validutil_cora_browser_round6_20261212.json) |
+| [ChebNetII](https://arxiv.org/abs/2202.03580) | 表 6 · 82.42% | 82.44%（10 次均值） | +0.02 | [2026-12-02](AutoReproducer/docs/evidence/issue30_browser_regression_20261202.json) |
+
+以 **GCN + ValidUtil** 为例，系统在独立进程中重新加载 10 个训练好的模型，每个模型评估 1,000 个测试节点。共 10,000 次预测，其中 8,561 次正确，平均准确率为 **85.61%**。
+
+SGC 实验使用 `deepseek-chat` 规划运行命令，单次准确率与论文报告的 10 次均值相同。ChebNetII 实验使用 `deepseek-flash`，10 次运行的平均准确率比论文值高 0.02 个百分点。
 
 ## 快速开始
 
-### 环境要求
+### 启动工作台
 
-- 当前支持与验收目标为 **Windows**，推荐 **64 位 CPython 3.12**，也支持 3.11；其他系统不在当前交付范围。
-- 安装 Git；首次取得作者源码、数据和依赖需要联网。
-- 论文阅读、作者仓库规划和指标比较需要可用的 OpenAI 兼容 LLM API。
-- 作者仓库使用本地受控进程，训练依赖由隔离环境自动准备。
-
-本 README 位于仓库根目录（外层）；应用目录是其下包含 `app.py` 的 `AutoReproducer\`。除注明“当前在外层目录”的示例外，后文命令均在应用目录中执行。
-
-### Windows PowerShell
-
-**情况 1：已经安装过，当前在 `AutoReproducer` 目录。**
+源码版使用 Windows、Git 和 64 位 Python 3.12。在仓库根目录打开 PowerShell，首次运行时执行以下命令。使用 Python 3.11 时将 `-3.12` 改为 `-3.11`。
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
-```
-
-**情况 2：已经安装过，当前在外层目录。**
-
-```powershell
-Set-Location AutoReproducer -ErrorAction Stop
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
-```
-
-**情况 3：第一次安装，当前在 `AutoReproducer` 目录。缺少虚拟环境或 `streamlit` 时也用这段。**
-
-```powershell
+Set-Location .\AutoReproducer -ErrorAction Stop
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
 ```
 
-**情况 4：第一次安装，当前在外层目录。**
+打开 <http://localhost:8501>。以后在包含 `app.py` 的目录执行最后一行即可启动。使用 [Windows 安装版](packaging/windows/README.md) 时，从开始菜单打开 AutoReproducer。
 
-```powershell
-Set-Location AutoReproducer -ErrorAction Stop
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
-```
+### 运行一次实验
 
-**情况 5：没有 Python 3.12，已安装 Python 3.11。**
+1. 展开侧栏 **LLM API 配置**，填写 [DeepSeek API Key](https://platform.deepseek.com/)，点击 **测试 AI 连接**。默认地址为 `https://api.deepseek.com`，默认模型为 `deepseek-flash`。
+2. 上传 [SGC 示例论文](AutoReproducer/examples/papers/pdf/sgc_1902.07153_holdout_01.pdf)，将 **语料对照** 保持为“无”。可在 **实验方法 / 模型** 中填写 `SGC`，在 **实验数据集** 中填写 `Cora`，留空则由系统选择实验。
+3. 点击 **开始复现**。在 **流水线状态** 查看执行进度，在 **复现报告** 查看指标对照表，下载 Markdown 报告或 ZIP 证据包。
 
-当前在 `AutoReproducer` 目录：
+仅演示流程时，在 **运行环境** 中开启 **Mock 演示模式**，上传 PDF 后即可使用模拟响应运行，无需 API Key。
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
-```
+<details>
+<summary>模型配置与运行环境</summary>
 
-当前在外层目录：
+系统通过 OpenAI 兼容的 Chat Completions 接口调用模型。侧栏“当前生效”显示实际请求的模型名和服务地址。网页依次采用非空界面输入、环境变量、本地配置文件和内置默认值。
 
-```powershell
-Set-Location AutoReproducer -ErrorAction Stop
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
-```
-
-**情况 6：8501 端口被占用，改用 8502。** 如果 <http://localhost:8501> 已经是本应用，直接使用该页面即可。
-
-当前在 `AutoReproducer` 目录：
-
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
-```
-
-当前在外层目录：
-
-```powershell
-Set-Location AutoReproducer -ErrorAction Stop
-.\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8502
-```
-
-PowerShell 安装步骤逐行执行，上一行成功后再执行下一行。改用 8502 后打开 <http://localhost:8502>。Python 3.11 和 3.12 都没有安装时，先安装 [Python 3.12](https://www.python.org/downloads/release/python-31210/)，再执行情况 3 或 4。
-
-### 打开页面与停止服务
-
-默认打开 <http://localhost:8501>。保持终端打开，按 `Ctrl+C` 停止服务。上面的命令都无需激活虚拟环境。
-
-**第一次体验**：先完成下方模型 API 配置，再上传 PDF；只看界面和流程时，可开启 Mock 演示模式。
-
-## 模型配置
-
-### DeepSeek 实际使用哪个模型
-
-项目通过 **OpenAI 兼容的 Chat Completions API** 调用模型，不在本地部署 DeepSeek。实际请求的 `model` 字段等于当前生效的 `LLM_MODEL`；网页“LLM API 配置”底部会显示生效模型与地址。
-
-需要区分代码默认值和服务商的模型版本：
-
-| 项目 | 当前情况 |
-| --- | --- |
-| 网页内置 API 地址 | `https://api.deepseek.com` |
-| 网页内置模型名 | `deepseek-chat`，仍是代码中的旧默认值 |
-| DeepSeek 当前公开模型名 | `deepseek-flash`、`deepseek-v4-pro` |
-| 官方模型版本对应关系 | `deepseek-flash` → **DeepSeek-V4.1-Flash**；`deepseek-v4-pro` → **DeepSeek-V4-Pro-0813** |
-
-以上官方模型信息核对于 **2026-10-13**，来源：[DeepSeek 首次调用 API](https://api-docs.deepseek.com/zh-cn/)与[模型说明](https://api-docs.deepseek.com/zh-cn/quick_start/pricing)。服务商可能更新别名对应的模型；旧文档中的 `deepseek-chat = V3`、`deepseek-reasoner = R1` 不能继续作为当前版本说明。
-
-新配置可参考官方当前模型名，例如在侧栏将“模型名称”改为 `deepseek-flash`。**项目尚未对这些新模型完成真实 API 验收**，这里记录的是官方配置参考；代码不会自动把旧默认值替换为新模型。本项目也没有单独设置 DeepSeek 的 `thinking` / `reasoning_effort` 参数，不能把填写模型名等同于配置思考模式。
-
-### 在网页中配置
-
-1. 在 [DeepSeek 开放平台](https://platform.deepseek.com/)创建 API Key。
-2. 展开侧栏“LLM API 配置”，填写 API 地址、API Key 和模型名称。
-3. 点击“测试 AI 连接”检查响应；这是一次真实 API 请求，会使用服务额度。
-
-也可以连接其他提供兼容 Chat Completions 接口的服务，填写对应的地址、密钥与模型名。地址填写 API 根地址或 `/v1`、`/v2` 前缀地址，**不要填写完整的 `/chat/completions` 地址**；客户端会自行拼接。
-
-### 保存配置
-
-可在应用目录 `AutoReproducer/` 内新建 `.streamlit/secrets.toml`，使用顶层字段：
+源码版可在 `AutoReproducer/.streamlit/secrets.toml` 保存以下配置。安装版的配置文件位于 `%LOCALAPPDATA%\AutoReproducer\.streamlit\secrets.toml`。
 
 ```toml
 LLM_BASE_URL = "https://api.deepseek.com"
-LLM_API_KEY = "替换为你的 API Key"
 LLM_MODEL = "deepseek-flash"
+LLM_API_KEY = "替换为你的 API Key"
 ```
 
-该文件已被 Git 忽略。网页会读取它。直接使用 Python 编程接口时，需自行调用 `load_local_llm_settings()` 或传入配置。项目**不会自动加载 `.env` 文件**。
+普通请求默认超时 120 秒，单次输出上限为 8,192 个 token，可分别通过环境变量 `LLM_TIMEOUT` 和 `LLM_MAX_TOKENS` 调整。连接测试会发出一次真实请求。
 
-也可在启动服务前设置环境变量。Windows PowerShell：
+真实运行会向配置的模型服务发送论文文本、相关源码和日志片段。作者代码在本机进程中执行，Python 依赖按实验隔离。请使用可共享的论文和可信代码。
+
+</details>
+
+<details>
+<summary>通过 Python 运行示例论文</summary>
+
+在包含 `app.py` 的目录中运行。示例读取本地模型配置，启用智能排障和兼容性修复。
+
+```python
+from frontend.llm_config import resolve_llm_config
+from src.llm.llm_client import LLMClient
+from src.local_llm_settings import load_local_llm_settings
+from src.orchestrator import Orchestrator
+
+load_local_llm_settings()
+llm = LLMClient(**resolve_llm_config())
+runner = Orchestrator(llm_client=llm, mock_mode=False)
+result = runner.run({
+    "pdf_path": "examples/papers/pdf/sgc_1902.07153_holdout_01.pdf",
+    "author_execution_only": True,
+    "intelligent_recovery": True,
+    "source_repair": True,
+    "source_repair_auto": True,
+})
+print(result["state"], result["data"].get("reproduction_conclusion"))
+```
+
+</details>
+
+<details>
+<summary>实验文件、离线导出与测试</summary>
+
+源码版默认将实验记录保存在 `AutoReproducer/data/runs/repository_*/`。其中 `execution_plan.json` 保存执行计划，`author_claim_comparison.json` 保存指标对照，`result.json` 和 `report.md` 保存结构化结果与报告。任务结束后自动释放实验依赖。
+
+在包含 `app.py` 的目录运行以下命令。离线导出使用已有结果，将示例路径换成实际运行目录，并指定一个尚未创建的输出目录。
 
 ```powershell
-$env:LLM_BASE_URL = "https://api.deepseek.com"
-$env:LLM_API_KEY = "替换为你的 API Key"
-$env:LLM_MODEL = "deepseek-flash"
+.\.venv\Scripts\python.exe scripts/export_reproduction_report.py --result "data/runs/运行目录/result.json" --output-dir "data/reports/实验报告"
 ```
 
-网页配置优先级为：**非空界面输入 → 已有环境变量 → 本地 `secrets.toml` → 网页内置默认值**。已有环境变量不会被本地文件覆盖；界面输入留空会回退配置来源。
-
-| 可选环境变量 | 默认值 | 作用 |
-| --- | --- | --- |
-| `LLM_TIMEOUT` | `120` 秒 | 普通模型请求超时 |
-| `LLM_MAX_TOKENS` | `8192` | 普通模型请求的单次输出上限，并非服务商模型的最大能力 |
-
-连接测试单独使用 **20 秒超时、64 token 输出上限**，不采用上表设置；思考型模型可能在这种短测试中超时或未返回最终正文。客户端当前读取 `choices[0].message.content`，不展示 `reasoning_content`。
-
-## 使用流程
-
-### 选择输入
-
-| 输入方式 | 适用场景与实际行为 |
-| --- | --- |
-| 上传 PDF | 唯一复现入口。提取正文及仓库链接，由 LLM API 定位作者仓库、规划并运行作者命令，再与论文指标比较。当前没有扫描件 OCR。 |
-
-上传 PDF 后，确认解析提示，点击“开始复现”。如果自动定位仓库失败，页面出现“补充 GitHub 仓库”入口时，可填入地址并重试。手动指定仓库会被记录为用户提供。
-
-**演示论文**：可使用 [Simplifying Graph Convolutional Networks](AutoReproducer/examples/papers/pdf/sgc_1902.07153_holdout_01.pdf)。只需上传该 PDF，系统会定位作者仓库 `Tiiiger/SGC` 并运行 `citation.py --dataset cora --tuned --no-cuda`；实测 Cora 测试准确率 81.00%，与论文 Table 2 的 81.0% 一致，按 5% 相对误差规则判定复现成功。首次运行需下载 PyTorch 等依赖，之后约 1–2 分钟完成。
-
-普通作者仓库执行需要可读取正文的原始 PDF，用于构建来源包、固定证据和运行后的论文指标比较。仅运行上传论文时，将“语料对照”设为“无”。
-
-普通 PDF 流程中，模型用于论文阅读、仓库发现和原作者命令规划。README 不必给出逐步命令：模型可以根据固定源码目录、训练入口、参数解析器和数据加载代码规划原作者命令，并按需补读源码、根据实际错误纠正工作目录。字面量 README/启动脚本提取用于模型不可用或规划失败后的回退。当前作者执行器支持 Python 脚本、`python -m` 模块和 Notebook；同一仓库最多四次规划提案、两轮源码补读。当前实现不可运行时，最多检查三个仓库；手动指定的仓库与版本保持锁定。Notebook 使用选定训练 Python 的 kernel 顺序执行全部代码单元，保存输出副本和失败单元，不跳过失败单元。
-
-作者训练使用与应用分离的隔离 Python。作者 Python 声明或实际请求包的精确 `Requires-Python` 冲突会触发兼容解释器选择；公共 PyPI 下载源依次尝试当前镜像、清华、阿里云、中科大，最后尝试官方源，保留原版本约束。私有源限制和 PyTorch／PyG 的设备专用 wheel 来源保持不变。实际缺包、已支持的 NumPy 兼容错误、作者临时数据目录缺失，以及模型提出并经日志验证的项目推导依赖版本，共享最多 **8 次修复动作**。每种新的执行失败还会触发有限的模型分析：每个仓库最多四轮失败分析，每轮最多两次固定源码补读；相同失败与环境不重复调用。模型只可建议受支持的动作，程序会校验原始 pip 日志、作者版本和固定源码后才重试原命令。失败分析、解释器、下载源和修复结果保存在运行记录中。作者命令和外层后台任务不设运行时间上限，等待程序实际退出并完成进程清理；下载、依赖安装和模型请求仍有各自的超时。
-
-这些 Agent 由编排器按阶段顺序执行，使用同一个 LLM 客户端，并非同时运行的独立模型进程。论文阅读、资源发现、入口规划、运行失败分析和完成后的指标比较会按各自证据调用模型；下载、pip、kernel、进程清理和报告落盘由程序执行。这样模型负责判断，实际执行与是否成功由可核验的日志和固定约束决定。
-
-自动修复先合并标准输出和错误输出，依据最后一次实际异常处理已支持的问题，再对未知错误请求有限的源码分析。仓库内部模块只有在固定源码哈希、实际导入语句和唯一模块位置都成立时才自动恢复导入目录，不会把本地模块当成同名 PyPI 包安装。每个修复动作都会重跑原命令，将失败、重试和真实结果写入 `self_repair.json` 并显示在报告中；相同错误没有改善、取消、超时或达到共享预算时停止。规则不使用论文名、数据集名或预期分数作分支；它支持有依据的错误类型，并不保证任意程序错误都能自动修好。
-
-### 查看进度和结果
-
-普通真实 PDF 网页默认开启有界兼容性源码修复，允许用户关闭。文件列表留空时，从实际异常 traceback 自动定位最多三个固定 Python 文件，再在独立副本中执行最多两轮兼容补丁与原命令重试。详细规则见 [仓库兼容修复](AutoReproducer/docs/repository_repairs.md)。
-
-- **停止任务**：下载、安装或执行卡住时点击侧边栏“停止任务”。后台先中断并清理；独立 worker 5 秒仍不响应时，Windows 回收本任务的进程树。运行环境准备中的网络等待受连接超时约束。清理确认后才开放重置，刷新不会取消停止请求，日志和报告保留。
-- **流水线状态**：查看阶段开始/结束时间、当前阶段耗时，以及可按阶段筛选的过程记录（论文读取、源码与数据准备、依赖安装、执行和修复）。阶段内日志产生后立即同步；单阶段完成不代表整个任务完成。
-- **复现报告**：查看实测指标、执行记录，并下载 Markdown 或“报告和图片 ZIP”。分享带图片的报告时应保留 ZIP 解压后的目录结构。
-- **审计日志 / 状态机**：定位执行步骤、错误和状态变化。
-- **历史记录**：回看实验，查看存储概览、资源事件与依赖缓存，并执行清理操作。
-
-运行监控通过 Streamlit 原生机制每 2 秒读取后台记录，并显示最近事件的时间。日志暂时安静时会继续等待，不会把任务标记为完成。可点击“刷新运行状态”手动读取。浏览器地址中的 `run=progress_….jsonl` 仅为运行记录标识，用于刷新后恢复监控；不包含 API Key。旧页面丢失当前任务时，在“恢复已有任务监控”中选择最近的记录并点击“恢复监控”，不会重新训练。代码执行输出单独保留在过程记录下方。
-
-安装依赖时，“依赖安装进度”显示当前软件包、实际下载来源、文件下载量、最近速度、安装用时与时限，以及距最近活动的秒数。只有取得可靠文件总量时才显示当前文件百分比；总量未知或正在安装/复制时会明确说明。刷新或恢复监控会接着显示同一轮安装。已审核的 CPU/CUDA 固定依赖从首轮起使用 1800 秒安装时限，单纯达到总时限不会反复换镜像重下；明确的网络故障仍会尝试备用来源。
-
-旧报告会显示格式更新提示。在“复现报告”或“历史记录”中点击“重新生成报告”，即可用保存的结构化结果补齐实测值；不重新训练、不调用模型，也不改变指标和执行状态。原报告与日志保留，页面、Markdown 和 ZIP 使用更新后的同一版本。新运行会在报告旁保存 `.result.json`，清理进度缓存后仍可重建；仅剩 Markdown、没有结构化结果的旧记录无法自动补回数值。
-
-### 运行模式与边界
-
-网页默认真实模式，Mock 开关位于“运行环境”。Mock 不调用真实 LLM、不训练论文实验，但会执行本地演示脚本。
-
-当前 PDF 作者仓库使用**本地受控子进程**。依赖目录隔离用于管理 Python 包，不提供容器沙箱。
-
-PDF 作者仓库流程在作者命令完成后，使用已配置的模型从原 PDF 中定位对应指标，经引文和实测来源校验后展示数值差值、实验设置与比较说明，并保存 `author_claim_comparison.json`。**作者代码运行完成且实测指标在 5% 相对误差内达到论文参考值，即判定复现成功；未达到参考值则判定未复现。** 结果写入 `validation` 与报告顶部结论。
-
-最终指标优先读取结构化输出；文本输出支持最终均值、标准差及明确的重复次数，保留原日志行和位置。最终汇总优先于逐次输出，未说明的统计信息保持未知。LLM 负责定位论文的表格行、列标题、指标定义及对应实验设置，程序校验引用并计算差值；模型不能改写已解析的实测值或统计口径。不同数据集、测试/验证切分及无法证实对应关系的方法变体会保留不可比原因；设置不同但对应关系可靠时显示参考差值和限制。5% 相对误差是项目参考规则。
-
-括号中的未标注数值，仅在匹配的固定源码明确对同一对象计算均值与标准差时才解释为标准差；置信区间仍单独保留。普通 F1、Macro-F1、Micro-F1 和 Weighted-F1 分别归一，不相互替代；参数配置不会作为实测指标。元组表格必须同时核对数据集列和有原文依据的指标顺序；证据不完整时保留比较限制。模型漏写已选原始证据编号的引用声明时，程序可以按该编号恢复声明，但仍执行来源、哈希和原文校验。
-
-PDF 数字粘连或小数被拆开时，程序会尝试从同一份 PDF 的页面位置重新提取文本，逐页保留较完整的解析结果；不通过猜测拆分数字，也不为恢复表格而覆盖其他页中较完整的公式。比较时保留具体方法变体，引用必须支持所选的数据集标签和指标含义。
-
-PDF 阅读现使用 Microsoft MarkItDown 转为 Markdown，并逐页核对数字与可读内容。转换异常时保留完整原文；可确认坐标与列结构的简单表格会附带 Markdown 视图。运行目录保存 `paper_markdown.md` 和转换依据，阅读、规划与引用共用同一版页文本。各 Agent 同时通过运行内消息交换源码请求、校验拒绝和重跑反馈，页面可查看“Agent 协作记录”。实现与限制见 [Agent 协作与 PDF Markdown](AutoReproducer/docs/agent_collaboration_and_markdown.md)。
-
-## 依赖与文件管理
-
-### 应用依赖与实验依赖
-
-- [requirements.txt](AutoReproducer/requirements.txt) 统一维护网页和主进程依赖；[requirements-test.txt](AutoReproducer/requirements-test.txt) 引用它并增加 pytest、matplotlib。
-- PyTorch 等论文依赖按实验安装到托管目录，同一依赖根最多使用一套实验环境及补装包。报告和结构化结果保存后自动释放；切换依赖清单或训练 Python 前先清理上一套环境。
-- 作者仓库入口在安装后检查依赖版本和导入。自动释放不依赖健康检查开关、容量或缓存年龄。历史缓存及单独调用底层执行器的维护策略见 [依赖环境管理](AutoReproducer/docs/dependency_management.md)。
-
-### 数据目录
-
-默认数据根是仓库内的 `AutoReproducer/data/`（应用目录中的 `data/`），不随启动时的工作目录改变。常用目录如下：
-
-代码获取共用按仓库 URL 与完整 commit 区分的 `repository_cache/` 源码缓存。每次运行导出到独立的运行目录。指定版本无法获取时停止使用该仓库，显式固定版本的通用任务也会停止后续执行；未指定版本时先将远端 HEAD 解析为完整 commit。报告和资源清单记录实际版本、源码归档及逐文件哈希，旧实验的修改和产物不会带入下一次运行。
-
-| 目录 | 内容 |
-| --- | --- |
-| `runs/` | 作者仓库的运行记录、计划和产物 |
-| `reports/`、`logs/`、`experiment_ledger/` | 报告、审计日志与实验账本 |
-| `runtime/` | 网页后台进度及运行临时文件 |
-| `repos/`、`datasets/`、`manifests/` | 缓存代码、数据和资源清单 |
-| `deps/` | 本次实验的隔离依赖与安装临时文件，报告保存后释放 |
-| `archive/` | 通过资源 CLI 创建的归档 |
-
-可在启动前设置目录和清理参数：
-
-| 环境变量 | 默认值 | 作用 |
-| --- | --- | --- |
-| `AUTOREPRO_DATA_ROOT` | `<应用目录>/data` | 数据根目录 |
-| `AUTOREPRO_DEPS_ROOT` | `<数据根>/deps` | 独立依赖缓存目录，可放到另一块磁盘 |
-| `AUTOREPRO_L0_QUOTA_GB` | `20` GiB | 资源配额；不等于全部文件的总容量限制 |
-| `AUTOREPRO_DEPS_QUOTA_GB` | `20` GiB | 依赖回收的容量目标 |
-| `AUTOREPRO_DEPS_MIN_FREE_GB` | `2` GiB | 依赖回收的磁盘剩余空间目标 |
-
-例如 Windows PowerShell：
-
-```powershell
-$env:AUTOREPRO_DATA_ROOT = "E:\AutoReproducer-data"
-$env:AUTOREPRO_DEPS_ROOT = "E:\AutoReproducer-deps"
-```
-
-修改配置只改变后续读写位置，不会迁移已有文件；需要完整迁移时，先停止任务，再复制数据目录及独立配置的依赖目录。
-
-论文运行环境默认自动释放：同一依赖根的任务串行使用一套实验依赖，报告和结构化结果保存后删除论文包、补装包、托管训练 Python 及其下载缓存；异常和中断也执行清理。启动下一次任务前先清除遗留环境，清理失败则停止创建新环境。应用自身的 Python 与生产依赖保留，报告、图表和日志保留。详见 [依赖环境管理](AutoReproducer/docs/dependency_management.md)。
-
-### 查看与清理
-
-```powershell
-.\.venv\Scripts\python.exe scripts/resource_cli.py status
-.\.venv\Scripts\python.exe scripts/resource_cli.py resources --json
-.\.venv\Scripts\python.exe scripts/resource_cli.py deps-prune          # 仅预览依赖回收计划
-.\.venv\Scripts\python.exe scripts/resource_cli.py deps-prune --yes    # 执行依赖回收
-```
-
-完整复现任务按上述规则在报告保存后释放环境，不保留最近使用的实验依赖。下面的容量与保留策略用于历史缓存、手动 `deps-prune` 和单独调用底层依赖执行器时的维护。底层执行器取得缓存锁、安装前及安装／执行结束时均会维护，缓存命中也会触发，且不依赖健康检查开关。统计覆盖各 Python／平台目录和增量环境，保护在用环境及完整基础环境引用链。
-
-| 配置 | 默认值 | 含义 |
-| --- | --- | --- |
-| `AUTOREPRO_DEPS_QUOTA_GB` | 20 | 持久依赖缓存容量目标，GiB |
-| `AUTOREPRO_DEPS_MIN_FREE_GB` | 2 | 缓存所在磁盘最低余量，GiB |
-| `AUTOREPRO_DEPS_INSTALL_RESERVE_GB` | 2 | 新安装下载、解压和复制的额外空间预留，GiB；这是可配置策略，不是包体积预测 |
-| `AUTOREPRO_DEPS_KEEP_DAYS` | 30 | 闲置保留天数 |
-| `AUTOREPRO_DEPS_KEEP_RECENT` | 2 | 保护最近使用的就绪环境数；设为 0 可取消这项保护 |
-
-pip 下载、解压和下载缓存统一放在依赖根的 `.pip-temporary/` 所属目录，安装子进程返回并完成清理后释放。单独调用底层执行器时，异常终止的安装临时目录在后续维护中检查归属和锁，满 24 小时后回收；完整复现入口还会在取得独占锁后清理遗留实验环境。不会删除其他应用的系统临时文件。安装前要求磁盘余量达到最低余量与额外安装预留之和，大型 CUDA 环境可调高预留。论文、作者源码、数据、模型、报告和训练日志沿用各自的保留策略。
-
-`deps-prune` 使用同一保留策略，默认仅预览，加 `--yes` 才删除；可用 `--keep-recent 0` 取消最近环境保护。维护记录列出删除／保留原因、文件字节数和维护前后磁盘余量；在用、被引用或最近保留的环境使容量仍超限时会明确记录原因，CLI 返回 2。历史记录页显示容量目标、当前磁盘余量和最近维护结果。资源 CLI 的 `--data-root` 应放在子命令前，例如：
-
-```powershell
-.\.venv\Scripts\python.exe scripts/resource_cli.py --data-root 'E:\AutoReproducer-data' status
-```
-
-`archive PAPER_ID` / `restore ZIP路径` 用于单篇资源归档与恢复；`prune --yes` 在资源超配额时先归档再清理。**资源归档只包含已登记的代码、数据、本地权重及清单，不包含报告、运行日志或依赖环境。**目录迁移、归档校验和 Windows 文件占用处理见 [文件与存储管理](AutoReproducer/docs/file_management.md)。
-
-## 开发与测试
-
-### 项目结构
-
-```text
-AutoReproducer/                  # 仓库根目录（外层）
-├── README.md                    # 项目说明
-├── LICENSE                      # MIT 许可证
-├── .github/workflows/           # 持续集成
-└── AutoReproducer/              # 应用目录，命令默认在这里执行
-    ├── app.py                   # Streamlit 页面与任务入口
-    ├── frontend/                # 页面样式、后台任务、历史与报告展示
-    ├── src/
-    │   ├── orchestrator.py      # 流程编排与入口分流
-    │   ├── agents/              # 阅读、查找、环境、执行、报告等 Agent
-    │   ├── llm/                 # OpenAI 兼容 API 客户端与 Mock 响应
-    │   ├── dependency_cache.py   # 依赖缓存与健康检查实现
-    │   ├── dependency_management.py # 依赖清单、复用与回收
-    │   ├── project_paths.py      # 统一数据路径
-    │   └── resource_manager.py   # 资源下载、清单、归档与恢复
-    ├── scripts/                 # 实验与资源 CLI
-    ├── tests/                   # pytest 回归测试
-    ├── docs/                    # 专题说明与历史实验记录
-    ├── examples/papers/         # PDF 样本与来源清单
-    ├── requirements.txt         # 应用依赖
-    └── requirements-test.txt    # 测试依赖
-```
-
-### 运行测试
-
-在与应用相同的虚拟环境中执行：
+运行回归测试。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest tests/ -q -ra
-
-# Windows 另验证 UTF-8 模式
-.\.venv\Scripts\python.exe -X utf8 -m pytest tests/ -q -ra
 ```
 
-[GitHub Actions](.github/workflows/tests.yml) 仍保留 Ubuntu / Windows × Python 3.11 / 3.12 的兼容回归，Windows 另跑 UTF-8 模式；当前交付验收以 Windows 为目标。回归测试无需真实 LLM API；CI 配置和历史通过记录不能代替当前提交的测试结果，也不能证明真实论文训练完成。当前测试已迁移到作者代码执行和报告流程；本地全量结果、Windows 并发修复及真实 PDF 验证状态见 [测试跟进记录](AutoReproducer/docs/test_followup_20261013.md)。
+</details>
 
-可选原生依赖测试只读取显式配置的专用测试缓存：`AUTOREPRO_TEST_CPU_DEPS` 或 `AUTOREPRO_TEST_CUDA_DEPS`，目录格式为 `deps/repository/<运行时指纹>/<依赖摘要>`，并具有匹配版本的包和 `.ready` 标记。未配置时相应测试跳过；不会自动借用应用 `data/deps` 中会在报告后释放的运行依赖。测试缓存放在应用 `data/` 目录之外。
+## 项目资料
 
-### Python 编程接口
-
-真实 PDF 入口示例，使用与网页相同的本地配置加载器：
-
-```python
-from src.local_llm_settings import load_local_llm_settings
-from frontend.llm_config import resolve_llm_config
-from src.llm.llm_client import LLMClient
-from src.orchestrator import Orchestrator
-
-load_local_llm_settings()
-llm = LLMClient(mock_mode=False, **resolve_llm_config())
-runner = Orchestrator(llm_client=llm, mock_mode=False, use_docker=False)
-result = runner.run({"pdf_path": "paper.pdf"})
-print(result["state"])
-print(result["data"].get("validation"))
-```
-
-运行前准备可读取正文的 PDF，并按“模型配置”设置实际使用的服务和模型。该入口同样只报告当前执行结论，不会因省略网页而启用历史数值验收或自动优化。
-
-### 离线导出最终报告
-
-已有终态 `result.json` 或报告旁的 `*.result.json` 时，可直接生成最新格式的报告与可搬迁证据包，无需 API，也不会重新训练：
-
-```powershell
-.\.venv\Scripts\python.exe scripts/export_reproduction_report.py --result "data/runs/已有运行/result.json" --output-dir "data/reports/本次离线交付"
-```
-
-输出目录必须不存在，父目录须已存在。目录包含 `report.md`、`report_details.md`、脱敏后的 `result.json`、`report.zip`，以及原报告的已验证图片和全文日志附件。主报告保留论文与实验设置、执行阶段和命令、指标表、结果分析、结论与限制，并显示简短依据和来源位置；大段逐字引文、完整代码与执行输出保存在 `report_details.md` 中，可单独下载，也随 ZIP 携带。主报告中的详情链接绑定 SHA-256，附件缺失或内容改变会被拒绝。
-
-ZIP 同时保存结构化核验记录与逐成员 SHA-256 清单；这些哈希用于检查包内文件一致性，不新增论文验收结论。运行中的结果、缺失或被修改的声明附件会拒绝导出；原始结果和来源文件保留。
-
-## 更多文档
-
-| 文档 | 内容 |
-| --- | --- |
-| [当前架构](AutoReproducer/docs/current_architecture.md) | 当前入口、作者仓库调用链与运行结果说明 |
-| [指标比较与 R-FCN 实测](AutoReproducer/docs/issue27_progress_20261015.md) | 最终统计、真实 API/浏览器回归、GPU 环境检查及未完成的验收范围 |
-| [PDF 样本归档](AutoReproducer/examples/papers/README.md) | 论文来源、版本与 SHA-256；收录不代表运行通过 |
-| [依赖环境管理](AutoReproducer/docs/dependency_management.md) | 应用清单、缓存复用条件及回收机制 |
-| [文件与存储管理](AutoReproducer/docs/file_management.md) | 数据路径、迁移、归档恢复及 Windows 文件规则 |
-| [当前执行流程与已知待办](AutoReproducer/docs/execution_without_reviews_20261012.md) | 移除审核后的 AdaGNN 实际运行记录、能力边界与回归情况 |
-
-历史实验资料：[独立 PDF 测试](AutoReproducer/docs/independent_pdf_acceptance.md)。
-
-## 许可证
-
-本项目采用 [MIT 许可证](LICENSE) 开源，版权归属为 © 2026 Yukikazct。
+[多智能体协作与论文解析](AutoReproducer/docs/agent_collaboration_and_markdown.md) · [代码兼容性修复](AutoReproducer/docs/repository_repairs.md) · [依赖管理](AutoReproducer/docs/dependency_management.md) · [文件管理](AutoReproducer/docs/file_management.md) · [实验记录](AutoReproducer/docs/priority_issues_20261202.md) · [MIT 许可证](LICENSE)

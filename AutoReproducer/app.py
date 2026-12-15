@@ -48,6 +48,8 @@ from src.report_revisions import (can_regenerate_report, needs_report_upgrade,
                                   regenerate_report, resolve_report_revision)
 from frontend.llm_config import (
     CONNECT_TEST_TIMEOUT,
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
     resolve_llm_config,
     config_missing,
     test_llm_connection,
@@ -198,9 +200,9 @@ def render_llm_settings():
     with st.expander("LLM API 配置", expanded=False):
         base_url = st.text_input(
             "API 地址（OpenAI 兼容）",
-            value=os.environ.get("LLM_BASE_URL", "https://api.deepseek.com"),
+            value=os.environ.get("LLM_BASE_URL", DEFAULT_BASE_URL),
             key="llm_base_url",
-            placeholder="如 https://api.deepseek.com",
+            placeholder=f"如 {DEFAULT_BASE_URL}",
             help="支持 DeepSeek / 千帆 / OpenAI 等任意 OpenAI 兼容端点",
             disabled=st.session_state.mock_mode)
         api_key = st.text_input(
@@ -209,9 +211,9 @@ def render_llm_settings():
             help="远程 API 的访问密钥（无鉴权服务可留空）",
             disabled=st.session_state.mock_mode)
         model_name = st.text_input(
-            "模型名称", value=os.environ.get("LLM_MODEL", "deepseek-chat"),
+            "模型名称", value=os.environ.get("LLM_MODEL", DEFAULT_MODEL),
             key="llm_model",
-            placeholder="如 deepseek-chat / ernie-4.0-8k / gpt-4o-mini",
+            placeholder=f"如 {DEFAULT_MODEL}",
             disabled=st.session_state.mock_mode)
 
         cfg = resolve_llm_config(base_url, api_key, model_name)

@@ -11,6 +11,7 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from frontend.llm_config import DEFAULT_BASE_URL, DEFAULT_MODEL
 from src.audit.audit_logger import AuditLogger
 from src.intelligent_recovery import RecoverySession
 from src.llm.llm_client import LLMClient
@@ -21,8 +22,8 @@ from src.author_self_repair import failure_diagnostic
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--base-url', default='https://api.deepseek.com')
-    parser.add_argument('--model', default='deepseek-chat')
+    parser.add_argument('--base-url', default=DEFAULT_BASE_URL)
+    parser.add_argument('--model', default=DEFAULT_MODEL)
     parser.add_argument('--mode', choices=('single', 'collaborative'), default='collaborative')
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--list-models', action='store_true')

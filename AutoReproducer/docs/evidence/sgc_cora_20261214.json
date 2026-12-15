@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-14",
+  "source": "Selected fields from an existing local run on a known paper. The paper and the author code were not rerun for this summary.",
+  "session_id": "20261214_215016",
+  "result_sha256": "5e94304edc55546363483b36f575c79fc285f0ce4c616aedd4eab167f6396d26",
+  "paper": "Simplifying Graph Convolutional Networks",
+  "pdf": {
+    "path": "examples/papers/pdf/sgc_1902.07153_holdout_01.pdf",
+    "sha256": "1151ecd729ecbc9fe51e09d0a5ece2ae2f326bb03cd64f6a2158ec43c083af2e"
+  },
+  "llm_model": "deepseek-chat",
+  "repository": {
+    "url": "https://github.com/Tiiiger/SGC",
+    "revision": "2c7a2727e82e462d8ef9d6e57f0b08888e16488f",
+    "archive_sha256": "7aaa7fd11c9d62fe135bf2b44d8cf1e8317a13810b4e6984aa9df2c3895ee344"
+  },
+  "execution": {
+    "argv": [
+      "python",
+      "citation.py",
+      "--dataset",
+      "cora",
+      "--tuned",
+      "--no-cuda"
+    ],
+    "python": "3.12",
+    "requirements": [
+      "networkx==2.8.8",
+      "numpy==1.26.4",
+      "scikit-learn==1.5.2",
+      "scipy==1.14.1",
+      "torch==2.5.1+cpu"
+    ],
+    "source_repair": "not_needed",
+    "exit_code": 0,
+    "optimizer_steps": 100,
+    "stdout_sha256": "f40709de522bfb64aeb366b46b54990f53a734d67790a8d14613c096dd936dad",
+    "completion_checks": {
+      "all_required_author_commands_returned": true,
+      "observed_training_updates": true,
+      "owned_processes_finished": true
+    }
+  },
+  "comparison": {
+    "metric": "accuracy",
+    "direction": "higher",
+    "reference": {
+      "page": 6,
+      "table": 2,
+      "method": "SGC",
+      "dataset": "Cora",
+      "split": "test",
+      "aggregation": "mean",
+      "runs": 10,
+      "value": 81.0,
+      "unit": "percent"
+    },
+    "actual": {
+      "method": "SGC",
+      "dataset": "cora",
+      "split": "test",
+      "aggregation": "single",
+      "runs": 1,
+      "value": 0.81,
+      "unit": "fraction",
+      "source": "sgc_cora_train:stdout:3",
+      "source_quote": "Validation Accuracy: 0.7940 Test Accuracy: 0.8100"
+    },
+    "relative_tolerance": 0.05,
+    "difference": 0.0,
+    "difference_unit": "percentage_points",
+    "status": "reference_only",
+    "meets_reference": true,
+    "limitations": [
+      "实际单位尚无明确的对应原文证据",
+      "实际统计方式尚无明确的对应原文证据",
+      "实际重复次数尚无明确的对应原文证据",
+      "论文表格列位置未完整核对，差值附设置说明",
+      "实验设置不同，数值差值附说明：论文表2报告的是10次运行的平均测试准确率（81.0% ± 0.0），而本次原始代码执行只运行一次（单次测试准确率0.8100，即81.00%），两者数值接近但聚合方式与运行次数不同；论文使用Adam训练100轮并在验证集上用hyperopt调weight decay，本次执行使用--tuned读取SGC-tuning/cora.txt中的weight decay、--no-cuda在CPU上运行、seed=42、degree=2、AugNormAdj归一化与行归一化特征，且未验证运行时有效设置。",
+      "统计方式不一致：论文 均值 / 本次 单次",
+      "运行次数不一致：论文 10 次 / 本次 1 次",
+      "差值按所列单位计算；部分单位解释尚未核实"
+    ]
+  },
+  "validation": {
+    "status": "reproduced",
+    "verdict_source": "author_output_comparison",
+    "is_reproduced": true
+  },
+  "independent_verification": {
+    "requested": false,
+    "status": "unavailable"
+  }
+}

@@ -9,8 +9,8 @@ LLM_BASE_URL   API 地址（含 /v1 前缀或网关根地址均可）：
                        https://qianfan.baidubce.com/v2
                        https://api.openai.com/v1
                        http://localhost:11434   （Ollama 的 /v1 兼容端点）
-    LLM_API_KEY    访问密钥；无鉴权的网关心跳 Authorization 头
-    LLM_MODEL      模型名：deepseek-chat / ernie-4.0-8k / gpt-4o-mini / qwen2.5:7b 等
+    LLM_API_KEY    访问密钥，留空时省略 Authorization 头
+    LLM_MODEL      模型名，例如 deepseek-flash
     LLM_TIMEOUT    请求超时秒数（默认 120）
 
 Mock 模式按 `task` 任务标识精确分发确定性响应，杜绝关键词误命中；
@@ -26,11 +26,7 @@ import urllib.error
 import time
 from typing import Optional
 
-# 单次真实调用的输出 token 上限默认值。
-# 注意：这是"每次调用"的上限，不是"整份代码"的上限——默认模型
-# deepseek-chat 的最大输出就是 8192，盲目调大反而会被 API 拒绝。
-# 要拿到更长代码，正确做法是分段续写（见 CodeExecutor._produce_code），
-# 而不是把这个值调大；支持更长输出的模型可通过 LLM_MAX_TOKENS 放开。
+# 单次请求的默认输出上限，可按服务商支持的范围通过 LLM_MAX_TOKENS 调整。
 DEFAULT_MAX_TOKENS = 8192
 
 # 任务标识 -> Mock 响应（确定性、可复现，用于演示完整流水线）
