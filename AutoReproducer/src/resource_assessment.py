@@ -424,7 +424,11 @@ def assess_resources(options, *, spec_sha256, plan=None, packet=None, workspace=
               'workload': facts, 'estimate': estimate, 'method': 'static', 'options': deepcopy(options),
               'probe': {'status': 'not_requested'}, 'recommendation': {}}
     if options['probe'] and (not profile or profile.get('adapter_id') not in _METHODS):
-        result['probe'] = {'status': 'unsupported', 'reason': '当前流程未配置资源探针，已保留静态评估。'}
+        from src.repository_resource_probe import supports_repository_probe
+        if plan and supports_repository_probe(plan):
+            result['probe'] = {'status': 'pending', 'reason': '等待准备数据和环境后测量作者训练的前几个优化器更新。'}
+        else:
+            result['probe'] = {'status': 'unsupported', 'reason': '当前训练入口缺少可独立运行的有界探针，已保留静态评估。'}
     _recommend(result)
     return result
 

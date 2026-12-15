@@ -50,6 +50,15 @@ def _no_verdict(row):
     assert row.get('independently_verified') is not True
 
 
+def _below_reference(row):
+    """The fixture's 94% is six percentage points below its 100% target."""
+    assert row['status'] == 'reference_only' and row['limitations']
+    assert row['relative_difference'] == pytest.approx(-0.06)
+    assert row['within_tolerance'] is False
+    assert row['meets_reference'] is False
+    assert row.get('independently_verified') is not True
+
+
 @pytest.mark.parametrize('ids', [['paper_results', 'script', 'missing_alias'], ['script'], []])
 def test_unbound_optional_settings_preserve_only_the_source_checked_measurements(practical_sources, ids):
     fixture, packet, records, payload = practical_sources
@@ -62,7 +71,7 @@ def test_unbound_optional_settings_preserve_only_the_source_checked_measurements
     assert row['settings']['citations'] == [] and row['settings']['protocol_context_present'] is False
     assert row['settings']['rejected_assessment'] == proposed
     assert row['settings']['citation_error']
-    _no_verdict(row)
+    _below_reference(row)
     assert payload == original
     with pytest.raises(ValueError):
         validate_comparisons(payload, packet, fixture['workspace'], records)
@@ -97,7 +106,7 @@ def test_names_and_missing_metadata_do_not_gate_numerical_reference(practical_so
     assert row['difference_unit'] == 'percentage_points'
     assert row['actual']['value'] == .94 and row['reference']['value'] == 100.
     assert row['actual' if side == 'actual_context' else 'reference'][field] == value
-    _no_verdict(row)
+    _below_reference(row)
     assert (practical_sources[1], practical_sources[2], payload) == before
 
 
@@ -112,7 +121,7 @@ def test_different_datasets_and_splits_keep_honest_labels(practical_sources):
     assert row['reference']['dataset'] == 'SignGrid' and row['actual']['dataset'] == 'OtherDataset'
     assert any('dataset' in note for note in row['limitations'])
     assert any('跨划分' in note for note in row['limitations'])
-    _no_verdict(row)
+    _below_reference(row)
 
 
 @pytest.mark.parametrize('paper_metric,actual_metric,paper_label', [
@@ -175,7 +184,7 @@ def test_original_table_recovers_a_misnamed_matching_metric_and_its_difference(p
     assert any('原文更正为 accuracy' in note for note in result['limitations'])
     assert not any('指标语义不一致' in note for note in result['limitations'])
     assert payload == before
-    _no_verdict(result)
+    _below_reference(result)
 
 
 def test_another_table_or_figure_on_the_same_page_does_not_change_the_metric(practical_sources):
@@ -225,7 +234,7 @@ def test_nonempty_unverified_source_interpretation_can_compute_a_labelled_refere
     assert result['reference']['field_evidence']['unit']['status'] == 'unknown'
     assert result['actual']['field_evidence']['unit']['status'] == 'unknown'
     assert any('按所列单位计算' in note for note in result['limitations'])
-    _no_verdict(result)
+    _below_reference(result)
 
 
 def test_explicitly_contradicted_unit_never_allows_a_delta(practical_sources):
@@ -266,7 +275,7 @@ def test_optional_bad_context_quote_is_quarantined_without_rewriting_it(practica
     assert rejected['proposed_quote'] == proposed
     assert 'split' not in result['reference']['context_quotes']
     assert result['status'] == 'reference_only' and result['difference'] == pytest.approx(-6.)
-    _no_verdict(result)
+    _below_reference(result)
 
 
 def test_optional_static_method_alignment_is_never_a_gate(practical_sources, monkeypatch):
@@ -277,4 +286,4 @@ def test_optional_static_method_alignment_is_never_a_gate(practical_sources, mon
     result = _run(practical_sources, plan=plan)
     assert result['method_alignment']['status'] == 'unknown'
     assert result['status'] == 'reference_only' and result['difference'] == pytest.approx(-6.)
-    _no_verdict(result)
+    _below_reference(result)

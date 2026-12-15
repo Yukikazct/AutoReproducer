@@ -224,8 +224,10 @@ def test_actual_unsupported_strict_request_still_runs_author_command(tmp_path, m
     view = data['report_view_model']
     assert view['answers']['completion'] == '已完成运行'
     assert view['conclusion']['independent']['status'] == 'unavailable'
-    assert '独立核验尚未完成' in data['report']
-    assert '作者仓库代码运行完成' in data['report']
+    assert view['conclusion']['independent']['requested'] is True
+    assert '未进行独立复算' in data['report']
+    assert '作者代码运行完成，尚未形成可比较的论文指标结果' in data['report']
+    assert '协议与独立指标复算已核验' not in data['report']
     assert 'No independent capture for this framework' in data['report']
 
 

@@ -1,8 +1,8 @@
 """Adversarial comparisons must not turn unrelated original text into proof.
 
 These invented inputs exercise evidence semantics without a model, network,
-training run, or paper-specific rule. A verifier may reject a contradictory
-proposal or retain it as reference-only; neither permits an acceptance verdict.
+training run, or paper-specific rule. Numerical matches may have limitations.
+Unrelated metrics and contradicted units must never acquire a numeric verdict.
 """
 from copy import deepcopy
 import hashlib
@@ -64,19 +64,22 @@ def _case(tmp_path, paper=PAPER, source=SOURCE):
     return payload, packet, workspace, records
 
 
-def _no_verdict(case, *, no_difference=False):
-    """Both explicit rejection and conservative retention are safe outcomes."""
-    payload, packet, workspace, records = case
-    try:
-        rows, _ = validate_comparisons(payload, packet, workspace, records)
-    except ValueError:
-        return
-    assert len(rows) == 1
-    assert rows[0]['status'] != 'comparable'
-    assert rows[0]['within_tolerance'] is None
-    assert rows[0]['meets_reference'] is None
-    if no_difference:
-        assert rows[0]['difference'] is None
+def _limited_match(case):
+    rows, _ = validate_comparisons(*case)
+    row, = rows
+    assert row['status'] == 'reference_only' and row['limitations']
+    assert row['difference'] == row['relative_difference'] == 0
+    assert row['within_tolerance'] is True and row['meets_reference'] is True
+    assert row.get('independently_verified') is not True
+    return row
+
+
+def _no_verdict(case):
+    rows, _ = validate_comparisons(*case)
+    row, = rows
+    assert row['status'] == 'not_comparable' and row['limitations']
+    assert row['within_tolerance'] is None and row['meets_reference'] is None
+    assert row['difference'] is None
 
 
 def test_generic_settings_citations_cannot_prove_protocol_equivalence(tmp_path):
@@ -90,13 +93,15 @@ def test_generic_settings_citations_cannot_prove_protocol_equivalence(tmp_path):
         {'id': 'context', 'source': 'repository', 'path': 'evaluate.py', 'quote': SOURCE}])
     payload['comparisons'][0]['reference']['citations'] = ['results']
     payload['comparisons'][0]['actual_context']['citations'] = ['context']
-    _no_verdict(case)
+    row = _limited_match(case)
+    assert row['settings']['protocol_context_present'] is False
 
 
 def test_epoch_count_is_not_a_reference_repetition_count(tmp_path):
     paper = PAPER.replace('10 independent runs', '10 optimizer epochs')
     case = _case(tmp_path, paper=paper)
-    _no_verdict(case)
+    row = _limited_match(case)
+    assert row['reference']['field_evidence']['runs']['status'] == 'unknown'
 
 
 def test_epoch_count_cannot_complete_unobserved_actual_repetitions(tmp_path):
@@ -106,44 +111,59 @@ def test_epoch_count_cannot_complete_unobserved_actual_repetitions(tmp_path):
     records = case[3]
     records[0].pop('runs')
     records[0].pop('aggregation')
-    _no_verdict(case)
+    row = _limited_match(case)
+    assert row['actual']['field_evidence']['runs']['status'] == 'unknown'
 
 
 def test_best_reference_cannot_be_relabelled_as_a_mean(tmp_path):
     paper = PAPER.replace('a mean over 10 independent runs', 'the best of 10 independent runs')
     case = _case(tmp_path, paper=paper)
-    _no_verdict(case)
+    row = _limited_match(case)
+    aggregation = row['reference']['field_evidence']['aggregation']
+    assert aggregation['status'] == 'contradicted' and aggregation['value'] == 'best'
 
 
 def test_reference_training_row_cannot_be_relabelled_as_test(tmp_path):
     paper = PAPER.replace('Estimator ToyGrid test 80.0', 'Estimator ToyGrid train 80.0')
     case = _case(tmp_path, paper=paper)
     case[0]['comparisons'][0]['reference']['value_quote'] = 'Estimator ToyGrid train 80.0'
-    _no_verdict(case, no_difference=True)
+    _no_verdict(case)
 
 
 def test_fraction_proposal_cannot_override_explicit_paper_percent(tmp_path):
     case = _case(tmp_path)
     case[0]['comparisons'][0]['reference']['unit'] = 'fraction'
-    _no_verdict(case, no_difference=True)
+    _no_verdict(case)
 
 
 def test_scalar_proposal_cannot_override_explicit_paper_percent(tmp_path):
     case = _case(tmp_path)
     case[0]['comparisons'][0]['reference']['unit'] = 'scalar'
     case[0]['comparisons'][0]['actual_context']['unit'] = 'scalar'
-    _no_verdict(case, no_difference=True)
+    _no_verdict(case)
 
 
-def test_model_column_flag_is_not_verification_of_same_row_multiple_metrics(tmp_path):
+@pytest.mark.parametrize('short_quote', [None, 'Accuracy (percent)'])
+def test_model_column_flag_is_not_verification_of_same_row_multiple_metrics(tmp_path, short_quote):
     paper = PAPER.replace(
         'Method Dataset Split Accuracy (percent)\nEstimator ToyGrid test 80.0',
         'Method Dataset Split Accuracy (percent) Recall (percent)\nEstimator ToyGrid test 80.0 90.0')
     case = _case(tmp_path, paper=paper)
     reference = case[0]['comparisons'][0]['reference']
     reference.update(value=90.0, value_quote='Estimator ToyGrid test 80.0 90.0', column_verified=True)
+    if short_quote:
+        reference['metric_quote'] = short_quote
     # ToyGrid occurs in the row; that must not bypass metric-column grounding.
-    _no_verdict(case)
+    with pytest.raises(ValueError, match='explicit binding'):
+        validate_comparisons(*case)
+    rows, _ = validate_comparisons(*case, allow_reference_only=True)
+    row, = rows
+    assert row['status'] == 'reference_only'
+    assert row['reference']['column_verified'] is False
+    assert row['reference']['metric_evidence']['requires_metric_binding'] is True
+    assert row['reference']['value'] == 90.0 and row['actual']['value'] == 0.8
+    assert row['difference'] is None and row['within_tolerance'] is None
+    assert row['meets_reference'] is None
 
 
 @pytest.mark.parametrize('field,observed', [('dataset', 'OtherGrid'), ('method', 'OtherEstimator')])
@@ -152,7 +172,8 @@ def test_observed_metric_context_cannot_be_replaced_by_cited_default_context(tmp
     # Structured measurements can explicitly carry their dataset and method.
     # A real README mentioning a default experiment cannot override those fields.
     case[3][0][field] = observed
-    _no_verdict(case, no_difference=True)
+    with pytest.raises(ValueError, match='cannot override observed ' + field):
+        validate_comparisons(*case)
 
 
 def test_plus_suffixed_method_variant_cannot_be_merged_with_the_base_method(tmp_path):
@@ -160,7 +181,7 @@ def test_plus_suffixed_method_variant_cannot_be_merged_with_the_base_method(tmp_
     case = _case(tmp_path, paper=paper)
     case[0]['comparisons'][0]['reference'].update(
         method='Estimator+', value_quote='Estimator+ ToyGrid test 80.0')
-    _no_verdict(case, no_difference=True)
+    _no_verdict(case)
 
 
 @pytest.mark.parametrize('prefix', ['95% CI', 'standard error', 'SEM'])

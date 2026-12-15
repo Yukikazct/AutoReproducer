@@ -56,7 +56,7 @@ def recover_outcome(service, request, data, plan, packet, snapshot, workspace, r
             investigation.ensure_running()
         attempt_dir.mkdir(parents=True, exist_ok=False)
         write_json(destination, record)
-        event('assess_reproduction', 'running', record['reason'])
+        event('prepare_repository', 'running', record['reason'])
         new_workspace = attempt_dir / 'repo'
         exported = export_repository(service.root, {'repository': corrected['repository']}, new_workspace,
             offline=bool(request.get('offline')), required_files=[], include_submodules=False)
@@ -65,6 +65,7 @@ def recover_outcome(service, request, data, plan, packet, snapshot, workspace, r
             raise ValueError('Outcome correction cannot change the pinned author source or bundled inputs')
         child['repository'] = exported
         write_json(attempt_dir / 'repository.json', exported)
+        event('prepare_repository', 'success', '已核对纠正命令使用的作者代码和输入文件。')
         write_json(attempt_dir / 'source_packet.json', evidence)
         write_json(attempt_dir / 'experiment_spec.json', {'spec': corrected, 'sha256': child['spec_sha256']})
         environment = environment_for_plan(corrected)

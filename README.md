@@ -23,13 +23,13 @@
 
 | 实验方法 | 论文参考值 | 实测值 | 差值（百分点） | 实验记录 |
 | --- | ---: | ---: | ---: | --- |
-| [SGC](https://arxiv.org/abs/1902.07153) | 表 2 · 81.0% | 81.00%（单次） | 0.00 | [2026-12-14](AutoReproducer/docs/evidence/sgc_cora_20261214.json) |
+| [SGC](https://arxiv.org/abs/1902.07153) | 表 2 · 81.0%（10 次均值） | 81.00%（单次） | 0.00 | [2026-12-15](AutoReproducer/docs/evidence/sgc_cora_20261215.json) |
 | [GCN + ValidUtil](https://arxiv.org/abs/2205.14403) | 表 2 · 85.8% | 85.61%（10 次均值） | −0.19 | [2026-12-12](AutoReproducer/docs/evidence/igb_validutil_cora_browser_round6_20261212.json) |
 | [ChebNetII](https://arxiv.org/abs/2202.03580) | 表 6 · 82.42% | 82.44%（10 次均值） | +0.02 | [2026-12-02](AutoReproducer/docs/evidence/issue30_browser_regression_20261202.json) |
 
 以 **GCN + ValidUtil** 为例，系统在独立进程中重新加载 10 个训练好的模型，每个模型评估 1,000 个测试节点。共 10,000 次预测，其中 8,561 次正确，平均准确率为 **85.61%**。
 
-SGC 实验使用 `deepseek-chat` 规划运行命令，单次准确率与论文报告的 10 次均值相同。ChebNetII 实验使用 `deepseek-flash`，10 次运行的平均准确率比论文值高 0.02 个百分点。
+SGC 和 ChebNetII 实验均使用 `deepseek-flash` 规划运行命令。SGC 实验先在 GPU 上执行 8 次参数更新以测量资源消耗，随后独立运行作者的完整训练程序，共更新 100 次。
 
 ## 快速开始
 
@@ -51,6 +51,10 @@ py -3.12 -m venv .venv
 1. 展开侧栏 **LLM API 配置**，填写 [DeepSeek API Key](https://platform.deepseek.com/)，点击 **测试 AI 连接**。默认地址为 `https://api.deepseek.com`，默认模型为 `deepseek-flash`。
 2. 上传 [SGC 示例论文](AutoReproducer/examples/papers/pdf/sgc_1902.07153_holdout_01.pdf)，将 **语料对照** 保持为“无”。可在 **实验方法 / 模型** 中填写 `SGC`，在 **实验数据集** 中填写 `Cora`，留空则由系统选择实验。
 3. 点击 **开始复现**。在 **流水线状态** 查看执行进度，在 **复现报告** 查看指标对照表，下载 Markdown 报告或 ZIP 证据包。
+
+**资源评估与参数探索**　选择“仅评估资源”可在训练前估算资源需求。开启短程探针可测量耗时和内存峰值。对于支持的分类实验，系统可在时间和显存预算内比较候选学习率，并用两个随机种子验证改进。
+
+**可复现性评分**　报告按环境匹配度（30%）、指标偏差（40%）和代码完整性（30%）评分。三项权重可自定义。证据不完整时，报告给出得分区间和证据覆盖率。
 
 仅演示流程时，在 **运行环境** 中开启 **Mock 演示模式**，上传 PDF 后即可使用模拟响应运行，无需 API Key。
 

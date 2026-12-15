@@ -62,7 +62,7 @@ def _reviewed_candidate(plan):
     raise PlanEvidenceError('Strict semantic review does not bind the frozen execution plan')
 
 
-def assert_strict_plan(plan, packet, workspace):
+def assert_strict_plan(plan, packet, workspace, *, prepared_sources=()):
     """Recheck frozen sources, protocol selection and every independent review.
 
     This performs no model calls and no execution. A runtime dependency warning
@@ -109,6 +109,18 @@ def assert_strict_plan(plan, packet, workspace):
         for step in proposal['steps']:
             if isinstance(step.get('entrypoint'), dict):
                 step['entrypoint'] = {key: step['entrypoint'][key] for key in ('kind', 'target')}
+        # Only the original declaration can enter the compiler. Re-derive
+        # arguments, destinations, transforms, file hashes and split counts.
+        # The full comparison below includes every derived field.
+        for index, dataset in enumerate(proposal['datasets']):
+            if dataset['kind'] == 'author_loader':
+                proposal['datasets'][index] = {key: dataset[key] for key in ('kind', 'path', 'function', 'citations')}
+            elif dataset['kind'] == 'bundled' and 'extraction' in dataset:
+                dataset['extract_to'] = dataset['extraction']['target']
+        samples = proposal['capture'].get('expected_test_samples')
+        if isinstance(samples, dict):
+            from src.split_counts import split_declaration
+            proposal['capture']['expected_test_samples'] = split_declaration(samples)
         # Dependency compilation omits unused reviewed suggestions. Restore
         # those declarations before replay so their validated audit trail is
         # reproduced; they must still be rejected or omitted by the compiler.
@@ -117,7 +129,7 @@ def assert_strict_plan(plan, packet, workspace):
         if not isinstance(omitted, list):
             raise PlanEvidenceError('Strict dependency proposal audit must be a list')
         requirements['compatibility'] = [*requirements.get('compatibility', []), *omitted]
-        if validate_plan(proposal, packet, workspace) != candidate:
+        if validate_plan(proposal, packet, workspace, prepared_sources=prepared_sources) != candidate:
             raise PlanEvidenceError('Reviewed strict plan no longer matches deterministic source validation')
         # Re-read every quotation, including source IDs added by the reviewer.
         citations = _citations({'citations': plan['citations']}, packet, workspace)
@@ -157,13 +169,13 @@ def assert_strict_plan(plan, packet, workspace):
         raise PlanEvidenceError('Strict acceptance evidence is invalid: ' + str(exc)) from exc
 
 
-def finalize_strict_validation(validation, plan, packet, workspace):
+def finalize_strict_validation(validation, plan, packet, workspace, *, prepared_sources=()):
     """Label an existing verify_capture result after checking its strict gates.
 
     Call only with the result of verify_capture. Prefer verify_strict_execution
     when owned process records and runtime artifacts are available together.
     """
-    receipt = assert_strict_plan(plan, packet, workspace)
+    receipt = assert_strict_plan(plan, packet, workspace, prepared_sources=prepared_sources)
     checks = validation.get('completion_checks') if isinstance(validation, dict) else None
     required = ('required_processes_exited', 'full_training_and_test_capture',
                 'all_native_runs_evaluated', 'fresh_model_predictions_verified',
@@ -200,9 +212,9 @@ def finalize_strict_validation(validation, plan, packet, workspace):
     return result
 
 
-def verify_strict_execution(plan, packet, workspace, execution, spec_hash):
+def verify_strict_execution(plan, packet, workspace, execution, spec_hash, *, prepared_sources=()):
     """Verify owned full execution and fresh inference against a reviewed plan."""
-    assert_strict_plan(plan, packet, workspace)
+    assert_strict_plan(plan, packet, workspace, prepared_sources=prepared_sources)
     from src.repository_sources import spec_digest
     from src.discovered_repository_runtime import verify_capture
     if spec_hash != spec_digest(plan):
@@ -217,4 +229,4 @@ def verify_strict_execution(plan, packet, workspace, execution, spec_hash):
             or type(evaluated.get('capture_process_pid')) is not int
             or evaluated['capture_process_pid'] != capture_pid):
         raise PlanEvidenceError('Strict metrics must be recomputed in a separate recorded process')
-    return finalize_strict_validation(validation, plan, packet, workspace)
+    return finalize_strict_validation(validation, plan, packet, workspace, prepared_sources=prepared_sources)

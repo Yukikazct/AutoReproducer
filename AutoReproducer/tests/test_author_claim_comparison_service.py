@@ -146,8 +146,10 @@ def test_completed_pipeline_compares_real_records_and_persists_report_evidence(t
     assert stage['status'] == 'success' and stage['completion_confirmed'] is True
     assert progress['done'] is True and progress['running'] is False
     assert [options['task'] for _, options in runner.llm.calls] == [
-        'author_execution_plan', 'author_claim_comparison']
-    assert result['data']['total_llm_calls'] == len(runner.llm.calls) == 2
+        'author_execution_plan', 'author_claim_comparison', 'result_diagnosis']
+    assert result['data']['total_llm_calls'] == len(runner.llm.calls) == 3
+    assert result['data']['outcome_diagnosis']['trigger'] == ['reference_not_met']
+    assert read_json(run_dir / 'outcome_diagnosis.json') == result['data']['outcome_diagnosis']
 
 
 @pytest.mark.parametrize('observed', [True, False])

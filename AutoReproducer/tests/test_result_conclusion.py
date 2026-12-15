@@ -68,6 +68,29 @@ def test_reference_only_numeric_match_also_establishes_success():
     assert result['comparison']['status'] == 'met'
     assert result['is_reproduced'] is True
     assert result['status'] == 'reproduced'
+    assert result['independent']['status'] == 'unavailable'
+    assert 'comparison_context' in {item['code'] for item in result['limitations']}
+
+
+@pytest.mark.parametrize('meets_reference', [True, False])
+def test_limited_rows_and_direct_matches_share_the_same_overall_verdict(meets_reference):
+    from src.discovered_repository_reproduction import apply_author_comparison_verdict
+
+    data = completed()
+    author_comparison(data)
+    comparison = data['validation']['author_claim_comparison']
+    comparison['status'] = 'partial'
+    comparison['comparisons'].append({
+        'status': 'reference_only', 'within_tolerance': False, 'meets_reference': meets_reference,
+        'direction': 'higher', 'limitations': ['运行次数不同'],
+        'actual': {'id': 'train:stdout:2', 'value': .9 if meets_reference else .7},
+        'reference': {'value': .8}})
+    validation = apply_author_comparison_verdict(data['validation'])
+    conclusion = build_reproduction_conclusion(data)
+    assert validation['reproduction_verdict']['evaluated_metrics'] == 2
+    assert validation['is_reproduced'] is conclusion['is_reproduced'] is meets_reference
+    assert conclusion['comparison']['counts']['met'] == (2 if meets_reference else 1)
+    assert conclusion['independent']['status'] == 'unavailable'
 
 
 def test_author_completion_without_comparison_is_not_failure():

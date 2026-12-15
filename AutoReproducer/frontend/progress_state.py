@@ -13,6 +13,8 @@ INSTALLATION_LIMIT = 10
 COMPLETION_RULES = {
     "prepare_runtime": "兼容解释器与应用依赖检查通过，交接结果已返回",
     "prepare_repository": "固定源码、数据及执行计划已准备并完成完整性校验",
+    "assess_resources": "已记录静态估算，以及所选短程探针的测量结果或跳过原因",
+    "adaptive_optimization": "参数探索和留出确认已结束，或已记录无法完成的原因",
     "prepare_environment": "依赖安装返回结果，准备进程已退出并清理",
     "prepare_dependencies": "隔离依赖安装返回结果，安装进程已退出并清理",
     "execute_repository": "本轮全部必需步骤返回结果，执行进程已退出并清理",

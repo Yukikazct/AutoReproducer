@@ -61,7 +61,7 @@ if getattr(repository_entrypoint, "REPOSITORY_ENTRYPOINT_API_VERSION", 0) != 5:
     repository_entrypoint = importlib.reload(repository_entrypoint)
 
 # Only refresh the small loader. Older active pipeline modules keep their globals.
-if pipeline_entrypoint.BACKEND_API_VERSION != 13:
+if pipeline_entrypoint.BACKEND_API_VERSION != 17:
     pipeline_entrypoint = importlib.reload(pipeline_entrypoint)
 
 _pipeline_backend = pipeline_entrypoint.load_backend_pipeline()
@@ -74,7 +74,6 @@ from frontend.history_manager import (
     delete_deps_cache,
     cleanup_deps_cache,
     dependency_maintenance_status,
-    list_resource_events,
     format_size,
     get_session_detail,
     delete_session,
@@ -83,6 +82,7 @@ from frontend.history_manager import (
     get_session_report_result,
     get_project_data_dir,
 )
+from src.resource_events import read_resource_activity
 from frontend.task_control import request_cancel, task_status as pipeline_task_status, recover_orphaned_task
 import frontend.task_control as task_controls
 
@@ -262,26 +262,12 @@ def _preview_pdf_input(payload: bytes, mock_mode: bool):
 def _cached_preview_pdf_input(payload: bytes, mock_mode: bool, source_fingerprint: str, _pdf_module):
     """Inspect bytes once per source generation without hashing module objects."""
     pdf_module = _pdf_module
-    temporary = ""
     try:
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as handle:
-            handle.write(payload)
-            temporary = handle.name
-        document = pdf_module.extract_pdf_input(temporary)
-        request = pdf_module.resolve_pdf_request({"pdf_path": temporary, "mock_mode": mock_mode})
-        return {"resolution": request.get("pdf_resolution", {}),
-                "repository_links": list(document.repository_links),
-                "pdf_input": {"sha256": document.sha256, "pages": document.page_count}}
+        return pdf_module.preview_pdf_input(payload, mock_mode)
     except pdf_module.PDFParserUnavailable:
         return {"parser_pending": True}
     except pdf_module.PDFInputError as exc:
         return {"error": str(exc)}
-    finally:
-        if temporary:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
 
 
 def render_paper_input():
@@ -299,11 +285,8 @@ def render_paper_input():
         preview = _preview_pdf_input(uploaded_file.getvalue(), st.session_state.mock_mode)
         if preview.get("error"):
             st.error(preview["error"])
-        else:
-            st.caption("从论文正文寻找仓库并尝试运行，实际报错会显示在日志中。")
-            if (not st.session_state.mock_mode
-                    and st.session_state.get('corpus_paper_select', '无') == '无'):
-                st.caption('AI 将结合 README 说明、源码和配置规划作者运行命令；缺包时自动安装并重试。')
+        elif not st.session_state.mock_mode and st.session_state.get('corpus_paper_select', '无') == '无':
+            st.caption("从论文正文寻找仓库，结合 README、源码和配置规划作者命令。可在下方选择仅评估资源。")
         links = preview.get("repository_links", [])
         if links:
             primary = next((link for link in links if link.get("is_author_code")), None)
@@ -314,7 +297,6 @@ def render_paper_input():
                 candidate = next((link for link in links if link.get("evidence_type") != "reference"), None)
                 if candidate:
                     st.info("PDF 仓库候选链接：" + candidate["url"])
-            st.caption("获取仓库源码后直接安装依赖并运行。")
             with st.expander("PDF 仓库链接提取依据"):
                 for link in links[:12]:
                     kind = {"author_code_statement": "代码公开声明", "reference": "参考文献",
@@ -336,6 +318,44 @@ def render_paper_input():
                               placeholder="https://github.com/owner/repository",
                               disabled=st.session_state.running)
                 st.caption("填写后点击“开始复现”。默认直接获取并尝试运行该仓库；报告记录为用户提供，作者归属未确认。")
+
+
+def render_pdf_resource_options():
+    """Collect options for the uploaded paper without changing its baseline command."""
+    running = st.session_state.running
+    options = weights = None
+    with st.expander("资源评估与参数探索"):
+        assess = st.checkbox("仅评估资源", key="pdf_resource_only", disabled=running,
+                             help="根据作者源码、命令和本机设备估算资源需求。不开启探针时，不准备训练数据或安装实验依赖。")
+        probe = st.checkbox("运行短程资源探针", key="pdf_resource_probe", disabled=running,
+                            help="需要准备数据和依赖。在独立目录中短暂运行受支持的单条训练命令，测量耗时和内存峰值。")
+        explore = st.checkbox("按预算验证作者参数候选", key="pdf_resource_explore", disabled=running or assess,
+                              help="在支持的分类实验中，完成作者基线后按验证集表现选择学习率，再用两个随机种子做留出确认。")
+        if assess or probe or explore:
+            options = {"mode": "assess" if assess else "explore" if explore else "run", "probe": probe}
+        if explore and not assess:
+            options["budget_seconds"] = st.number_input(
+                "探索时间预算（秒）", 15, 7200, 900, step=15, key="pdf_study_budget", disabled=running,
+                help="涵盖对照、候选和留出确认。作者原始实验与探针耗时另计。")
+            options["max_candidates"] = st.number_input(
+                "最多候选数", 1, 3, 2, key="pdf_study_candidates", disabled=running)
+        if probe or (explore and not assess):
+            cap = st.number_input("探针与探索显存上限（MiB）", 0, 262144, 0, step=128,
+                                  key="pdf_resource_vram_cap", disabled=running,
+                                  help="0 表示按本机可用显存评估。此上限不限制原始作者实验。")
+            options["vram_mib"] = cap or None
+    if assess:
+        st.info("本次只做资源评估" + ("和短程测量" if probe else "") + "，不会启动完整训练。")
+    else:
+        with st.expander("可复现性评分权重"):
+            st.caption("默认权重为环境匹配 30%、指标偏差 40%、代码完整性 30%。评分独立于复现结论。")
+            if st.checkbox("自定义评分权重", key="custom_reproducibility_weights", disabled=running):
+                weights = {name: st.number_input(label, 0, 100, default, key=f"weight_{name}", disabled=running)
+                           for name, label, default in (("environment", "环境匹配", 30),
+                                                        ("metrics", "指标偏差", 40),
+                                                        ("code", "代码完整性", 30))}
+                st.caption(f"当前权重合计 {sum(weights.values())}%，要求为 100%。")
+    return options, weights
 
 
 # ========== 侧边栏 ==========
@@ -404,7 +424,9 @@ with st.sidebar:
     source_repair_editable = []
     intelligent_recovery = False
     intelligent_recovery_mode = 'collaborative'
-    if (uploaded_file and not st.session_state.mock_mode and not corpus_paper):
+    resource_options = reproducibility_weights = None
+    author_pdf = bool(uploaded_file and not st.session_state.mock_mode and not corpus_paper)
+    if author_pdf:
         requested_method = st.text_input(
             "实验方法 / 模型（可选）", key="pdf_requested_method", max_chars=128,
             disabled=st.session_state.running,
@@ -412,8 +434,13 @@ with st.sidebar:
         requested_dataset = st.text_input(
             "实验数据集（可选）", key="pdf_requested_dataset", max_chars=128,
             disabled=st.session_state.running)
+        requested_table = st.text_input(
+            "论文表号（可选）", key="pdf_requested_table", max_chars=32, placeholder="例如 1 或 2a",
+            disabled=st.session_state.running, help="限定比较时使用的论文表格，留空则自动查找。")
         experiment_request = {name: text.strip() for name, text in
-            (("method", requested_method), ("dataset", requested_dataset)) if text.strip()}
+            (("method", requested_method), ("dataset", requested_dataset), ("table", requested_table)) if text.strip()}
+        resource_options, reproducibility_weights = render_pdf_resource_options()
+    if author_pdf and (resource_options or {}).get("mode") != "assess":
         intelligent_recovery = st.checkbox(
             "智能调查与排障", key="pdf_intelligent_recovery", value=True,
             disabled=st.session_state.running,
@@ -514,6 +541,8 @@ if start_btn and not st.session_state.running:
     pt = ""
     if manual_repo_error:
         st.sidebar.error(manual_repo_error)
+    elif reproducibility_weights and sum(reproducibility_weights.values()) != 100:
+        st.sidebar.error("环境、指标和代码的评分权重合计应为 100%。")
     elif not uploaded_file:
         st.sidebar.error("请先上传PDF文件")
     elif requires_api and not st.session_state.mock_mode and config_missing(base_url, model_name):
@@ -556,6 +585,8 @@ if start_btn and not st.session_state.running:
                 source_repair_editable=source_repair_editable,
                 intelligent_recovery=intelligent_recovery,
                 intelligent_recovery_mode=intelligent_recovery_mode,
+                **({"resource_options": resource_options} if resource_options is not None else {}),
+                **({"reproducibility_weights": reproducibility_weights} if reproducibility_weights is not None else {}),
                 **({"preferred_repo_url": manual_repo_url} if manual_repo_url else {}),
                 corpus_paper=corpus_paper,
                 model_name=model_name, base_url=base_url,
@@ -875,7 +906,17 @@ with tab1:
             validation = data.get("validation") or {}
             conclusion = build_reproduction_conclusion(data)
             status = conclusion.get("status")
-            if status == "reproduced":
+            resources = data.get("resource_assessment") or {}
+            requested_mode = (resources.get("options") or {}).get("mode")
+            if requested_mode == "assess" and validation.get("status") == "prepared" and status == "not_run":
+                st.info("资源评估已完成，未运行完整作者实验。")
+                recommendation = resources.get("recommendation") or {}
+                if recommendation.get("reason"):
+                    st.caption(recommendation["reason"])
+                probe = resources.get("probe") or {}
+                if probe.get("status") not in (None, "not_requested", "completed") and probe.get("reason"):
+                    st.caption("短程探针未完成。" + probe["reason"])
+            elif status == "reproduced":
                 st.success(conclusion["summary"])
             elif status == "not_reproduced":
                 st.warning(conclusion["summary"])
@@ -883,7 +924,11 @@ with tab1:
                 st.error("实验未通过：" + validation.get("reason", conclusion["summary"]))
             else:
                 st.info(conclusion["summary"])
-            st.caption(conclusion["comparison"]["label"])
+            if requested_mode != "assess":
+                st.caption(conclusion["comparison"]["label"])
+            study = data.get("optimization") or {}
+            if requested_mode == "explore" and study.get("reason"):
+                st.caption("参数探索结果独立于作者基线。" + study["reason"])
             assessment = validation.get("reproduction_assessment") or {}
             if assessment.get("status") == "completed":
                 st.caption(str(assessment.get("reason") or ""))
@@ -1051,11 +1096,10 @@ def render_history():
                 st.session_state._history_storage = collect_storage_snapshot()
         snapshot = st.session_state._history_storage
         st.caption("存储占用为上次统计结果；安装或训练后可点击刷新更新。")
-        events = list_resource_events(limit=100)
+        events, pending_operations = read_resource_activity(get_project_data_dir() / "resource_events.jsonl")
         inventory = snapshot["inventory"]
-        running = [e for e in events if e.get("state") == "running"]
-        if running:
-            st.warning(f"当前有 {len(running)} 个资源操作进行中")
+        if pending_operations:
+            st.warning(f"资源日志中有 {pending_operations} 个操作尚无结束记录")
         else:
             st.caption("当前没有正在记录的下载或依赖安装操作")
         if inventory:
