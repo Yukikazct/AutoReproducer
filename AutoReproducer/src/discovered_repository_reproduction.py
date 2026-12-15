@@ -316,6 +316,25 @@ def verify_snapshot(workspace, snapshot, generated):
             raise ValueError(f"执行后固定源码或适配文件改变: {name}")
 
 
+def strict_prepared_sources(data):
+    """Only a complete, hash-verified dataset record may replay a strict plan.
+
+    A strict replay rejects an original loader root that already exists. Once the
+    unchanged author loader produced its documented outputs, the program-recorded
+    receipts authorize exactly those files; an incomplete, pending or unverified
+    record never becomes a receipt, so the replay keeps rejecting that root.
+    """
+    provenance = (data or {}).get('dataset_provenance')
+    sources = provenance.get('sources') if isinstance(provenance, dict) else None
+    if not isinstance(sources, list) or not sources:
+        return ()
+    if provenance.get('verified') is not True:
+        return ()
+    if any(not isinstance(item, dict) or item.get('verified') is not True for item in sources):
+        return ()
+    return sources
+
+
 def environment_for_plan(plan):
     from src.author_dependencies import has_declaration
     from src.discovered_repository_plan import (CPU_INDEX_URL, CUDA_INDEX_URL, GRAPH_WHEEL_LINKS)
@@ -971,7 +990,8 @@ class DiscoveredRepositoryReproduction:
                     raise ValueError("落盘来源包与冻结的实验依据不一致")
                 if not execution_only:
                     from src.strict_validation import assert_strict_plan
-                    assert_strict_plan(plan, packet, workspace)
+                    assert_strict_plan(plan, packet, workspace,
+                                       prepared_sources=strict_prepared_sources(data))
             from src.author_python import select_author_python
             selected_python = select_author_python(packet, self.root / 'training_python',
                 offline=bool(request.get('offline')),
@@ -1045,7 +1065,8 @@ class DiscoveredRepositoryReproduction:
                         if digest(path) != recovered['sha256'] or path.stat().st_size != recovered['bytes']:
                             raise ValueError('自动恢复的作者输入在执行期间发生变化')
                     if not execution_only:
-                        assert_strict_plan(plan, stored_packet, workspace)
+                        assert_strict_plan(plan, stored_packet, workspace,
+                                           prepared_sources=strict_prepared_sources(data))
                     for dataset in data["dataset_provenance"]["sources"]:
                         for name, record in dataset.get('extracted_files', {}).items():
                             path = workspace_path(workspace, name, 'frozen archive data', must_exist=True, forbid_git=True)
@@ -1432,7 +1453,8 @@ class DiscoveredRepositoryReproduction:
             verify_frozen_inputs()
             if not execution_only:
                 from src.strict_validation import verify_strict_execution
-                validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'])
+                validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'],
+                                                     prepared_sources=strict_prepared_sources(data))
                 validation['dataset_provenance_verified'] = data['dataset_provenance']['verified']
                 data['strict_validation'].update(status='verified', result=validation['status'])
                 data['validation'] = validation
