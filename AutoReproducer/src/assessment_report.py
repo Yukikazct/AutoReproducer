@@ -1,7 +1,9 @@
 """Render the saved resource and reproduction assessments."""
 import re
 
-from src.reproducibility_analysis import FACTORS
+from src.assessment_reasons import (check_reason, coverage_gap, detail,
+                                    paired_display)
+from src.reproducibility_analysis import FACTORS, metric_label
 
 
 ASSESSMENT_START = '<!-- autoreproducer-assessment:start -->'
@@ -38,6 +40,53 @@ def _requested_line(assessment):
     return '- 本次请求 ' + '，'.join(requested) if requested else ''
 
 
+def _time_lines(assessment):
+    """Quote the run's own measurements first, then any remaining projection."""
+    estimate = assessment.get('estimate') or {}
+    actual = assessment.get('actual') if isinstance(assessment.get('actual'), dict) else {}
+    projection = ('- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒', digits=3) +
+                  '，单次 ' + _range(estimate.get('per_run_seconds'), unit=' 秒') + '，总耗时 ' +
+                  _range(estimate.get('total_seconds'), unit=' 秒'))
+    lines = []
+    if any(estimate.get(key) for key in ('per_epoch_seconds', 'per_run_seconds', 'total_seconds', 'at_step_limit')):
+        lines.append(projection)
+    if actual.get('elapsed_s'):
+        detail = f"，共 {actual['steps']} 步" if actual.get('steps') else ''
+        if actual.get('runs', 1) > 1:
+            detail += f"，覆盖 {actual['runs']} 次重复，单次约 {actual['per_run_seconds']:.2f} 秒"
+        if actual.get('step_ids'):
+            detail += '，实测步骤 ' + '、'.join(map(str, actual['step_ids']))
+        lines.append(f"- 本次完整运行实测耗时 {actual['elapsed_s']:.2f} 秒{detail}"
+                      '（逐步计时来自 execution.steps）')
+    elif not lines:
+        lines.append(projection)
+    if actual.get('peak_ram_bytes') or actual.get('peak_vram_bytes'):
+        peaks = []
+        if actual.get('peak_ram_bytes'):
+            peaks.append(f"进程峰值内存 {actual['peak_ram_bytes'] / 1024**2:.2f} MiB")
+        if actual.get('peak_vram_bytes'):
+            peaks.append(f"峰值显存 {actual['peak_vram_bytes'] / 1024**2:.2f} MiB")
+        missing = [label for field, label in (('peak_ram_bytes', '内存'), ('peak_vram_bytes', '显存'))
+                   if not actual.get(field)]
+        notes = []
+        if missing and str(assessment.get('device') or '').casefold() == 'cpu' and '显存' in missing:
+            missing.remove('显存')
+            notes.append('本次在 CPU 上执行，显存不适用')
+        if missing:
+            notes.append('、'.join(missing) + '未采到读数')
+        lines.append('- 本次实测' + '，'.join(peaks) + '（按秒采样训练进程树取最大值）'
+                     + ('；' + '；'.join(notes) if notes else ''))
+    else:
+        measurement = actual.get('measurement') if isinstance(actual.get('measurement'), dict) else {}
+        if actual:
+            reason = measurement.get('reason') or measurement.get('vram_reason') or '采样未取得读数'
+            lines.append('- 本次运行未采到内存峰值读数：' + _text(reason))
+        else:
+            lines.append('- 峰值显存 ' + _range(estimate.get('peak_vram_bytes'), 1024**2, ' MiB') +
+                         '，峰值进程内存 ' + _range(estimate.get('peak_ram_bytes'), 1024**2, ' MiB'))
+    return lines
+
+
 def _resource_lines(assessment):
     estimate = assessment['estimate']
     host = assessment['host']
@@ -60,13 +109,11 @@ def _resource_lines(assessment):
              (f"，可用内存 {host['available_ram_bytes'] / 1024**3:.1f} GiB" if host.get('available_ram_bytes') else ''),
              '- NVIDIA GPU ' + ('、'.join(gpus) or ('当前无可见设备' if host.get('gpu_status') == 'none' else '状态待核对')),
              '- 估算方式 ' + {'calibrated': '静态配置与实测训练步校准',
-                            'measured_prefix': '已测训练前缀，完整步数待核对'}.get(assessment['method'], '冻结配置静态估算'),
-             '- 原协议每轮 ' + _range(estimate.get('per_epoch_seconds'), unit=' 秒', digits=3) +
-             '，单次 ' + _range(estimate.get('per_run_seconds'), unit=' 秒') + '，总耗时 ' +
-             _range(estimate.get('total_seconds'), unit=' 秒'),
-             '- 峰值显存 ' + _range(estimate.get('peak_vram_bytes'), 1024**2, ' MiB') +
-             '，峰值进程内存 ' + _range(estimate.get('peak_ram_bytes'), 1024**2, ' MiB'),
-             '- ' + _text(recommendation.get('reason'))]
+                            'measured_prefix': '已测训练前缀，完整步数待核对',
+                            'measured_run': '本次作者训练完整运行实测'}.get(
+                                 assessment['method'], '冻结配置静态估算')]
+    lines += _time_lines(assessment)
+    lines.append('- ' + _text(recommendation.get('reason')))
     throughput = probe.get('update_throughput')
     if throughput:
         lines.append(f"- 本次短探针跳过首步后共 {throughput['observed_updates']} 步，平均 "
@@ -106,7 +153,12 @@ def _resource_lines(assessment):
     loop_source = (assessment.get('workload', {}).get('updates_per_epoch') or {}).get('source') or {}
     if loop_source.get('stop_guard_lines'):
         labels['epochs'] = '声明的轮数上限'
-        lines.append('- 作者循环在每次训练前检查停止条件，实际轮数与整次耗时待定。')
+        actual = assessment.get('actual') or {}
+        if actual.get('elapsed_s'):
+            lines.append('- 作者循环在每次训练前检查停止条件；本次已按冻结命令实跑到自然结束，'
+                         f"整次训练实测耗时 {actual['elapsed_s']:.2f} 秒。")
+        else:
+            lines.append('- 作者循环在每次训练前检查停止条件；本次没有训练执行回执，未测实际轮数与耗时。')
     for key, fact in assessment.get('workload', {}).items():
         source = fact.get('source') or {}
         if source.get('kind') == 'frozen_tensor_shape':
@@ -155,6 +207,11 @@ def _value(node, refs):
     return value + ('（' + _text(location) + '）' if location else '')
 
 
+def _paired_values(row):
+    """Quote both values, noting when an output was recorded on another scale."""
+    return tuple(_text(part) for part in paired_display(row))
+
+
 def _series_lines(details):
     lines = []
     if details.get('range'):
@@ -170,6 +227,36 @@ def _series_lines(details):
     return lines
 
 
+def _cross_setting_lines(tested, *, repeats=False):
+    """Say which datasets were really run, and why a second one was not."""
+    if len(tested) > 1:
+        return ['- 跨数据集已实测：本次运行覆盖 ' + '、'.join(map(_text, tested)) + '。']
+    scope = ('只声明并运行了 ' + _text(tested[0]) + ' 一个数据集') if tested else '只运行了一个数据集'
+    tail = ('同数据集内的重复复算已按冻结协议实际执行。' if repeats
+            else '本次只核对了单一数据集上的结果。')
+    return ['- 跨数据集泛化未实跑：本次仓库与论文' + scope + '，没有第二数据集可重跑；' + tail]
+
+
+def _generalization_lines(generalization):
+    """Quote the repetitions that actually ran instead of promising an assessment."""
+    repeated = generalization.get('repeated_runs') or {}
+    tested = generalization.get('tested_settings') or []
+    lines = []
+    for row in repeated.get('metrics') or []:
+        unit = ' 个百分点' if row.get('unit') in ('percent', 'fraction') else ''
+        spread = (f"，样本标准差 {row['sample_std']:.4g}{unit}"
+                  if row.get('sample_std') is not None else '')
+        lines.append(f"- 泛化性实测：{_text(row.get('metric'))} 在 {row['count']} 次独立复算上为 "
+                     f"{row['range'][0]:.6g}–{row['range'][1]:.6g}{unit}{spread}，数值来自本次真实运行的逐次输出。")
+    if repeated:
+        return lines + _cross_setting_lines(tested, repeats=True)
+    if generalization.get('holdout_confirmation'):
+        # The paired holdout already re-ran both seeds on the same dataset.
+        return _cross_setting_lines(tested, repeats=True)
+    return ['- 泛化性未展开：本次没有完成的多轮独立复算，也没有第二数据集的运行记录。'
+            + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else '')]
+
+
 def _analysis_lines(analysis):
     lines = ['## 实验差距与设置缺口', '']
     status_labels = {'matched': '一致', 'different': '有差异', 'context_only': '已有描述，等价性待核对',
@@ -179,7 +266,8 @@ def _analysis_lines(analysis):
         if row['paper_value'] is None and row['actual_value'] is None:
             continue  # 没有任何证据时不生成指标行，避免占位文字被读成论文指标。
         scope = f"（{_text(row['scope'])}）" if row.get('scope') else ''
-        lines.append(f"- **{_text(row['metric'])}**{scope}　论文 {_text(row['paper_value'])} / 本次 {_text(row['actual_value'])}")
+        paper_value, actual_value = _paired_values(row)
+        lines.append(f"- **{_text(row['metric'])}**{scope}　论文 {paper_value} / 本次 {actual_value}")
         evidence = row.get('evidence') or {}
         locations = dict.fromkeys(_location(source, analysis['citations']) for source in evidence.get('paper', []))
         if paper_sources := '、'.join(_text(location) for location in locations if location):
@@ -244,7 +332,6 @@ def _analysis_lines(analysis):
                          f"本次 {_value(factor['actual'], analysis['citations'])}")
     generalization = analysis['generalization']
     holdout = generalization.get('holdout_confirmation')
-    tested = generalization['tested_settings']
     if holdout:
         candidate = f"{_text(holdout['parameter'])} = {_text(holdout['value'])}"
         metric = _text(holdout['metric'])
@@ -260,9 +347,7 @@ def _analysis_lines(analysis):
                          f"候选为 {spread['candidate'] * factor:.5g}{unit}。")
             if holdout.get('effect_reversed'):
                 lines.append('- 这次参数调整在两个种子上的效果方向相反，提升未能稳定复现。')
-        lines.append('- 跨数据集泛化性待评估。')
-    else:
-        lines.append('- 泛化性待评估。' + ('本次对比覆盖 ' + '、'.join(map(_text, tested)) + '。' if tested else ''))
+    lines += _generalization_lines(generalization)
     score = analysis['score']
     lines += ['', '## 可复现性评分', '']
     if not score['coverage']:
@@ -273,15 +358,28 @@ def _analysis_lines(analysis):
     lines += ['- 规则版本 v1。可比指标按绝对相对偏差 5% 判定，论文参考值为零时按绝对差判定（容差为 0）。',
               '- 证据不足的评分项以 0–100 的可能范围计入区间。']
     labels = {'environment': '环境匹配', 'metrics': '指标偏差', 'code': '代码完整性'}
+    rows = {metric_label(row): row for row in analysis.get('metrics') or []
+            if isinstance(row, dict) and row.get('metric')}
+    unknown, notes = [], []
     for key, dimension in score['dimensions'].items():
         if dimension['coverage']:
             lines.append(f"- {labels[key]}　权重 {dimension['weight']:g}，已得 {dimension['earned']:g} 分")
         else:  # 缺证据不等于判零，也不能隐藏各检查项的待核对状态。
             lines.append(f"- {labels[key]}　权重 {dimension['weight']:g}，本维度暂无评分证据")
         for check in dimension['checks']:
-            result = '待核对' if check['score'] is None else '通过' if check['score'] else '未通过'
-            lines.append(f"  - {_text(check['label'])} · {result}（权重 {check['weight']:g}）")
-    return [*lines, '']
+            if check['score'] is not None:
+                result = '通过' if check['score'] else '未通过'
+                lines.append(f"  - {_text(check['label'])} · {result}（权重 {check['weight']:g}）")
+                continue
+            unknown.append((key, check))
+            # 每个待核对检查项都说明缺哪一侧，而不是只留一个占位词。
+            reason = check_reason(check, rows)
+            lines.append(f"  - {_text(check['label'])} · 待核对（权重 {check['weight']:g}）"
+                         + (f"：{_text(detail(check, reason))}" if reason else ''))
+    if score['coverage'] and unknown:
+        notes.append(f"- 证据覆盖率 {score['coverage']:g}% 对应 {len(unknown)} 个待核对检查项；"
+                     + '；'.join(coverage_gap(unknown)) + '。')
+    return [*lines, *notes, '']
 
 
 def assessment_lines(view):

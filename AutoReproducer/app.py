@@ -44,6 +44,7 @@ from frontend import progress_state
 if getattr(progress_state, "PROGRESS_VIEW_VERSION", 0) != 6:
     progress_state = importlib.reload(progress_state)
 from frontend.report_renderer import render_report, report_downloads
+from frontend.assessment_panels import render_assessment_panels
 from src.report_revisions import (can_regenerate_report, needs_report_upgrade,
                                   regenerate_report, resolve_report_revision)
 from frontend.llm_config import (
@@ -983,6 +984,9 @@ with tab2:
         # 面板在真实浏览器里代码不可见，改回原生 Markdown 渲染。
         result = st.session_state.result
         report_path = result.get("report_path") or result["data"].get("report_path")
+        # 五项评估的网页可视化先于正文展示；与下载报告同源于 ReportViewModel。
+        if render_assessment_panels(result, st_module=st):
+            st.markdown("---")
         render_report(report, report_path, st_module=st)
         report_downloads(result, key="current_report", st_module=st,
                          data_root=get_project_data_dir())

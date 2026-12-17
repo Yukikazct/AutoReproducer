@@ -65,6 +65,7 @@ def _case(tmp_path, paper=PAPER, source=SOURCE):
 
 
 def _limited_match(case):
+    """Matching printed numbers can be assessed without verifying the protocol."""
     rows, _ = validate_comparisons(*case)
     row, = rows
     assert row['status'] == 'reference_only' and row['limitations']
@@ -80,6 +81,7 @@ def _no_verdict(case):
     assert row['status'] == 'not_comparable' and row['limitations']
     assert row['within_tolerance'] is None and row['meets_reference'] is None
     assert row['difference'] is None
+    assert row.get('independently_verified') is not True
 
 
 def test_generic_settings_citations_cannot_prove_protocol_equivalence(tmp_path):

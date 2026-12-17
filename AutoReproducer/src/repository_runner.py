@@ -24,6 +24,7 @@ from src.safety.paths import filesystem_path, is_link, relative_path, workspace_
 from src.dependency_cache import DependencyCacheBusy
 from src.process_lifecycle import CREATE_SUSPENDED, ProcessJob, termination_signals, validate_windows_venv
 from src.posix_process_scope import managed_process_options
+from src.peak_measurement import PeakSampler
 from src.runtime_platform import runtime_fingerprint
 
 # Evidence can be a model checkpoint; the report image budget is far too small.
@@ -241,7 +242,22 @@ class RepositoryRunner:
                       stderr_path=str(stderr_path))
         process, timed_out, group_killed = None, False, False
         interrupted, cleanup_failure, job = None, None, None
+        sampler = None
         exit_code, diagnostic, cleanup_errors = -2, "", []
+
+        def stop_sampler():
+            """Stop the peak sampler once and keep only a meaningful receipt."""
+            nonlocal sampler
+            if sampler is None:
+                return
+            try:
+                receipt = sampler.stop()
+            finally:
+                sampler = None
+            # A step that ends before the first sample says nothing about memory;
+            # keep the receipt only when it measured or when the silence matters.
+            if receipt.get('status') == 'measured' or time.monotonic() - started >= 2:
+                record['measurement'] = receipt
         # Plot helpers live beside the logs, not inside the author repository.
         environment = self.executor._exec_env(str(run_dir))
         prepared_pythonpath = environment.get('PYTHONPATH', '')
@@ -291,6 +307,12 @@ class RepositoryRunner:
                 if os.name == "nt":
                     gate.touch()
                 record["executed"] = True
+                # Measure this real run instead of projecting its cost from the
+                # static plan. Sampling only observes; it never touches argv.
+                try:
+                    sampler = PeakSampler(process.pid).start()
+                except Exception:  # Observation must never break the run it measures.
+                    sampler = None
                 with stdout_path.open("rb") as out_tail, stderr_path.open("rb") as err_tail:
                     tails = {"stdout": out_tail, "stderr": err_tail}
                     decoders = {key: codecs.getincrementaldecoder("utf-8")("replace")
@@ -320,6 +342,7 @@ class RepositoryRunner:
                             break
                         time.sleep(0.1)
                     process.wait(timeout=5)
+                    stop_sampler()
                     # The supervisor kills the immediate child on timeout;
                     # killing the process group also removes its descendants.
                     if not group_killed:
@@ -334,6 +357,12 @@ class RepositoryRunner:
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             diagnostic = str(exc)
         finally:
+            try:
+                stop_sampler()
+            except BaseException as exc:
+                if record.get('executed'):
+                    record['measurement'] = {'status': 'unavailable',
+                                             'reason': f'采样器停止失败：{exc}'}
             try:
                 if process is not None:
                     if job is not None:

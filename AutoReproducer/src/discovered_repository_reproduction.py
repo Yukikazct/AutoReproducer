@@ -316,6 +316,22 @@ def verify_snapshot(workspace, snapshot, generated):
             raise ValueError(f"执行后固定源码或适配文件改变: {name}")
 
 
+def strict_prepared_sources(data):
+    """Keep verified receipts aligned with plan order while loaders are pending."""
+    provenance = (data or {}).get('dataset_provenance')
+    sources = provenance.get('sources') if isinstance(provenance, dict) else None
+    if not isinstance(sources, list) or not all(isinstance(item, dict) for item in sources):
+        return ()
+    if provenance.get('verified') is True and all(item.get('verified') is True for item in sources):
+        return sources
+    # An unprepared loader cannot authorize an existing directory. Independently
+    # verified downloads and extracted archives still need their own receipts.
+    if any(item.get('kind') == 'author_loader' and item.get('pending') is True for item in sources):
+        return [item if item.get('verified') is True and item.get('kind') in ('bundled', 'https')
+                else {'kind': item.get('kind')} for item in sources]
+    return ()
+
+
 def environment_for_plan(plan):
     from src.author_dependencies import has_declaration
     from src.discovered_repository_plan import (CPU_INDEX_URL, CUDA_INDEX_URL, GRAPH_WHEEL_LINKS)
@@ -450,7 +466,6 @@ class DiscoveredRepositoryReproduction:
                 "verifications": deepcopy(request.get("verifications") or []),
                 "fix_records": deepcopy(request.get("fix_records") or []), "repository_executed": False,
                 "reproduction_scope": "author_code_execution", "execution_source": "author_repository",
-                "reproducibility_analysis_config": analysis_config(request.get('reproducibility_weights')),
                 "optimization": {"mode": "off", "available": False, "optimized": False,
                                  "status": "disabled", "reason": "运行已冻结作者实验协议"}}
         data['reproduction_scope'] = 'author_code_execution'
@@ -468,6 +483,11 @@ class DiscoveredRepositoryReproduction:
             'auto': request.get('source_repair_auto', False),
             'editable': request['source_repair_editable'], 'max_rounds': 2,
             'status': 'pending' if request['source_repair'] else 'not_requested'}
+        try:
+            data['reproducibility_analysis_config'] = analysis_config(request.get('reproducibility_weights'))
+        except ValueError as exc:
+            data['reproducibility_analysis_config'] = analysis_config()
+            data['reproducibility_analysis_config_error'] = str(exc)
         for key in ('reading_coverage', 'reading_batches', 'reading_originals'):
             if key in request:
                 data[key] = deepcopy(request[key])
@@ -1057,10 +1077,10 @@ class DiscoveredRepositoryReproduction:
                     raise ValueError("落盘来源包与冻结的实验依据不一致")
                 if not execution_only:
                     from src.strict_validation import assert_strict_plan
-                    assert_strict_plan(plan, packet, workspace, prepared_sources=data['dataset_provenance']['sources'])
+                    assert_strict_plan(plan, packet, workspace,
+                                       prepared_sources=strict_prepared_sources(data))
             assessment = data.get('resource_assessment') or {}
-            if (assessment.get('options', {}).get('mode') == 'explore'
-                    and assessment.get('spec_sha256') != data['spec_sha256']):
+            if assessment and assessment.get('spec_sha256') != data['spec_sha256']:
                 from src.resource_assessment import assess_resources
                 assessment = assess_resources(assessment['options'], spec_sha256=data['spec_sha256'],
                                               plan=plan, packet=packet, workspace=workspace)
@@ -1142,7 +1162,7 @@ class DiscoveredRepositoryReproduction:
                             raise ValueError('自动恢复的作者输入在执行期间发生变化')
                     if not execution_only:
                         assert_strict_plan(plan, stored_packet, workspace,
-                                           prepared_sources=data['dataset_provenance']['sources'])
+                                           prepared_sources=strict_prepared_sources(data))
                     for dataset in data["dataset_provenance"]["sources"]:
                         for name, record in dataset.get('extracted_files', {}).items():
                             path = workspace_path(workspace, name, 'frozen archive data', must_exist=True, forbid_git=True)
@@ -1550,10 +1570,20 @@ class DiscoveredRepositoryReproduction:
             event(phase, "success")
             phase = "finish_execution"; event(phase, "running")
             verify_frozen_inputs()
+            # Each attempt owns its plan and receipts, including a corrected rerun.
+            if assessment:
+                from src.resource_assessment import apply_measured_execution
+                try:
+                    apply_measured_execution(assessment, execution, plan=plan)
+                    if assessment.get('method') == 'measured_run':
+                        write_json(run_dir / 'resource_assessment.json', assessment)
+                        write_json(run_dir / 'resource_measurement.json', assessment)
+                except Exception as exc:
+                    data['resource_measurement_error'] = str(exc) or type(exc).__name__
             if not execution_only:
                 from src.strict_validation import verify_strict_execution
                 validation = verify_strict_execution(plan, packet, workspace, execution, data['spec_sha256'],
-                                                     prepared_sources=data['dataset_provenance']['sources'])
+                                                     prepared_sources=strict_prepared_sources(data))
                 validation['dataset_provenance_verified'] = data['dataset_provenance']['verified']
                 data['strict_validation'].update(status='verified', result=validation['status'])
                 data['validation'] = validation

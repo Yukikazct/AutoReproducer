@@ -12,7 +12,7 @@
 
 **Windows 安装版**　运行 `AutoReproducerSetup.exe` 后，从开始菜单打开 **AutoReproducer**。安装包自带 Python 3.12、pip 和 MinGit。启动器会从 8501 开始选择空闲端口，用默认浏览器打开本机工作台。[安装、构建与卸载说明](packaging/windows/README.md)
 
-**源码版**　推荐使用 Windows、Git 和 64 位 CPython 3.12，也支持 3.11。获取[对应版本的源码](https://github.com/Yukikazct/AutoReproducer/tree/bc1a1911e6857281f18c023a1cb23db4308e8bf9)后，在仓库根目录打开 PowerShell。首次运行以下命令，使用 Python 3.11 时将 `-3.12` 换成 `-3.11`。
+**源码版**　推荐使用 Windows、Git 和 64 位 CPython 3.12，也支持 3.11。克隆或下载[项目源码](https://github.com/Yukikazct/AutoReproducer)后，在仓库根目录打开 PowerShell。首次运行以下命令，使用 Python 3.11 时将 `-3.12` 换成 `-3.11`。
 
 ```powershell
 Set-Location .\AutoReproducer -ErrorAction Stop
@@ -86,12 +86,7 @@ LLM_API_KEY = "替换为你的 API Key"
 
 网页默认探索预算为 **900 秒**，最多 **2 个候选**。预算覆盖对照、候选和留出确认，原始作者实验与探针另行计时。显存上限仅用于探针和探索，填 `0` 表示按本机可用显存评估。
 
-<details>
-<summary>不同源码版本的界面差异</summary>
-
-以上操作对应[本版源码](https://github.com/Yukikazct/AutoReproducer/tree/bc1a1911e6857281f18c023a1cb23db4308e8bf9)。如果你使用的是 [12 月 15 日的 main 版本](https://github.com/Yukikazct/AutoReproducer/tree/79c6fba311a903bc12dea3e1a16970ce9b0f6db6)，请在侧栏显式填写 `deepseek-flash`。该版本可填写方法与数据集，报告页提供指标对比、实验设置差异、预算调优、评分和资源评估五个面板。表号输入、短程探针和预算选项以所用版本的侧栏为准。
-
-</details>
+完整训练结束后，报告会列出作者训练命令的实测耗时，以及采样得到的内存和显存峰值。若启用了短程探针，可以同时查看探针的更新速度和峰值，分别核对短程测量与完整训练的开销。
 
 ## 实验结果
 
@@ -121,6 +116,8 @@ LLM_API_KEY = "替换为你的 API Key"
 
 ## 报告与归档
 
+打开 **复现报告**，正文上方会根据本次任务的证据展示最多五个面板，分别为论文与实测指标对比、实验设置差异、预算内调优、可复现性评分和资源评估。面板与下载的 Markdown 报告使用同一份结果数据。
+
 **复现结论**　作者代码正常结束后，系统按指标方向判断。实测结果优于论文参考值，或相对误差不超过 **5%**，该项即达标。至少有一项可判定且所有参与判定的指标均达标时，所选实验判为复现成功。若没有可判定的指标，报告会区分“代码运行完成”和“复现成功”。比较时请同时查看数据划分、重复次数和统计方式。
 
 **可复现性评分**　默认权重为环境匹配 **30%**、指标偏差 **40%**、代码完整性 **30%**。自定义权重须合计 100%。评分独立于复现结论，阅读得分区间时可同时查看证据覆盖率。
@@ -130,7 +127,8 @@ LLM_API_KEY = "替换为你的 API Key"
 | 文件 | 用途 |
 | --- | --- |
 | `execution_plan.json` | 查看工作目录、命令和参数 |
-| `resource_assessment.json` | 查看本次资源评估及探针测量结果 |
+| `resource_assessment.json` | 查看资源估算、短程探针记录和最新的运行评估 |
+| `resource_measurement.json` | 完整训练有实测记录时生成，与本次资源评估同步。查看 `actual` 中的耗时、训练步骤和采样峰值 |
 | `optimization.json` | 查看启用参数探索后的候选比较与留出验证 |
 | `author_claim_comparison.json` | 核对论文引用、实测值、单位和差值 |
 | `result.json` 与 `report.md` | 读取结构化结果与实验报告 |

@@ -74,11 +74,9 @@ def test_pdf_probe_runs_isolated_optimizer_prefix(tmp_path, monkeypatch, cpu_dep
     throughput = assessment['probe']['update_throughput']
     assert throughput['observed_updates'] == 7
     assert throughput['average_updates_per_second'] == pytest.approx(7 / sum(measurement['update_seconds'][1:]))
-    assert assessment['method'] == 'measured_prefix'
     # This fixture's author plan supplies epochs without an update count per epoch.
     estimate = assessment['estimate']
     assert estimate['steps_per_run'] is estimate['per_run_seconds'] is estimate['total_seconds'] is None
-    assert estimate['peak_ram_bytes'] is None
     report = (run_dir / 'report.md').read_text(encoding='utf-8')
     assert report == data['report']
     assert f"短探针实测训练进程内存峰值 {measurement['peak_ram_bytes'] / 1024**2:.2f} MiB" in report
@@ -87,6 +85,10 @@ def test_pdf_probe_runs_isolated_optimizer_prefix(tmp_path, monkeypatch, cpu_dep
     author_receipt = baseline / CAPTURE_DIR / 'author_train.json'
     assert data['validation']['is_reproduced'] is None
     if mode == 'assess':
+        assert assessment['method'] == 'measured_prefix'
+        assert estimate['peak_ram_bytes'] is None
+        assert 'actual' not in assessment
+        assert not (run_dir / 'resource_measurement.json').exists()
         assert data['execution']['executed'] is False and data['repository_executed'] is False
         assert data['validation']['status'] == 'prepared'
         assert not author_receipt.exists()
@@ -98,6 +100,19 @@ def test_pdf_probe_runs_isolated_optimizer_prefix(tmp_path, monkeypatch, cpu_dep
         assert training['id'] == 'train' and training['executed'] and training['exit_code'] == 0
         assert training['execution_id'] and observation['execution']['execution_id']
         assert training['execution_id'] != observation['execution']['execution_id']
+        assert assessment['method'] == 'measured_run'
+        assert read_json(run_dir / 'resource_measurement.json') == assessment
+        actual = assessment['actual']
+        assert actual['step_ids'] == [training['id']]
+        assert actual['elapsed_s'] == training['elapsed_s'] > 0
+        assert actual['measurement'] == training.get('measurement')
+        assert actual['measurement'] != measurement
+        # A platform without process counters must not reuse the probe's memory peaks.
+        for field in ('peak_ram_bytes', 'peak_vram_bytes'):
+            peak = (training.get('measurement') or {}).get(field)
+            assert actual[field] == peak
+            assert estimate[field] == ([peak, peak] if peak else None)
+        assert f"本次完整运行实测耗时 {training['elapsed_s']:.2f} 秒" in report
         receipt = read_json(author_receipt)
         assert receipt['spec_sha256'] == data['spec_sha256']
         assert receipt['optimizer_steps'] == 40 and receipt['natural_return'] is True

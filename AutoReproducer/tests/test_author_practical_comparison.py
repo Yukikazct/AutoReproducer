@@ -45,6 +45,8 @@ def _replace_table(sources, text):
 
 
 def _no_verdict(row):
+    """An ungrounded difference cannot support a numerical or protocol verdict."""
+    assert row['status'] != 'comparable'
     assert row['within_tolerance'] is None
     assert row['meets_reference'] is None
     assert row.get('independently_verified') is not True

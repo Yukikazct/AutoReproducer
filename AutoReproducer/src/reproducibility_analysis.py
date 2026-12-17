@@ -625,9 +625,34 @@ def paired_factor_effect(optimization):
             'pairs': [{**row, 'difference': row['candidate'] - row['baseline']} for row in trials]}
 
 
+def _repeated_runs(metrics):
+    """Summarize the independent repetitions this run actually executed."""
+    rows = []
+    for row in metrics:
+        series = row.get('repetitions')
+        if (not isinstance(series, dict) or type(series.get('count')) is not int
+                or series['count'] < 2 or not isinstance(series.get('range'), list)
+                or len(series['range']) != 2
+                or any(not _finite(value) for value in series['range'])):
+            continue
+        rows.append({'metric': row.get('metric'), 'count': series['count'],
+                     'range': list(series['range']), 'unit': series.get('unit'),
+                     'sample_std': series.get('sample_std') if _finite(series.get('sample_std')) else None,
+                     'below_reference_count': series.get('below_reference_count'),
+                     'evidence': series.get('evidence')})
+    return rows
+
+
 def _generalization(metrics, effect):
     result = {'status': 'not_evaluated', 'tested_settings': sorted({
-        row['dataset'] for row in metrics if isinstance(row['dataset'], str)})}
+        row['dataset'] for row in metrics if isinstance(row.get('dataset'), str)})}
+    repeated = _repeated_runs(metrics)
+    if repeated:
+        # The frozen protocol really trained and re-evaluated these runs, so the
+        # spread below is observed output rather than a projection.
+        result['status'] = 'repeated_runs_measured'
+        result['repeated_runs'] = {'count': max(row['count'] for row in repeated),
+                                   'metrics': repeated}
     if not effect or any(type(pair.get('pass')) is not bool for pair in effect['pairs']):
         return result
     seeds_below_threshold = sorted(pair['seed'] for pair in effect['pairs'] if not pair['pass'])

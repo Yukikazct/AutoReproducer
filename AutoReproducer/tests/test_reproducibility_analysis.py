@@ -274,7 +274,8 @@ def test_generalization_reports_only_completed_paired_holdout(passes, status, ex
     assert holdout['seed_spread']['candidate'] == pytest.approx(0 if all(passes) else .2)
     assert holdout['effect_reversed'] == (not all(passes))
     report = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
-    assert report_text in report and '跨数据集泛化性待评估' in report
+    assert report_text in report and '跨数据集泛化未实跑' in report
+    assert '没有第二数据集可重跑' in report
     assert ('效果方向相反' in report) == (not all(passes))
 
     data['optimization']['confirmation'][1]['metric'] = 'rmse'
@@ -453,3 +454,19 @@ def test_modified_author_reference_cannot_establish_a_shortfall():
     analysis = build_analysis(data, COMPLETED)
     text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
     assert '实测减论文 -5 个百分点' in text and '论文相对高估' not in text
+
+
+def test_generalization_quotes_the_repetitions_that_actually_ran():
+    from src.assessment_report import assessment_lines
+
+    analysis = build_analysis(_strict_data('percent'), COMPLETED)
+    generalization = analysis['generalization']
+    assert generalization['status'] == 'repeated_runs_measured'
+    repeated = generalization['repeated_runs']
+    assert repeated['count'] == 3 and repeated['metrics'][0]['metric'] == 'accuracy'
+    assert repeated['metrics'][0]['range'] == pytest.approx([76, 84])
+    assert repeated['metrics'][0]['evidence'] == 'validation.independent_metrics.runs'
+    text = '\n'.join(assessment_lines({'reproducibility_analysis': analysis}))
+    assert '泛化性实测：accuracy 在 3 次独立复算上为 76–84 个百分点' in text
+    assert '跨数据集泛化未实跑' in text and '没有第二数据集可重跑' in text
+    assert '泛化性待评估' not in text and '泛化性未展开' not in text

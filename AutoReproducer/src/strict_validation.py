@@ -67,6 +67,11 @@ def assert_strict_plan(plan, packet, workspace, *, prepared_sources=()):
 
     This performs no model calls and no execution. A runtime dependency warning
     may remain deferred until the independent execution actually succeeds.
+
+    A replay inside a workspace whose original loader root already exists must
+    pass the program-recorded ``prepared_sources`` receipts; each receipt binds
+    the exact reviewed loader and the exact prepared output files. Without them
+    the replay rejects the existing root instead of trusting it.
     """
     try:
         if not isinstance(plan, dict) or not isinstance(packet, dict):
@@ -229,4 +234,5 @@ def verify_strict_execution(plan, packet, workspace, execution, spec_hash, *, pr
             or type(evaluated.get('capture_process_pid')) is not int
             or evaluated['capture_process_pid'] != capture_pid):
         raise PlanEvidenceError('Strict metrics must be recomputed in a separate recorded process')
-    return finalize_strict_validation(validation, plan, packet, workspace, prepared_sources=prepared_sources)
+    return finalize_strict_validation(validation, plan, packet, workspace,
+                                      prepared_sources=prepared_sources)

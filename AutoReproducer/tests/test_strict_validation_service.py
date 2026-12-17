@@ -11,6 +11,37 @@ from test_discovered_repository_service import (
 )
 
 
+def test_strict_replay_keeps_verified_archive_while_author_loader_is_pending(tmp_path, monkeypatch):
+    from test_author_loader_pipeline import with_loader
+    from test_bundled_archives import archive_fixture
+    from src.discovered_repository_reproduction import strict_prepared_sources
+    from src.strict_validation import assert_strict_plan
+
+    fixture, runner, request, llm = setup_service(tmp_path, monkeypatch)
+    with_loader(fixture)
+    fixture['snapshot']['files']['inputs.zip'] = archive_fixture(
+        fixture['workspace'], [('new_data/train.txt', b'1 2 3')])
+    fixture['proposal']['datasets'].append({
+        'kind': 'bundled', 'paths': ['inputs.zip'], 'extract_to': '.', 'citations': ['readme']})
+    llm.proposal = fixture['proposal']
+    result = runner.run({**request, 'strict_validation': True, 'prepare_only': True})
+    assert result['state'] == 'COMPLETED', result['error']
+    data = result['data']
+    assert data['strict_validation']['status'] == 'eligible'
+    assert data['dataset_provenance']['verified'] is False
+    sources = strict_prepared_sources(data)
+    assert sources[0] == {'kind': 'author_loader'}
+    assert sources[1]['verified'] is True
+    plan = data['grounded_repository_plan']
+    run_dir = Path(data['run_dir'])
+    packet = read_json(run_dir / 'source_packet.json')
+    workspace = run_dir / 'repo'
+    assert assert_strict_plan(plan, packet, workspace, prepared_sources=sources)['status'] == 'verified'
+    (workspace / plan['datasets'][0]['root']).mkdir(parents=True)
+    with pytest.raises(PlanEvidenceError, match='fresh directory'):
+        assert_strict_plan(plan, packet, workspace, prepared_sources=sources)
+
+
 def test_strict_prepare_builds_independent_plan_without_running(tmp_path, monkeypatch):
     _, runner, request, llm = setup_service(tmp_path, monkeypatch)
     runner.runner.run = Mock(side_effect=AssertionError('prepare-only must not execute'))

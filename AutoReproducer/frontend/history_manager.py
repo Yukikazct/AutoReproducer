@@ -20,7 +20,7 @@ from src.dependency_management import environment_directories, read_metadata
 from src.safety.paths import is_link, workspace_path
 from src.safety.files import remove_tree
 from src.project_paths import get_data_root
-from src.resource_events import read_resource_events
+from src.resource_events import read_resource_activity, read_resource_events
 
 
 def get_project_data_dir() -> Path:
@@ -668,6 +668,18 @@ def list_resource_events(limit: int = 500, *, data_root=None) -> List[Dict[str, 
     """读取下载/安装事件，供前端和 CLI 展示最近资源活动。"""
     base = get_data_root(data_root) if data_root is not None else get_project_data_dir()
     return list(reversed(read_resource_events(base / "resource_events.jsonl", limit)))
+
+
+def count_open_resource_operations(limit: int = 500, *, data_root=None) -> int:
+    """统计已开始但尚无结束记录的操作数，供前端提示「还在进行」。
+
+    不能简单数最新事件里 state=='running' 的行：同一个资源可以一边安装一边做
+    健康检查，健康检查结束并不代表安装结束。这里按
+    (resource_type, resource_id, operation) 配对开始/结束事件，只有真正拿到
+    结束记录的操作才从「尚无结束记录」里扣除。
+    """
+    base = get_data_root(data_root) if data_root is not None else get_project_data_dir()
+    return read_resource_activity(base / "resource_events.jsonl", limit)[1]
 
 
 def list_resource_inventory(*, deps_items=None, _sizes=None, data_root=None) -> List[Dict[str, Any]]:

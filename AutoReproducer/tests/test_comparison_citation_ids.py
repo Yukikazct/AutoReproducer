@@ -89,6 +89,7 @@ def assert_warned_method_reference(result):
     assert row['difference'] == pytest.approx(0.)
     assert any('actual_context.method' in note and '未确认逐字对应' in note
                for note in row['limitations'])
+    # Matching printed numbers alone cannot verify the experimental protocol.
     assert row['within_tolerance'] is True and row['meets_reference'] is True
     assert row.get('independently_verified') is not True
 
