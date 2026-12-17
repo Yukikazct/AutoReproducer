@@ -93,6 +93,12 @@ def _current_records(execution):
 
 
 def _execution_level(data, validation, execution):
+    # The worker keeps its interruption flag for cancellation recovery. Training
+    # and comparison already finished before the optional study could start.
+    if (data.get('interrupted') is True and data.get('repository_executed') is True
+            and validation.get('execution_status') == 'author_code_completed'
+            and _mapping(data.get('optimization')).get('status') == 'interrupted'):
+        data = {**data, 'interrupted': False}
     records = [data, validation, *_current_records(execution),
                _mapping(execution.get('effective_env_config')),
                _mapping(data.get('intelligent_recovery'))]
@@ -298,7 +304,7 @@ def build_reproduction_conclusion(data):
         next_steps.append({'priority': 2, 'category': 'comparison',
             'check': '核对论文方法、数据集与指标名称，补齐可与论文参考值比较的实测指标。',
             'evidence_paths': comparison['evidence_paths']})
-    if comparison['status'] in {'partial', 'reference_only'}:
+    if comparison['counts']['reference_only'] or comparison['status'] in {'partial', 'reference_only'}:
         limitations.append({'code': 'comparison_context',
             'reason': '部分指标附有实验设置差异说明。',
             'evidence_paths': comparison['evidence_paths']})
@@ -365,6 +371,8 @@ def conclusion_markdown(conclusion):
     independent = _mapping(conclusion.get('independent'))
     if independent.get('status') == 'verified' or independent.get('requested'):
         lines.append('- **独立核验**: ' + _markdown(independent['label']))
+        if independent.get('status') != 'verified' and independent.get('reason'):
+            lines.append('- **核验说明**: ' + _markdown(independent['reason']))
     assessment = _mapping(conclusion.get('assessment'))
     if assessment.get('status') == 'completed':
         lines.append('- **AI 评估**: ' + _markdown(assessment['label']) + '；' + _markdown(assessment['reason']))

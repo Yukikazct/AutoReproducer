@@ -114,15 +114,18 @@ def assert_strict_plan(plan, packet, workspace, *, prepared_sources=()):
         for step in proposal['steps']:
             if isinstance(step.get('entrypoint'), dict):
                 step['entrypoint'] = {key: step['entrypoint'][key] for key in ('kind', 'target')}
-        # Dataset declarations are recompiled as well. An author loader is the
-        # only kind whose declaration set is exact (it must reject model-added
-        # arguments), so restore its original four fields before replaying the
-        # deterministic compiler instead of passing the compiled audit record.
-        for index, dataset in enumerate(proposal.get('datasets') or []):
-            if isinstance(dataset, dict) and dataset.get('kind') == 'author_loader':
-                proposal['datasets'][index] = {
-                    'kind': dataset['kind'], 'path': dataset.get('path'),
-                    'function': dataset.get('function'), 'citations': dataset.get('citations')}
+        # Only the original declaration can enter the compiler. Re-derive
+        # arguments, destinations, transforms, file hashes and split counts.
+        # The full comparison below includes every derived field.
+        for index, dataset in enumerate(proposal['datasets']):
+            if dataset['kind'] == 'author_loader':
+                proposal['datasets'][index] = {key: dataset[key] for key in ('kind', 'path', 'function', 'citations')}
+            elif dataset['kind'] == 'bundled' and 'extraction' in dataset:
+                dataset['extract_to'] = dataset['extraction']['target']
+        samples = proposal['capture'].get('expected_test_samples')
+        if isinstance(samples, dict):
+            from src.split_counts import split_declaration
+            proposal['capture']['expected_test_samples'] = split_declaration(samples)
         # Dependency compilation omits unused reviewed suggestions. Restore
         # those declarations before replay so their validated audit trail is
         # reproduced; they must still be rejected or omitted by the compiler.

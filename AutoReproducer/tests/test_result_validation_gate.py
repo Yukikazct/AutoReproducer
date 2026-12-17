@@ -234,7 +234,7 @@ def test_precision_is_distinct_from_accuracy():
 
 
 @pytest.mark.parametrize("stage,code,state", [("smoke", 0, "仅冒烟通过"),
-                                               ("full", 0, "论文数值核验通过"),
+                                               ("full", 0, "实测指标达到论文参考值，复现成功"),
                                                ("full", 1, "执行失败")])
 def test_report_separates_execution_level_and_numeric_verdict(validator, stage, code, state):
     run = execution("mse:0.5", exit_code=code, stage=stage)
@@ -243,8 +243,8 @@ def test_report_separates_execution_level_and_numeric_verdict(validator, stage, 
     assert state in report
     assert "实际指标证据" in report
     assert "stdout:1" in report
-    if code or stage == "smoke":
-        assert "**复现状态**: ✅" not in report
+    assert ("**复现状态**: ✅" in report) is (stage == "full" and code == 0)
+    assert "协议与独立指标复算已核验" not in report
 
 
 def test_web_pipeline_keeps_failure_report_and_skips_optimization(tmp_path, monkeypatch):

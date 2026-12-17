@@ -380,12 +380,9 @@ def _frozen_cli_input_lines(context):
     return lines
 
 
-def _author_claim_comparison_lines(comparison, assessment=None, *, include_table=True):
+def _author_claim_comparison_lines(comparison, *, include_table=True):
     if not comparison:
         return []
-    ai_completed = isinstance(assessment, dict) and assessment.get('status') == 'completed'
-    ai_metrics = {item.get('actual_id'): item for item in (assessment or {}).get('metric_assessments', [])
-                  if isinstance(item, dict)} if ai_completed else {}
     lines = ['', '### 作者输出与论文宣称对比', '',
              _markdown_text(_txt(comparison.get('reason'))), '',
              '本表按作者程序实际输出与论文原文数值对比。']
@@ -434,16 +431,14 @@ def _author_claim_comparison_lines(comparison, assessment=None, *, include_table
             verdict = ('达到参考' if row['meets_reference'] else '未达到参考') if row.get('meets_reference') is not None else (
                 '在误差范围内' if row.get('within_tolerance') is True else
                 '超出误差范围' if row.get('within_tolerance') is False else '逐项判定未记录')
-        metric_assessment = ai_metrics.get(actual.get('id'))
-        if metric_assessment:
-            verdict = _AI_REPRODUCTION_LABELS.get(metric_assessment.get('verdict'), 'AI 评估：证据不足')
         if include_table:
             cells = [f"{row.get('metric')} / {paper.get('dataset')} / {paper.get('method')}",
                      value_cell(paper), value_cell(actual), delta, verdict]
             lines.append('| ' + ' | '.join(_markdown_text(cell) for cell in cells) + ' |')
         else:
             lines.append('- **对比结果**: ' + _markdown_text(str(row.get('metric')) + '；' + verdict + '；差值 ' + delta))
-    lines += ['', f"数值判定采用 {comparison.get('relative_tolerance', 0.05):.0%} 相对误差规则。"]
+    lines += ['', f"实测值与论文参考值的相对误差在 {comparison.get('relative_tolerance', 0.05):.0%} 以内，"
+             "或按指标方向优于参考值，即判定该项达标。"]
     citations = {ref['id']: ref for ref in comparison.get('citations', [])}
     for row in rows:
         paper, actual = row.get('reference'), row.get('actual')
@@ -1245,7 +1240,7 @@ class ReportGeneratorAgent(BaseAgent):
         assessment = readable_validation.get('reproduction_assessment')
         lines += _reproduction_assessment_lines(assessment, readable_validation.get('author_claim_comparison'))
         lines += _author_claim_comparison_lines(readable_validation.get('author_claim_comparison'),
-                                               assessment, include_table=False)
+                                               include_table=False)
         inner = validation.get('validation') or {}
         if inner.get('differences'):
             lines += ['', '**指标差异**', *['- ' + _markdown_text(str(value)) for value in inner['differences']]]
@@ -1695,12 +1690,11 @@ class ReportGeneratorAgent(BaseAgent):
         if validation.get('status') in {'reproduced', 'not_reproduced', 'author_code_completed'}:
             from src.result_conclusion import build_reproduction_conclusion
             conclusion = build_reproduction_conclusion(data)
-            # 状态行必须自己点明数值判定；conclusion['summary'] 只说明作者代码
-            # 跑完并达到参考值，单看会读成执行级别结论。
-            verdict = (('✅ 选定论文实验数值复现通过' if execution.get('mode') == 'repository'
-                        else '✅ 论文数值核验通过') + '：'
-                       if validation.get('status') == 'reproduced' else
-                       '❌ ' if validation.get('status') == 'not_reproduced' else '')
+            if conclusion['is_reproduced'] is True:
+                verdict = ('✅ 选定论文实验数值复现通过：' if execution.get('mode') == 'repository'
+                           else '✅ 论文数值核验通过：')
+            else:
+                verdict = '❌ ' if conclusion['is_reproduced'] is False else ''
             state_text = verdict + conclusion['summary']
         elif assessment.get('status') == 'completed':
             state_text = _AI_REPRODUCTION_LABELS.get(assessment.get('verdict'), 'AI 评估：证据不足') + '（本次执行实验）'
@@ -1842,7 +1836,7 @@ class ReportGeneratorAgent(BaseAgent):
                     av = metric_cell(av, metrics_comp.get("actual_units") or {}, ak)
                     lines.append(f"| {name} | {pv} | {av} |")
         lines += _runtime_dataset_lines(validation.get('runtime_dataset_evidence'))
-        lines += _author_claim_comparison_lines(validation.get('author_claim_comparison'), assessment)
+        lines += _author_claim_comparison_lines(validation.get('author_claim_comparison'))
         lines += _outcome_diagnosis_lines(data)
         lines += _outcome_recovery_lines(data)
         records = validation.get("metric_records") or []

@@ -29,7 +29,7 @@ SERIES_CAPTURE_SCHEMA = {
     "scope": "{path, function, selection?} for one complete native run per unique top-level function's natural return, optionally retaining weights at an original validation selection; OR {path, function?:'unique top-level function containing the repetition loop', loop_counter:'original identifier (including _) ', selection:{validation_metric:'original identifier OR fixed storage path selector',comparison:'lt|le|gt|ge',best_metric,result,result_unit:'fraction|percent'}} for an original repetition loop",
     "forward_args": ["author_local_or_global_tensor_tree_or_scalar_selector"],
     "expected_runs": "positive_source_cited_integer",
-    "expected_test_samples": "ordered source-cited integer list OR {kind:'stratified_remainder',mode:'dense|sparse',rate_source:{path,function},sampler_source:{path,function}}; the complete original split functions must be cited, fractions are compiled from their source",
+    "expected_test_samples": "ordered source-cited integer list OR {kind:'stratified_remainder',mode:'dense|sparse|full|semi_rnd',rate_source:{path,function},sampler_source:{path,function}}. For a guarded full/semi_rnd split use rate_source.function='__main__'. Cite all original split code. Fractions and seeds are source-derived.",
     "expected_optimizer_steps": "source_cited_per_run_maximum_optimizer_steps",
     "completion": {"kind": "fixed_steps OR author_epoch_counter",
                    "epoch_counter": "local_identifier_only_for_author_epoch_counter",
@@ -111,10 +111,16 @@ def _reject_early_stopping_fixed_steps(tree, container, scope, selection=None):
     helpers = set()
 
     def trains(node):
-        return any(isinstance(item, ast.Call) and (
-            isinstance(item.func, ast.Attribute) and item.func.attr == 'step'
-            or isinstance(item.func, ast.Name) and item.func.id in helpers)
-            for item in owned_nodes(node))
+        calls = [item.func for item in owned_nodes(node) if isinstance(item, ast.Call)]
+        # A scheduler, environment or iterator may also expose step().
+        # Only use an identifiable original optimizer as a static training hint.
+        optimizers = {ast.dump(call.value) for call in calls
+                      if isinstance(call, ast.Attribute) and call.attr == 'zero_grad'}
+        return any(isinstance(call, ast.Name) and call.id in helpers or
+                   isinstance(call, ast.Attribute) and call.attr == 'step' and
+                   (ast.dump(call.value) in optimizers or
+                    isinstance(call.value, ast.Name) and call.value.id == 'optimizer')
+                   for call in calls)
 
     # Original training work can live in a local helper, as in train(model,
     # optimizer, data). Follow only the pinned top-level calls, never imports.
@@ -124,6 +130,10 @@ def _reject_early_stopping_fixed_steps(tree, container, scope, selection=None):
             break
         helpers.update(found)
 
+    if 'loop_counter' in scope:
+        # A second, independent experiment may exist in the same module.
+        container = next(node for node in owned_nodes(container)
+                         if isinstance(node, ast.For) and node.lineno == selection['loop_line'])
     nodes = list(owned_nodes(container))
     parents = {child: parent for parent in nodes for child in ast.iter_child_nodes(parent)}
     loops = [node for node in nodes if isinstance(node, (ast.For, ast.While))]
@@ -135,7 +145,8 @@ def _reject_early_stopping_fixed_steps(tree, container, scope, selection=None):
         selected = selection_line is not None and loop.lineno <= selection_line <= loop.end_lineno
         if not selected and not trains(loop):
             continue
-        for instruction in owned_nodes(loop):
+        # A normal return in for/while-else runs only after full exhaustion.
+        for instruction in (item for statement in loop.body for item in owned_nodes(statement)):
             if not isinstance(instruction, (ast.Break, ast.Return)):
                 continue
             parent = parents.get(instruction)
@@ -220,18 +231,18 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
                                   or any(type(n) is not int or not 0 < n <= 10000000 for n in samples)))):
             raise ValueError("Native series requires one complete prospective test count for every run")
         if derived:
-            from src.split_counts import compile_split_rule
-            from src.discovered_repository_plan import _effective_author_parameters
+            from src.split_counts import compile_command_split
             if not selected_steps or not selected_citations:
                 raise ValueError('Derived test counts need the validated author command and original citations')
             train = next(step for step in selected_steps if step['kind'] == 'train')
-            mode = _effective_author_parameters(packet, train).get('split', {}).get('value')
             citations = {item['id']: item for item in selected_citations}
             refs = [citations[key] for key in capture['citations']]
-            original = {key: value for key, value in samples.items() if key not in {'train_fraction', 'validation_fraction'}}
-            compiled = compile_split_rule(original, packet['repository']['files'], selected_mode=mode, references=refs)
-            if samples != compiled:
-                raise ValueError('Derived test-count fractions differ from pinned author source')
+            original = {key: value for key, value in samples.items()
+                        if key not in {'train_fraction', 'validation_fraction', 'seeds'}}
+            compiled = compile_command_split(original, packet, train, workspace, capture, refs)
+            if samples != original and json.dumps(samples, sort_keys=True) != json.dumps(compiled, sort_keys=True):
+                raise ValueError('Derived test-count fractions or seeds differ from pinned author source')
+            capture['expected_test_samples'] = compiled
         scope = capture["scope"]
         if (not isinstance(scope, dict) or not isinstance(scope.get('path'), str)
                 or scope.get('path') not in packet["repository"]["files"]
@@ -266,13 +277,18 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             if (set(completion) != {"kind", "epoch_counter", "epoch_offset", "updates_per_epoch"}
                     or not isinstance(completion["epoch_counter"], str)
                     or not _IDENTIFIER.fullmatch(completion["epoch_counter"])
-                    or type(completion["epoch_offset"]) is not int or completion["epoch_offset"] not in {0, 1}
                     or type(completion["updates_per_epoch"]) is not int
                     or not 0 < completion["updates_per_epoch"] <= capture["expected_optimizer_steps"]):
                 raise ValueError("Author epoch completion needs a local counter and fixed source-backed multiplier")
-            offset = _source_epoch_offset(container, completion['epoch_counter'])
-            if offset is not None:
-                completion['epoch_offset'] = offset
+            offset = completion['epoch_offset']
+            source_offset = _source_epoch_offset(container, completion['epoch_counter'])
+            numeric_offset = type(offset) is int and offset in (0, 1)
+            source_backed_digit = source_offset is not None and type(offset) is str and offset in ('0', '1')
+            if not (numeric_offset or source_backed_digit):
+                raise ValueError("completion.epoch_offset must be the JSON integer 0 or 1; "
+                                 "a quoted digit requires an unambiguous pinned author range")
+            if source_offset is not None:
+                completion['epoch_offset'] = source_offset
         else:
             raise ValueError("Unknown native series completion rule")
     reported = capture.get("reported_metric")
@@ -282,6 +298,11 @@ def validate_capture(capture, packet, workspace, *, selected_steps=None, selecte
             or not 1 <= len(reported["label"].strip()) <= 200
             or any(c in reported["label"] for c in "\r\n\x00")):
         raise ValueError("Capture requires the literal author accuracy label and unit")
+    if series and 'loop_counter' in scope:
+        from src.selection_summary import selection_mean_unit
+        unit = selection_mean_unit(tree, container, selection, scope['selection'], reported['label'])
+        if unit:
+            reported['unit'] = unit
     if not isinstance(capture.get("citations"), list) or not capture["citations"]:
         raise ValueError("Capture requires source citations")
     for name, item in packet["repository"]["files"].items():
@@ -327,6 +348,8 @@ def materialize_capture(workspace, plan, spec_hash, *, snapshot=None):
         # an estimated planner budget. Independent inference has its own limit.
         step['timeout_s'] = None
         step["env"] = {"PYTHONUNBUFFERED": "1"}
+        if 'CUBLAS_WORKSPACE_CONFIG' in plan.get('author_environment', {}):
+            step['env']['CUBLAS_WORKSPACE_CONFIG'] = plan['author_environment']['CUBLAS_WORKSPACE_CONFIG']['value']
         if any(pin.startswith('dgl==') for pin in plan['requirements']['compatibility']):
             step['env']['DGLBACKEND'] = 'pytorch'
         if plan["capture"].get("device", "cpu") == "cpu":
@@ -554,8 +577,13 @@ def verify_series_receipts(contract, root, capture, metrics):
             from src.split_counts import expected_from_census
             census = run.get('split_census')
             expected_samples = expected_from_census(samples, census)
-            if evaluated.get('split_census') != census or run.get('total_samples') != sum(census):
+            if (evaluated.get('split_census') != census or run.get('total_samples') != sum(census)
+                    or expected_from_census(samples, evaluated['split_census']) != expected_samples):
                 raise ValueError('Complete label census differs between training and independent evaluation')
+            if 'seeds' in samples and any(row.get('split_masks_verified') is not True
+                    or type(row.get('split_seed')) is not int or row['split_seed'] != samples['seeds'][index]
+                    for row in (run, evaluated)):
+                raise ValueError('Seeded partition evidence differs between training and independent evaluation')
         else:
             expected_samples = samples[index]
         if (run.get("index") != index or evaluated.get("index") != index

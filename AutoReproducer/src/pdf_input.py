@@ -217,8 +217,7 @@ def extract_pdf_input(pdf_path):
         payload = Path(pdf_path).read_bytes()
     except (OSError, TypeError, ValueError) as exc:
         raise PDFInputError("PDF 文件不存在或无法读取，本次未生成或运行代码") from exc
-    if b"%PDF-" not in payload[:1024]:
-        raise PDFInputError("文件不是有效 PDF，本次未生成或运行代码")
+    _validate_pdf_header(payload)
 
     from src.agent_collaboration import current_collaboration
     session = current_collaboration()
@@ -246,8 +245,21 @@ def extract_pdf_input(pdf_path):
         return document
 
 
-def _extract_pdf_payload(payload):
-    """Perform the original complete extraction; failures are never reusable."""
+def _validate_pdf_header(payload):
+    if b"%PDF-" not in payload[:1024]:
+        raise PDFInputError("文件不是有效 PDF，本次未生成或运行代码")
+
+
+def preview_pdf_input(payload, mock_mode=False):
+    """Inspect upload bytes locally. Real and mock tasks share the same preview."""
+    _validate_pdf_header(payload)
+    document, _ = _extract_pdf_payload(payload, preview=True)
+    return {"repository_links": list(document.repository_links),
+            "pdf_input": {"sha256": document.sha256, "pages": document.page_count}}
+
+
+def _extract_pdf_payload(payload, *, preview=False):
+    """Extract visible pages and links. Only the worker needs Markdown for citations."""
 
     unavailable, empty, candidate = 0, False, None
     parser_healthy = True
@@ -297,11 +309,13 @@ def _extract_pdf_payload(payload):
 
     if candidate is not None:
         pages, metadata_title, annotations, _, page_parsers = candidate
-        markdown_pages, extraction = convert_pdf_pages(payload, pages)
-        extraction['source_extraction'] = {'pages': [
-            {'page': number, 'parser': parser_name, 'text_sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(),
-             'damage': list(_extraction_damage(text))}
-            for number, (text, parser_name) in enumerate(zip(pages, page_parsers), 1)]}
+        markdown_pages, extraction = tuple(pages), {}
+        if not preview:
+            markdown_pages, extraction = convert_pdf_pages(payload, pages)
+            extraction['source_extraction'] = {'pages': [
+                {'page': number, 'parser': parser_name, 'text_sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(),
+                 'damage': list(_extraction_damage(text))}
+                for number, (text, parser_name) in enumerate(zip(pages, page_parsers), 1)]}
         document = PDFInput(text="\n".join(markdown_pages), first_page_text=pages[0] if pages else "",
                         metadata_title=metadata_title, page_count=len(pages),
                         sha256=hashlib.sha256(payload).hexdigest(), byte_size=len(payload),

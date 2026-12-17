@@ -83,6 +83,8 @@ jobs:
           tests/test_source_repair_service.py
           tests/test_source_repair_continuity.py
           tests/test_discovered_repository_service.py
+          tests/test_author_resource_study.py tests/test_author_study_lifecycle.py
+          tests/test_discovered_resource_probe.py
           tests/test_intelligent_recovery_service.py tests/test_strict_validation_service.py
           tests/test_runtime_dataset_evidence.py::test_real_pyg_dataset_files_still_verify_without_links
           --junitxml=native-tests.xml

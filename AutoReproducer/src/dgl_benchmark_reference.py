@@ -13,6 +13,8 @@ REFERENCE = {
         'num_nodes': 2708,
         'num_features': 1433, 'num_classes': 7, 'num_edges': 10556,
         'feat_sha256': '1a213087243ca1ee26967d0809d04997d276f0911fe5f8d994f49b3aa873b675',
+        # Same pinned binary features, normalized by NumPy 1.26.4's AVX-512 powf.
+        'feat_svml_sha256': 'f665a31d59f68feb41da8d96a9b001fd22283bd6901982f1e9ecfc9820211fa4',
         'label_sha256': 'd0018d7ffd314eb25a4904973f2c7eb1b7be135d668de42d453714724f8e9d03',
         'edge_index_sha256': '16f877fb5e5a260a88205571a58ba3391484f48daddd61df7627b2316132e4bb',
         'mask_counts': {'train': 140, 'validation': 500, 'test': 1000},

@@ -46,7 +46,19 @@ def derive(dataset, raw_dir=None):
     # DGL 1.1.2 uses power(-1) in the matrix dtype. A different reciprocal
     # instruction can change Pubmed's non-binary float32 features by one ULP.
     np.power(sums, -1, out=reciprocal, where=sums != 0)
-    normalized = (sparse.diags(reciprocal) @ features).toarray().astype('<f4')
+    def feature_digest(scale):
+        normalized = (sparse.diags(scale) @ features).toarray().astype('<f4')
+        return hashlib.sha256(normalized.tobytes()).hexdigest()
+
+    if dataset == 'cora':
+        # All Cora entries are binary and every row has 1..30 nonzero entries.
+        # For those integer sums NumPy 1.26.4's svml_z0_pow_s_la.s gives the
+        # preceding float32 for exactly these denominators. Derive both full
+        # matrix digests independently of the current host's CPU dispatch.
+        reciprocal = (1.0 / sums.astype(np.float64)).astype('<f4')
+        svml = reciprocal.copy()
+        rounded_down = np.isin(sums, [7, 11, 13, 14, 15, 22, 26, 27, 28, 30])
+        svml[rounded_down] = np.nextafter(svml[rounded_down], np.float32(0))
     labels = np.vstack((arrays['ally'], ty))
     labels[test_order] = labels[ordered]
     classes = labels.argmax(axis=1).astype('<i8')
@@ -54,8 +66,9 @@ def derive(dataset, raw_dir=None):
     # preserve self-loops once and remove duplicate raw neighbor entries.
     edges = {(int(i), int(j)) for i, neighbors in arrays['graph'].items() for j in neighbors}
     pairs = np.array(sorted(edges | {(j, i) for i, j in edges}), dtype='<i8')
-    return {'num_features': normalized.shape[1], 'num_classes': labels.shape[1], 'num_edges': len(pairs),
-            'feat_sha256': hashlib.sha256(normalized.tobytes()).hexdigest(),
+    return {'num_features': features.shape[1], 'num_classes': labels.shape[1], 'num_edges': len(pairs),
+            'feat_sha256': feature_digest(reciprocal),
+            **({'feat_svml_sha256': feature_digest(svml)} if dataset == 'cora' else {}),
             'label_sha256': hashlib.sha256(classes.tobytes()).hexdigest(),
             'edge_index_sha256': hashlib.sha256(pairs.tobytes()).hexdigest()}
 

@@ -423,6 +423,19 @@ def _selected_paper_metric(reference, refs, pages):
         if column.get('positioned_table'):
             return {'status': 'unknown', 'requires_metric_binding': True,
                     'reason': 'The positioned table lacks a verified caption identifying its reported quantity'}
+    # A short metric quote cannot disambiguate two different quantities in
+    # the same row. Check the original header before accepting a model excerpt.
+    nearest_header = None
+    for line in reversed(text[scope_start:start].splitlines()[-16:]):
+        if re.search(r'\b(?:methods?|models?|datasets?|split|metric)\b', line, re.I):
+            names = _metric_order(line)
+            if names:
+                nearest_header = result(line, names)
+                if nearest_header is None and column.get('status') != 'verified':
+                    return {'status': 'unknown', 'page': page, 'quote': line,
+                            'requires_metric_binding': True,
+                            'reason': 'Selected table has multiple unlocated metrics'}
+                break
     if header:
         selected = result(header, _metric_order(header))
         if selected:
@@ -450,13 +463,8 @@ def _selected_paper_metric(reference, refs, pages):
         selected = result(caption, names)
         if selected:
             return selected
-    # For a single-cell row the model need not supply column_quote. Recognize
-    # its nearest explicit table header, without scanning page-wide prose.
-    for line in reversed(text[scope_start:start].splitlines()[-16:]):
-        if re.search(r'\b(?:methods?|models?|datasets?|split|metric)\b', line, re.I):
-            names = _metric_order(line)
-            if names:
-                return result(line, names) or {'status': 'unknown', 'reason': 'Selected table has multiple unlocated metrics'}
+    if nearest_header:
+        return nearest_header
     if preceding and preceding[-1].group().lstrip().lower().startswith('table'):
         caption = preceding[-1].group()
         selected = result(caption, _metric_order(caption))

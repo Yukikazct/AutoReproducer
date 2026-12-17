@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-15",
+  "session_id": "20261215_104411",
+  "paper": "Simplifying Graph Convolutional Networks",
+  "pdf": {
+    "path": "examples/papers/pdf/sgc_1902.07153_holdout_01.pdf",
+    "sha256": "1151ecd729ecbc9fe51e09d0a5ece2ae2f326bb03cd64f6a2158ec43c083af2e"
+  },
+  "llm_model": "deepseek-flash",
+  "repository": {
+    "url": "https://github.com/Tiiiger/SGC",
+    "resolved_sha": "2c7a2727e82e462d8ef9d6e57f0b08888e16488f",
+    "archive_sha256": "7aaa7fd11c9d62fe135bf2b44d8cf1e8317a13810b4e6984aa9df2c3895ee344"
+  },
+  "spec_sha256": "2739f927fc2206bd2be9533c2d2c39888d33f3fa6a73fbfae0dd76c578ea4001",
+  "execution": {
+    "argv": [
+      "python",
+      "citation.py",
+      "--dataset",
+      "cora",
+      "--tuned"
+    ],
+    "python": "3.12",
+    "requirements": [
+      "networkx==2.8.8",
+      "numpy==1.26.4",
+      "scikit-learn==1.5.2",
+      "scipy==1.14.1",
+      "torch==2.5.1+cu121"
+    ],
+    "source_repair": "not_needed",
+    "exit_code": 0,
+    "optimizer_steps": 100,
+    "stdout_sha256": "603c750451e6911a3f6921feff56653bf5ff1072e31bf59bfcda31bb5291898d",
+    "completion_checks": {
+      "all_required_author_commands_returned": true,
+      "observed_training_updates": true,
+      "owned_processes_finished": true
+    },
+    "environment_cleanup": "released"
+  },
+  "resource_probe": {
+    "status": "completed",
+    "method": "measured_prefix",
+    "device": "cuda",
+    "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "steps": 8,
+    "training_seconds": 11.627432800000065,
+    "peak_ram_bytes": 895184896,
+    "peak_vram_bytes": 88080384,
+    "peak_vram_allocated_bytes": 78288896
+  },
+  "comparison": {
+    "metric": "accuracy",
+    "reference": {
+      "page": 6,
+      "table": 2,
+      "method": "SGC",
+      "dataset": "Cora",
+      "split": "test",
+      "aggregation": "mean",
+      "runs": 10,
+      "value": 81.0,
+      "unit": "percent"
+    },
+    "actual": {
+      "method": "SGC",
+      "dataset": "cora",
+      "split": "test",
+      "aggregation": "single",
+      "runs": 1,
+      "value": 0.81,
+      "unit": "fraction",
+      "source": "train_sgc_cora:stdout:3",
+      "source_quote": "Validation Accuracy: 0.7940 Test Accuracy: 0.8100"
+    },
+    "relative_tolerance": 0.05,
+    "difference": 0.0,
+    "difference_unit": "percentage_points",
+    "status": "reference_only",
+    "meets_reference": true,
+    "limitations": [
+      "实际单位尚无明确的对应原文证据",
+      "实际统计方式与原文证据矛盾",
+      "实际重复次数尚无明确的对应原文证据",
+      "论文表格列位置未完整核对，差值附设置说明",
+      "统计方式不一致：论文 均值 / 本次 单次",
+      "运行次数不一致：论文 10 次 / 本次 1 次",
+      "差值按所列单位计算；部分单位解释尚未核实"
+    ]
+  },
+  "validation": {
+    "status": "reproduced",
+    "verdict_source": "author_output_comparison",
+    "is_reproduced": true
+  },
+  "reproducibility_score": {
+    "weights": {
+      "environment": 20,
+      "metrics": 50,
+      "code": 30
+    },
+    "value": null,
+    "range": [
+      30.0,
+      100
+    ],
+    "coverage": 30.0
+  },
+  "generalization": "not_evaluated",
+  "optimization": "disabled",
+  "result_sha256": "30eaad9c494990a10c438a06f9e0ff9cd7a5270319c355205749a239ab044fb7",
+  "report_sha256": "604a4fd13e71a26a4c1cba25dbdc1c23543c0fb5187b41f8aec89f084d141c81"
+}

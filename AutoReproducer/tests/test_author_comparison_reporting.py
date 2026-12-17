@@ -276,6 +276,8 @@ def test_ai_decision_supplements_completed_workflow_without_claiming_strict_veri
     assert '复现成功' in summary
     assert label not in summary
     assert '**指标判断**: accuracy；' + label in report
+    assert '达到参考（附设置说明）' in report
+    assert '未达到参考（附设置说明）' not in report
     assert '模型置信度**: 86%' in report
     assert '相对误差 1.00%' in report and '绝对误差 0.5' in report
     assert '结合论文标准差与单次运行的随机性。' in report

@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from frontend.llm_config import DEFAULT_BASE_URL, DEFAULT_MODEL  # noqa: E402
 from src.llm.llm_client import LLMClient       # noqa: E402
 from src.orchestrator import Orchestrator      # noqa: E402
 
@@ -37,7 +38,7 @@ if not key:
 pdf = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_PDF
 os.makedirs(WORKSPACE, exist_ok=True)
 
-llm = LLMClient(base_url="https://api.deepseek.com", model="deepseek-chat",
+llm = LLMClient(base_url=DEFAULT_BASE_URL, model=DEFAULT_MODEL,
                 api_key=key, mock_mode=False, timeout=300)
 orch = Orchestrator(llm_client=llm, mock_mode=False, use_docker=False,
                     max_trials=2, workspace_dir=WORKSPACE)

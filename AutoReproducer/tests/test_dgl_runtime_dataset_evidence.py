@@ -155,8 +155,9 @@ def test_actual_native_dgl_cora_binds_all_files_and_split_metadata(native_cora):
     assert len([f for f in record['files'].values() if f['role'] == 'processed']) == 2
     assert record['source_url'] == DGL_S3_REPO + 'dataset/cora_v2.zip'
     result = audit_runtime_datasets({'datasets': [declaration]}, [{'native_datasets': output['records']}], workspace)
-    assert result['verified'] and result['benchmark_inputs_verified']
+    assert result['verified'], result['errors']
     benchmark = result['sources'][0]['benchmark_reference_audit']
+    assert result['benchmark_inputs_verified'], json.dumps(benchmark, indent=2)
     assert benchmark['processed_tensors_match'] is True and benchmark['topology_match'] is True
 
 
@@ -173,6 +174,25 @@ def test_old_native_receipt_preserves_partial_evidence_and_transforms_are_explai
     record['native_options'] = {'reverse_edge': False, 'reorder': False, 'getitem_transform': True}
     report = '\n'.join(_runtime_dataset_lines({'sources': [source]}))
     assert '固定基准逐边拓扑**: 未知' in report and '取样时执行的变换' in report and '边方向' in report
+
+
+def test_cora_accepts_only_pinned_feature_matrices_and_checks_shape_and_dtype():
+    from src.runtime_dataset_reference import audit_dgl_benchmark, REFERENCE
+
+    record = json.loads((Path(__file__).parents[1] / 'docs/evidence/dgl_cora_observation_20261016.json')
+                        .read_text(encoding='utf-8'))['observation']
+    source = {'kind': 'author_runtime', 'verified': True, 'loader': record['declaration'], 'observations': [record]}
+    tensor = record['tensor_evidence']['feat']
+    digest = REFERENCE['cora']['feat_svml_sha256']
+    assert tensor['sha256'] != digest
+    tensor['sha256'] = digest
+    assert audit_dgl_benchmark(source)['processed_tensors_match'] is True
+    for change in ({'sha256': '0' + digest[1:]}, {'dtype': 'torch.float64'}, {'shape': [1433, 2708]}):
+        record['tensor_evidence']['feat'] = {**tensor, **change}
+        result = audit_dgl_benchmark(source)
+        assert result['status'] == 'mismatch'
+        assert result['processed_tensors_match'] is False
+        assert result['processed_mismatches'][0]['field'] == 'feat'
 
 
 def test_native_cache_with_altered_training_inputs_preserves_the_source_but_fails_benchmark(tmp_path, native_cora):
@@ -310,7 +330,10 @@ runpy.run_path(str(runtime/'observe_author.py'),run_name='__main__')
                   'exit_code': 0, 'stdout': result.stdout, 'stderr': result.stderr}]}
     verified = verify_author_execution(plan, workspace, execution, 'a' * 64)
     audit = audit_runtime_datasets(plan, verified['author_execution'], workspace, compare_canonical_source=True)
-    assert audit['verified'] and audit['benchmark_inputs_verified'] and audit['canonical_source_match_verified']
+    assert audit['verified'], audit['errors']
+    dataset = audit['sources'][0]
+    assert audit['benchmark_inputs_verified'], json.dumps(dataset['benchmark_reference_audit'], indent=2)
+    assert audit['canonical_source_match_verified'], dataset['canonical_reference_audit']
     assert not audit['paper_protocol_verified']
     assert verified['paper_metrics_verified'] is False and verified['is_reproduced'] is None
     assert hashlib.sha256(path.read_bytes()).hexdigest() == sha

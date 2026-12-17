@@ -89,10 +89,9 @@ def assert_warned_method_reference(result):
     assert row['difference'] == pytest.approx(0.)
     assert any('actual_context.method' in note and '未确认逐字对应' in note
                for note in row['limitations'])
-    # Relaxed verdict: the printed numbers are identical, so the tolerance
-    # statement is True, while the non-literal label keeps the row
-    # reference-only instead of claiming protocol equivalence.
+    # Matching printed numbers alone cannot verify the experimental protocol.
     assert row['within_tolerance'] is True and row['meets_reference'] is True
+    assert row.get('independently_verified') is not True
 
 
 def test_resolved_ids_keep_nonliteral_method_as_reference_without_a_third_request(sources):

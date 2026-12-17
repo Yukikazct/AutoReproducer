@@ -120,6 +120,11 @@ class TestConfigMissing:
 
 
 class TestConnection:
+    def test_default_model_sent_to_api(self, fake_openai_server, clean_env):
+        ok, message = check_llm_connection(base_url=fake_openai_server)
+        assert ok, message
+        assert _FakeHandler.captured["body"]["model"] == "deepseek-flash"
+
     def test_success(self, fake_openai_server, clean_env):
         ok, msg = check_llm_connection(
             base_url=fake_openai_server, api_key="sk-test-123", model="m1",

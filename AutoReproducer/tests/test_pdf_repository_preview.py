@@ -15,6 +15,7 @@ import frontend.pdf_entrypoint as entrypoint
 import src.local_llm_settings as settings
 import src.pdf_input as current_pdf
 from src.llm.llm_client import LLMClient
+from pdf_web_fixtures import pdf_page, worker_request
 from test_pdf_repository_pipeline import write_repository_pdf
 
 
@@ -95,29 +96,8 @@ def test_binary_upload_preview_displays_later_page_author_link_without_model(mon
 
 
 @pytest.mark.parametrize('mode', ['assess', 'run', 'explore'])
-def test_uploaded_pdf_submits_opted_in_probe_budget(monkeypatch, tmp_path, mode):
-    from frontend import repository_entrypoint
-
-    paper = write_repository_pdf(tmp_path / 'probe.pdf', [['Resource experiment', 'Our code: ' + URL]])
-    upload = UploadedFile(UploadedFileRec('resource-probe', 'probe.pdf', 'application/pdf', paper.read_bytes()), FileURLs())
-
-    def upload_pdf(*args, **kwargs):
-        st.session_state[kwargs['key']] = upload
-        return upload
-
-    start = Mock()
-    monkeypatch.setattr(st, 'file_uploader', upload_pdf)
-    monkeypatch.setattr(history, 'get_project_data_dir', lambda: tmp_path)
-    monkeypatch.setattr(settings, 'load_local_llm_settings', Mock())
-    monkeypatch.setattr(repository_entrypoint, 'background_entrypoint', lambda background: start)
-    monkeypatch.setenv('AUTOREPRO_DATA_ROOT', str(tmp_path / 'data'))
-    monkeypatch.setenv('AUTOREPRO_DEPS_ROOT', str(tmp_path / 'deps'))
-    monkeypatch.delenv('AUTOREPRO_RESUME_PROGRESS', raising=False)
-    app = AppTest.from_file(str(APP), default_timeout=30)
-    app.session_state['input_mode'] = '上传PDF'
-    app.session_state['mock_mode'] = False
-    app.session_state['docker_probe'] = (False, 'test')
-    app.run()
+def test_uploaded_pdf_submits_opted_in_probe_budget(pdf_page, mode):
+    app, start = pdf_page
     assert not app.sidebar.checkbox(key='pdf_resource_probe').value
     app.sidebar.checkbox(key='pdf_resource_only').set_value(mode == 'assess').run()
     if mode == 'explore':
@@ -134,7 +114,39 @@ def test_uploaded_pdf_submits_opted_in_probe_budget(monkeypatch, tmp_path, mode)
     if mode == 'explore':
         expected.update(budget_seconds=180, max_candidates=1)
     assert options == expected
-    Path(start.call_args.kwargs['pdf_path']).unlink()
+    assert 'experiment_profile' not in start.call_args.kwargs
+    assert not start.call_args.kwargs.get('strict_validation')
+
+
+def test_custom_score_weights_must_total_100_before_submitting_pdf(pdf_page):
+    app, start = pdf_page
+    app.sidebar.checkbox(key='custom_reproducibility_weights').set_value(True).run()
+    app.sidebar.number_input(key='weight_metrics').set_value(50).run()
+    next(b for b in app.sidebar.button if b.label == '开始复现').click().run()
+    assert not app.exception and not start.called
+    assert any('评分权重合计' in error.value for error in app.sidebar.error)
+    app.sidebar.number_input(key='weight_code').set_value(20).run()
+    next(b for b in app.sidebar.button if b.label == '开始复现').click().run()
+    assert not app.exception
+    start.assert_called_once()
+    assert start.call_args.kwargs['reproducibility_weights'] == {'environment': 30, 'metrics': 50, 'code': 20}
+    assert 'resource_options' not in start.call_args.kwargs
+
+
+def test_switch_to_static_assessment_ignores_previous_exploration_and_weights(pdf_page):
+    app, start = pdf_page
+    app.sidebar.checkbox(key='pdf_resource_explore').set_value(True).run()
+    app.sidebar.checkbox(key='custom_reproducibility_weights').set_value(True).run()
+    app.sidebar.number_input(key='weight_metrics').set_value(1).run()
+    app.sidebar.checkbox(key='pdf_resource_only').set_value(True).run()
+    assert app.sidebar.checkbox(key='pdf_resource_explore').disabled
+    next(b for b in app.sidebar.button if b.label == '开始复现').click().run()
+    assert not app.exception
+    start.assert_called_once()
+    assert start.call_args.kwargs['resource_options'] == {'mode': 'assess', 'probe': False}
+    assert 'reproducibility_weights' not in start.call_args.kwargs
+    assert not start.call_args.kwargs['source_repair']
+    assert not start.call_args.kwargs['intelligent_recovery']
 
 
 def test_same_pdf_preview_refreshes_for_new_source_generation_without_restarting(monkeypatch, tmp_path):
